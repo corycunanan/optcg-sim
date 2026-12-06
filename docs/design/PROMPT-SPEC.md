@@ -23,6 +23,8 @@ Where another document disagrees with this one, this one wins. See "What this re
 - **Turn bar.** There is no top banner. Whose turn it is, the phase and the turn number sit in the full-width middle strip: whose-turn switch on the left, phase in the center, turn number on the right (Cory, 2026-12-03; OPT-1070).
 - **Opponent's hand count.** Not shown while the modal is open. Persistent Life, deck, trash and hand counts beside the board are planned separately.
 
+**Reset.** On prompts that stage a selection, the Reset button (§4) sits under the Hide button, outside the modal, with a reset icon.
+
 **Interruption dialog.** A small dialog in the center of the board that asks the player to confirm a drop they just made, with one question and Confirm + Back. It is used in exactly two places: a Counter dropped on a card that is not being attacked (§7.3) and a card dropped onto a Character when the Character area is full (§6.7). The dropped card hovers over its target until the player answers.
 
 Layout, left to right:
@@ -69,7 +71,7 @@ Each word has one meaning. **Cancel is not used.**
 | **Activate** | Use an optional effect that has nothing to pick. |
 | **Skip** | Decline an optional effect or cost, or choose nothing on an "up to N" pick. |
 | **Pass** | End a battle step: no block, or done countering. |
-| **Reset** | Clear a staged selection. |
+| **Reset** | Clear a staged selection. It is not inside the modal: it sits outside it, directly under the Hide button, and carries a reset icon (Cory, 2026-12-06). |
 | **Back** | Return to the previous step of a multi-step prompt. |
 
 - A mandatory pick with an exact count shows Confirm only.
@@ -201,7 +203,7 @@ There are **no groups**. Each Counter card is played on its own and resolves com
 - **Tooltip.** Hovering, focusing or pressing a card's given DON!! shows how many it has.
 - **No effect dot.** The engine keeps no per-DON!! effect state, so there is no marker for one.
 
-**Every DON!! prompt uses one click model: click to stage (green ring), Confirm to commit, Reset to clear.** Nothing moves before Confirm, and nothing is sent when the prompt opens.
+**Every DON!! prompt uses one click model: click to stage (green ring), Confirm to commit, Reset to clear.** Reset is the button outside the modal (§2); the table lists it for the prompts that have it. Nothing moves before Confirm, and nothing is sent when the prompt opens.
 
 **Drag is the second path** (Cory, 2026-12-06). A player can also drag a single DON!! card, from the cost area or from under a card, onto any target the prompt or the phase allows. A drag moves exactly one DON!! and commits on drop, as in the commit rule (§3). Valid targets light up while the DON!! is held.
 
