@@ -100,7 +100,14 @@ The copy tables for every prompt segment are in [Effect modal copy: every prompt
 
 ### 6.3 Picks across two zones
 
-Visible zones are picked on the board while the hidden zone opens in the fan or grid at the same time. One helper line names both zones. **Pending Cory's review of the mock** ([two-zone pick](https://claude.ai/artifact/HzhWswE1M9kjUd9XWF2Vs5)): zone tabs, how "up to N" counts across zones.
+Visible zones are picked on the board while the hidden zone opens in the fan or grid at the same time. One helper line names both zones. Approved from the [two-zone pick mock](https://claude.ai/artifact/HzhWswE1M9kjUd9XWF2Vs5) (Cory, 2026-12-06):
+
+- **Two hidden zones** (deck and trash, as in OP18-117): one grid with a tab per zone ("Deck", "Trash"). Each tab shows a green count of the picks made in that zone.
+- **Sort order:** a deck grid is sorted by card type, then cost, never in deck order. A trash grid stays newest first (§6.2).
+- **"Up to N" is one limit shared across the zones.** Picking past the limit drops the earliest pick.
+- **Unique-name picks:** a card that shares a name with a current pick dims and is labelled "Same name".
+- **An Event that opens the pick** waits in the modal's source-card slot while it resolves, then goes to the trash.
+- **Motion:** on Confirm, each picked card flies from where it is. A pick on the tab that is not showing flies from that zone's pile.
 
 ### 6.4 Costs
 
@@ -232,7 +239,6 @@ The waiting modal has a red top border. Selections, drags and staged picks are n
 
 | Item | Waiting on |
 |---|---|
-| Two-zone pick details (§6.3) | Cory's review of the [mock](https://claude.ai/artifact/HzhWswE1M9kjUd9XWF2Vs5) |
 | "Activate an effect?" tile size and motion (§6.5) | Cory's review of the [mock](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd) |
 
 ## What this replaces
