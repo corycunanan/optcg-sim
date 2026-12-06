@@ -120,7 +120,7 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
 
 - **One optional effect:** the standard modal with the source card, the full effect text, and Activate + Skip. If the effect has a cost pick, §6.4 applies instead.
 - **Two or more effects from one event:** a row of tiles in the board center. The eyebrow names the event ("[Name] was played", "Your opponent attacked"; table in the copy doc) and the modal drops the source card preview.
-  - **One tile per effect**, not per card. Each tile shows the card art, its timing chip and the first line of the effect, so two effects of one card, or two copies of a card, can be told apart without hovering.
+  - **One tile per card** (Cory, 2026-12-06; replaces the earlier one tile per effect). A card that fired one effect behaves as below. When a card fired more than one effect, clicking its tile pins its tooltip open and the player clicks the effect line they want; fired effects are white and the card's other effects are disabled grey. Two copies of a card are two tiles.
   - **Required effects** carry a "Required" tag. Skip appears only once every required effect has resolved. The player may order required and optional effects freely.
   - **A source that has left the field** ([On K.O.] in the trash, a Life card) shows its art with a zone label ("In trash").
   - A click activates an effect with no cost. An effect with a cost is selected, then Confirm.
