@@ -1,6 +1,6 @@
 # OPTCG Simulator — Prompt Spec
 
-_Created 2026-12-06. Decisions by Cory, 2026-11-29 to 2026-12-06._
+_Created 2026-12-06. Decisions by Cory, 2026-11-29 to 2026-12-06. Last checked against the design threads 2026-12-06._
 
 This is the single source of truth for every prompt a player answers during a game: effect targets, costs, choices, Life Triggers, the Block Step, the Counter Step and DON!! picks. It describes the **target design**. Most of it is not built yet; "Today on main" at the end says what the code does now.
 
@@ -20,6 +20,7 @@ Where another document disagrees with this one, this one wins. See "What this re
 - **Frame.** All sizes in this document and in new design work use the board's 1920 × 1080 design frame (`ScaledBoard`). The modal is part of the scaled board, so it scales with it and follows the inside-board floor: `text-base` (16px) for labels, `text-lg` (18px) for body text, `ring-4` focus (`BRANDING-GUIDELINES.md` §13).
 - **Position.** Top center of the board, where the opponent's hand strip sits. The strip is hidden while a prompt is open. The modal ends above the opponent's back row, so it never covers a pickable card. It grows taller only when effect text runs long.
 - **Canvas values.** The design canvases were drawn on a 1440-wide frame (modal 780 × 140, top 32). Multiply canvas values by 4/3 for this frame (about 1040 × 187, top 43) and check them against the live layout when building.
+- **Turn bar.** There is no top banner. Whose turn it is, the phase and the turn number sit in the full-width middle strip: whose-turn switch on the left, phase in the center, turn number on the right (Cory, 2026-12-03; OPT-1070).
 - **Opponent's hand count.** Not shown while the modal is open. Persistent Life, deck, trash and hand counts beside the board are planned separately.
 
 Layout, left to right:
@@ -94,6 +95,7 @@ The copy tables for every prompt segment are in [Effect modal copy: every prompt
 
 - **Up to 7 cards:** the look-at-top-N fan in the board center (`DeckLookFan`), each card with an eligibility label under it ("Straw Hat Crew", "Not Straw Hat Crew").
 - **More than 7 cards** (a large trash, the whole deck): a scrolling grid in the board center, 8 per row, with filter chips for card type and a count of eligible cards. A trash grid is newest first; a deck grid is sorted by card type, then cost.
+- Cards being looked at or revealed fly to the board center as one continuous card (OPT-1056) and fly on to where they end up after Confirm. The modal keeps the headline and buttons; it never holds the cards.
 - **Order steps** (rest of a look, Life reorder): drag to order in the fan. Helper slot reads "Drag to set the order. The left card ends up on top."
 - **The opponent's hand:** face-down cards in the fan, one per card, rows of at most 7, order shuffled by the server.
 - Skip shows on a hidden-zone pick when the pick is "up to N", or when it needs information from an unrevealed card (rule 8-4-4-2: searching a deck for a card of a type, for example). A blind pick of an exact number, such as choosing face-down cards from the opponent's hand, is mandatory (rule 8-4-4-1) and shows Confirm only.
@@ -107,7 +109,8 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
 - **"Up to N" is one limit shared across the zones.** Picking past the limit drops the earliest pick.
 - **Unique-name picks:** a card that shares a name with a current pick dims and is labelled "Same name".
 - **An Event that opens the pick** waits in the modal's source-card slot while it resolves, then goes to the trash.
-- **Motion:** a pick on the tab that is not showing flies from that zone's pile.
+- **Hand plus a hidden zone** (hand or trash): the hand lifts in place while the trash opens in the fan or grid with eligibility labels. Picking in one zone drops a pick in the other when the limit is 1.
+- **Motion:** a pick on the tab that is not showing flies from that zone's pile. Picked cards land in pick order, and a searched deck shuffles afterwards.
 
 ### 6.4 Costs
 
@@ -125,7 +128,10 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
   - **A source that has left the field** ([On K.O.] in the trash, a Life card) shows its art with a zone label ("In trash").
   - A click activates an effect with no cost. An effect with a cost is selected, then Confirm.
   - After each effect resolves the prompt returns with what is left.
-- Tile size and motion: **pending Cory's review of the mock** ([Activate an effect?](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd)).
+  - Skip declines everything that is left.
+  - **Tile size.** Every tile is the source card at one fixed size for 1 to 7 tiles (Leader, 5 Characters, Stage): 150 × 210 on the 1440 canvas (Cory, 2026-12-02), drawn as 190 × 266 in the 1920 frame in the [mock](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd).
+  - **Motion.** Each tile is the real card flying out to the row and home again, with no stand-in.
+- Still open from the mock: the flight timings (380ms out, 300ms home), the helper line "Activate the required effects first: N left", and the wording of the zone label ("In trash" or "From trash").
 
 ### 6.6 Choices that are not cards
 
@@ -167,27 +173,29 @@ Rule 7-1-1-3 lists both step 3 and step 5 effects in the Attack Step. Step 5 fol
 
 There are **no groups**. Each Counter card is played on its own and resolves completely, including any effect it sets off, before the next one (rules 7-1-3-1, 8-6-3).
 
-- **Home state.** Eyebrow "Battle · Counter Step", headline "Play Counter cards or pass", the battle line, and Pass. Usable Counter cards in the hand show the eligible ring. A card the rules don't allow right now (not enough DON!!, `CANNOT_USE_COUNTER`) stays dimmed.
-- **Drag.** A Counter card is dragged onto one of the defender's own Leader or Characters (rule 7-1-3-1-1). The attacked card is ringed brightest. Dropping on it plays the Counter at once.
+- **Home state.** Eyebrow "Battle · Counter Step", headline "Play Counter cards or pass", the battle line, and Pass. Confirm sits above Pass and stays disabled until the click path has a card and a target. Usable Counter cards in the hand show the eligible ring. A card the rules don't allow right now (not enough DON!!, `CANNOT_USE_COUNTER`) stays dimmed.
+- **Drag.** A Counter card is dragged onto one of the defender's own Leader or Characters (rule 7-1-3-1-1). While a card is dragged the board darkens except the cards it can be dropped on, and the attacked card is ringed brightest. The dragged card carries a tag with the power the target would have ("▲ 10,000"). Dropping on the attacked card plays the Counter at once.
 - **Another target.** Dropping on a card that is not being attacked asks in the modal first: "Give +2000 to Nami? She is not being attacked." with Confirm + Back. The card hovers over the target until answered.
 - **Counter Events.** Same drag. When the Event's text says "up to 1 of your Leader or Character cards", the card it was dropped on is that target and no second prompt appears. An Event with no target on the defender's side (it affects the opponent's cards) drops anywhere on the defender's field with no confirmation. The Event's cost and any other picks then run in the modal as normal prompts, and the modal returns to the home state when it finishes.
 - **Click path.** Select a Counter card, select the target, then Confirm (Enter). Same result as the drag.
 - **Reveal motion: reveal on the trash** (Cory, 2026-12-06; [mock](https://claude.ai/artifact/TyXehh6XXbBRAVCVppri8j)). Each Counter card makes one flight from the hand to its owner's trash. It lands on the trash at 1.8× size, holds 600ms so both players can read it, then settles to pile size. The opponent's card first dips and flips face-up in their hand with the shared flip. The target's power updates at the reveal. The card never visits the target or the look-at-top-N center slots.
 - **Skipping.** The step is skipped, with an "Auto-resolved" log line, only when the defender has 0 cards in hand (hand size is public). With 1 or more cards it always waits for Pass.
+- There is no "Played" row of Counters already used; the trash and the Power modifiers tooltip (§7.4) carry that.
 - **Ending.** Pass, or the attacker or target leaves its area (rule 7-1-3-1-3).
 - **The attacker** sees "Opponent is choosing Counters", the battle line and each reveal. They never see a selection or a drag in progress.
 
 ### 7.4 Battle line and outcome
 
-- One line in the modal's text column: attacker name and power, an arrow, target name and power, then the outcome badge.
+- One line in the modal's text column: attacker name and power, an arrow, target name and power, then the outcome badge. It is not a separate docked bar. A power that Counters have changed shows only the new value with its ▲ or ▼, here and on the card's power on the board.
 - **Outcome badge**, computed by the engine and shown to the defender: "You take 1 damage", "You take 2 damage" ([Double Attack]), "You lose the game" (0 Life), "[Name] is K.O.'d", "No damage". Ties go to the attacker (rule 7-1-4-1). It accounts for replacement effects and battle prohibitions, which is why the client must not compute it.
-- **Power modifiers tooltip.** Opens from the target's (or attacker's) name and power in the battle line, for both players. It lists every change to that card's power in this battle by source card ID and value, not only Counters, then the total.
+- **Power modifiers tooltip.** Opens from the target's (or attacker's) name and power in the battle line, for both players. It lists every change to that card's power in this battle by source card ID and value ("OP01-006: +2000"), not only Counters, then "Total: +N". It opens from the battle line only, not from cards on the board.
 
 ## 8. DON!!
 
 - **Layout.** Given DON!! are individual cards tucked under their card, perpendicular to it, peeking past its right edge (the opponent's are mirrored). A rested card's DON!! peek below it. Card and DON!! are centered as one group in the slot. They never slide out or spread.
 - **Count.** A small "×N" sits at the DON!! edge of the card. It is always visible, not hover-only.
 - **Click target.** In a DON!! prompt each peeking DON!! can be clicked. When all of a card's DON!! are equivalent for the prompt, clicking the card itself picks one of them. Targets must be at least 24px on screen at the smallest supported window.
+- **Tooltip.** Hovering, focusing or pressing a card's given DON!! shows how many it has.
 - **No effect dot.** The engine keeps no per-DON!! effect state, so there is no marker for one.
 
 **Every DON!! prompt uses one model: click to stage (green ring), Confirm to commit, Reset to clear.** Nothing moves before Confirm, and nothing is sent when the prompt opens.
@@ -206,6 +214,7 @@ There are **no groups**. Each Counter card is played on its own and resolves com
 
 - A DON!! moves between zones as one continuous card, like any other card. No fade at the destination and no stand-in (Cory, 2026-12-01; OPT-1069).
 - Giving a DON!! takes about 350ms in total, with no overshoot, and never blocks the next give. This replaces the 830ms sink, shift and slide-out sequence.
+- In step 2 of a move, the Character being chosen shows a preview of the DON!! under it before Confirm.
 - A returned DON!! flips face-down and flies into the DON!! deck after Confirm (shared flip and arc, OPT-1054).
 
 ## 9. Auto-resolved prompts
@@ -234,12 +243,13 @@ The waiting modal has a red top border. Selections, drags and staged picks are n
 - An animation speed setting.
 - Persistent Life, deck, trash and hand counts beside the board.
 - The pregame overlay.
+- The event log's own refresh (no emojis, effect and keyword chips, card names that open the card tooltip). It is still wanted and will get its own ticket.
 
 ## 12. Pending
 
 | Item | Waiting on |
 |---|---|
-| "Activate an effect?" tile size and motion (§6.5) | Cory's review of the [mock](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd) |
+| "Activate an effect?" flight timings, required-effects helper line and zone label wording (§6.5) | Cory's word on the [mock](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd) |
 
 ## What this replaces
 
