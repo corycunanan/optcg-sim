@@ -125,13 +125,13 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
 - **Two or more effects from one event:** a row of tiles in the board center. The eyebrow names the event ("[Name] was played", "Your opponent attacked"; table in the copy doc) and the modal drops the source card preview.
   - **One tile per card** (Cory, 2026-12-06; replaces the earlier one tile per effect). A card that fired one effect behaves as below. When a card fired more than one effect, clicking its tile pins its tooltip open and the player clicks the effect line they want; fired effects are white and the card's other effects are disabled grey. Two copies of a card are two tiles.
   - **Required effects** carry a "Required" tag. Skip appears only once every required effect has resolved. The player may order required and optional effects freely.
-  - **A source that has left the field** ([On K.O.] in the trash, a Life card) shows its art with a zone label ("In trash").
+  - **A source that has left the field** ([On K.O.] in the trash, a Life card) shows its art with a zone label: "In trash", not "From trash" (Cory, 2026-12-06).
   - A click activates an effect with no cost. An effect with a cost is selected, then Confirm.
   - After each effect resolves the prompt returns with what is left.
   - Skip declines everything that is left.
   - **Tile size.** Every tile is the source card at one fixed size for 1 to 7 tiles (Leader, 5 Characters, Stage): 150 × 210 on the 1440 canvas (Cory, 2026-12-02), drawn as 190 × 266 in the 1920 frame in the [mock](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd).
-  - **Motion.** Each tile is the real card flying out to the row and home again, with no stand-in.
-- Still open from the mock: the flight timings (380ms out, 300ms home), the helper line "Activate the required effects first: N left", and the wording of the zone label ("In trash" or "From trash").
+  - **Motion.** Each tile is the real card flying out to the row (380ms) and home again (300ms), with no stand-in (Cory, 2026-12-06).
+- Still open from the mock: the helper line "Activate the required effects first: N left", shown under the headline while required effects remain.
 
 ### 6.6 Choices that are not cards
 
@@ -249,7 +249,7 @@ The waiting modal has a red top border. Selections, drags and staged picks are n
 
 | Item | Waiting on |
 |---|---|
-| "Activate an effect?" flight timings, required-effects helper line and zone label wording (§6.5) | Cory's word on the [mock](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd) |
+| "Activate an effect?" required-effects helper line (§6.5) | Cory's word on the [mock](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd) |
 
 ## What this replaces
 
