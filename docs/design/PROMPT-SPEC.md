@@ -131,7 +131,7 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
   - Skip declines everything that is left.
   - **Tile size.** Every tile is the source card at one fixed size for 1 to 7 tiles (Leader, 5 Characters, Stage): 150 × 210 on the 1440 canvas (Cory, 2026-12-02), drawn as 190 × 266 in the 1920 frame in the [mock](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd).
   - **Motion.** Each tile is the real card flying out to the row (380ms) and home again (300ms), with no stand-in (Cory, 2026-12-06).
-- Still open from the mock: the helper line "Activate the required effects first: N left", shown under the headline while required effects remain.
+  - **Helper line.** While required effects remain, the line under the headline reads "Activate the required effects first: N left" (Cory, 2026-12-06). This is the one helper line on a prompt that is not a card pick.
 
 ### 6.6 Choices that are not cards
 
@@ -247,9 +247,7 @@ The waiting modal has a red top border. Selections, drags and staged picks are n
 
 ## 12. Pending
 
-| Item | Waiting on |
-|---|---|
-| "Activate an effect?" required-effects helper line (§6.5) | Cory's word on the [mock](https://claude.ai/artifact/HsNytHVQCsAtqvbt5bimMd) |
+Nothing is pending as of 2026-12-06.
 
 ## What this replaces
 
