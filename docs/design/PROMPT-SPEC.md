@@ -96,7 +96,7 @@ The copy tables for every prompt segment are in [Effect modal copy: every prompt
 - **More than 7 cards** (a large trash, the whole deck): a scrolling grid in the board center, 8 per row, newest first, with filter chips for card type and a count of eligible cards.
 - **Order steps** (rest of a look, Life reorder): drag to order in the fan. Helper slot reads "Drag to set the order. The left card ends up on top."
 - **The opponent's hand:** face-down cards in the fan, one per card, rows of at most 7, order shuffled by the server.
-- A player may always decline to pick from a secret zone (rule 8-4-4-2), so these picks always show Skip.
+- Skip shows on a hidden-zone pick when the pick is "up to N", or when it needs information from an unrevealed card (rule 8-4-4-2: searching a deck for a card of a type, for example). A blind pick of an exact number, such as choosing face-down cards from the opponent's hand, is mandatory (rule 8-4-4-1) and shows Confirm only.
 
 ### 6.3 Picks across two zones
 
