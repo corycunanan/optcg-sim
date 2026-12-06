@@ -6,7 +6,7 @@
 
 - `BRANDING-GUIDELINES.md` §9 (motion language) and §13 (game board theming, inside-board floor) — this doc extends both into interaction specifics.
 - `GAME-BOARD-LAYOUT-REFERENCE.md` — board geometry.
-- `INTERRUPTION-MODALS.md` — modal/prompt structural contracts.
+- `PROMPT-SPEC.md` — the single source of truth for prompts (targets, costs, choices, Block and Counter Steps, DON!! picks). Where this document and `PROMPT-SPEC.md` disagree about a prompt, `PROMPT-SPEC.md` wins. It replaces `INTERRUPTION-MODALS.md`.
 
 **How to use this doc:** requirements are numbered (`G-*` grammar, `SIG-*` signifiers, `SP-*` spotlight, `MO-*` motion, `FB-*` feedback, `IN-*` input equivalence). Tickets and PRs cite requirement IDs. If an implementation needs to deviate, the deviation is a change to this doc first, agreed in review — not a silent divergence.
 
@@ -45,12 +45,14 @@ The board is a **physical tabletop, rendered**. Every design decision below deri
 - **G-4 — Drop targets are the semantic object, never a proxy zone.** The thing you drop onto is the thing the action affects: counter Characters drop onto the *defending card* (not the trash), Events drop onto the *play surface* (G-8), DON drops onto the *receiving card*. No zone may double as an action button (`counter-trash` is removed by OPT-416).
 - **G-5 — One gesture per logical act.** "Move DON" is one gesture (drag the DON token visual) whether the source is the cost area or another card. The bespoke redistribute gold bar is replaced by the DON token as drag source (OPT-416).
 - **G-6 — Right-click is an alias, never the only path.** Every menu is reachable by left-click (G-1 menu verb) and keyboard (IN-2); right-click is a power-user shortcut.
-- **G-7 — Commits are explicit at step boundaries.** Multi-selection steps (block, in-place targeting, DON redistribute) end with an explicit Confirm/Skip in the mid-zone — never auto-submit on selection.
-- **G-8 — Events are played, not spent.** An Event's gesture is always the play gesture — drag to the player's own field — whether used in Main phase or as a `[Counter]`. On drop, the Event presents in the **spotlight** (§4) while it resolves; after resolving, it *transforms* to the trash (MO-8: fizzle from the spotlight, materialize in the trash pile). Dragging an Event to the trash is never a gesture. Character counters are the deliberate contrast: they are not played, so they drag onto the defender they boost.
+- **G-7 — Commits are explicit at step boundaries.** Multi-selection steps (block, in-place targeting, DON redistribute) end with an explicit Confirm/Skip in the mid-zone — never auto-submit on selection. _Target design: superseded by the commit rule in `PROMPT-SPEC.md` §3 (prompt buttons move from the mid-zone to the effect modal)._
+- **G-8 — Events are played, not spent.** An Event's gesture is always the play gesture — drag to the player's own field — whether used in Main phase or as a `[Counter]`. On drop, the Event presents in the **spotlight** (§4) while it resolves; after resolving, it *transforms* to the trash (MO-8: fizzle from the spotlight, materialize in the trash pile). Dragging an Event to the trash is never a gesture. Character counters are the deliberate contrast: they are not played, so they drag onto the defender they boost. _Target design for `[Counter]` use: `PROMPT-SPEC.md` §7.3 (every Counter card, Events included, drags onto one of the defender's Leader or Characters)._
 
 ### Action inventory (target state)
 
 This is the complete verb table after OPT-416–420 land. ✅ = already conforms today; 🔧 = changes, with the owning ticket.
+
+The Counter, blocker, effect-target and phase/battle-step rows describe today's behavior. Their target design is in `PROMPT-SPEC.md`.
 
 | Player intent | Gesture | Source → Target | Dispatch | Status |
 |---|---|---|---|---|

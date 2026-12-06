@@ -60,7 +60,7 @@ Each milestone doc covers scope, implementation plan, roadmap, architecture spec
 - [Design Audit](./design/DESIGN-AUDIT.md) — interface quality audit across accessibility, performance, and theming
 - [Design Critique](./design/DESIGN-CRITIQUE.md) — UX evaluation with actionable feedback
 - [Game Board Layout Reference](./design/GAME-BOARD-LAYOUT-REFERENCE.md) — wireframe proportions, zone geometry, and responsive scaling rules
-- [Interruption Modals](./design/INTERRUPTION-MODALS.md) — game board modal patterns for effects, triggers, and player choices
+- [Prompt Spec](./design/PROMPT-SPEC.md) — single source of truth for every in-game prompt: the effect modal, commit rule, buttons, Block and Counter Steps, DON!! picks, and what the waiting player sees
 
 ## Project Management
 
