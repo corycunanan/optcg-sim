@@ -8,7 +8,7 @@ Where another document disagrees with this one, this one wins. See "What this re
 
 ## 1. Principles
 
-1. **One place for prompts.** Every prompt is answered through the effect modal at the top center of the board. The left column holds only the event log. There is no left prompt panel and no centered dialog.
+1. **One place for prompts.** Every prompt is answered through the effect modal at the top center of the board. The left column holds only the event log. There is no left prompt panel. The only centered dialog is the off-target Counter confirmation (§7.3).
 2. **Cards are picked where they sit.** Cards in a visible zone (Leader, Characters, Stage, DON!!, own hand) are picked on the board. Cards in a hidden zone (deck, Life, trash, the opponent's hand) are laid out in the board center for the pick. The modal never contains the cards being picked.
 3. **Nothing is spent by accident.** See the commit rule (§3).
 4. **Nothing is leaked.** A prompt, a skip or a waiting view never tells the other player something the rules keep secret (§10).
@@ -35,7 +35,7 @@ Layout, left to right:
 | Helper line | Card picks only: "Select {count} from {zone}". |
 | Buttons | Right side, top-aligned (§4). |
 
-**Peek.** Whenever cards or option cards cover the board center (fan, grid, option cards, effect row), the modal shows a hold-to-peek control that hides them while held, so the board can be read. It works by mouse, keyboard and touch.
+**Hide.** Every modal has a Hide button ("Look at board") to its right, outside the modal itself. It shrinks the modal to its headline only and hides anything the prompt laid over the board center (fan, grid, option cards, effect row), so the board can be read. Pressing it again brings everything back; nothing is committed or lost. It works by mouse, keyboard and touch. This replaces the hold-to-peek control (Cory, 2026-12-06).
 
 ## 3. The commit rule
 
@@ -54,6 +54,7 @@ This replaces "every pick needs a Confirm" and "paid costs always keep a Confirm
 | Top or Bottom, Active or Rested, number buttons | Click |
 | Life Trigger: Activate or Add to hand | Click |
 | Counter card dragged to a target | Drop (§7) |
+| A single DON!! dragged to a target | Drop (§8) |
 | Counter card by click path | Confirm (Enter is its shortcut) |
 
 ## 4. Buttons
@@ -109,7 +110,7 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
 - **"Up to N" is one limit shared across the zones.** Picking past the limit drops the earliest pick.
 - **Unique-name picks:** a card that shares a name with a current pick dims and is labelled "Same name".
 - **An Event that opens the pick** waits in the modal's source-card slot while it resolves, then goes to the trash.
-- **Hand plus a hidden zone** (hand or trash): the hand lifts in place while the trash opens in the fan or grid with eligibility labels. Picking in one zone drops a pick in the other when the limit is 1.
+- **Hand plus a hidden zone** (hand or trash): the hand lifts in place while the trash opens in the fan or grid with eligibility labels. While the hand can be picked from, its cards are never dimmed, including when the fan or grid is open (Cory, 2026-12-06). Picking in one zone drops a pick in the other when the limit is 1.
 - **Motion:** a pick on the tab that is not showing flies from that zone's pile. Picked cards land in pick order, and a searched deck shuffles afterwards.
 
 ### 6.4 Costs
@@ -125,7 +126,7 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
 - **Two or more effects from one event:** a row of tiles in the board center. The eyebrow names the event ("[Name] was played", "Your opponent attacked"; table in the copy doc) and the modal drops the source card preview.
   - **One tile per card** (Cory, 2026-12-06; replaces the earlier one tile per effect). A card that fired one effect behaves as below. When a card fired more than one effect, clicking its tile pins its tooltip open and the player clicks the effect line they want; fired effects are white and the card's other effects are disabled grey. Two copies of a card are two tiles.
   - **Required effects** carry a "Required" tag. Skip appears only once every required effect has resolved. The player may order required and optional effects freely.
-  - **A source that has left the field** ([On K.O.] in the trash, a Life card) shows its art with a zone label: "In trash", not "From trash" (Cory, 2026-12-06).
+  - **A source that has left the field** ([On K.O.] in the trash, a Life card) shows its art with a zone badge above the card, never laid over the art: "In trash", not "From trash" (Cory, 2026-12-06).
   - A click activates an effect with no cost. An effect with a cost is selected, then Confirm.
   - After each effect resolves the prompt returns with what is left.
   - Skip declines everything that is left.
@@ -147,7 +148,7 @@ An option that cannot be chosen is shown dimmed, with the reason in its tooltip.
 
 ### 6.7 Game-rule prompts
 
-- **Full Character area** (rule 3-7-6-1): "Your Character area is full. Trash a Character to make room", origin "Game rule", Confirm + Back. Back returns the card to the hand; nothing is trashed until Confirm.
+- **Full Character area** (rule 3-7-6-1): there is no pick step. The player drags the card from their hand onto the Character they want to replace, and the modal confirms that one card: "Trash [Name] to play [Name]?", origin "Game rule", Confirm + Back. Back returns the card to the hand; nothing is trashed until Confirm. The modal never offers the other Characters (Cory, 2026-12-06).
 - **Pregame** (first or second, mulligan) stays in the pregame overlay and is out of scope.
 
 ## 7. Battle prompts
@@ -173,9 +174,9 @@ Rule 7-1-1-3 lists both step 3 and step 5 effects in the Attack Step. Step 5 fol
 
 There are **no groups**. Each Counter card is played on its own and resolves completely, including any effect it sets off, before the next one (rules 7-1-3-1, 8-6-3).
 
-- **Home state.** Eyebrow "Battle · Counter Step", headline "Play Counter cards or pass", the battle line, and Pass. Confirm sits above Pass and stays disabled until the click path has a card and a target. Usable Counter cards in the hand show the eligible ring. A card the rules don't allow right now (not enough DON!!, `CANNOT_USE_COUNTER`) stays dimmed.
+- **Home state.** Eyebrow "Battle · Counter Step", headline "Play Counter cards or pass", the battle line, and Pass. Confirm sits above Pass and stays disabled until the click path has a card and a target. Usable Counter cards in the hand show the eligible ring but stay at their normal height; a card rises only when it is selected (Cory, 2026-12-06). A card the rules don't allow right now (not enough DON!!, `CANNOT_USE_COUNTER`) stays dimmed.
 - **Drag.** A Counter card is dragged onto one of the defender's own Leader or Characters (rule 7-1-3-1-1). While a card is dragged the board darkens except the cards it can be dropped on, and the attacked card is ringed brightest. The dragged card carries a tag with the power the target would have ("▲ 10,000"). Dropping on the attacked card plays the Counter at once.
-- **Another target.** Dropping on a card that is not being attacked asks in the modal first: "Give +2000 to Nami? She is not being attacked." with Confirm + Back. The card hovers over the target until answered.
+- **Another target.** Dropping on a card that is not being attacked opens an interruption dialog in the board center, not a line in the top modal: "Give +2000 to Nami? She is not being attacked." with Confirm + Back. The card hovers over the target until answered (Cory, 2026-12-06; replaces the in-modal question).
 - **Counter Events.** Same drag. When the Event's text says "up to 1 of your Leader or Character cards", the card it was dropped on is that target and no second prompt appears. An Event with no target on the defender's side (it affects the opponent's cards) drops anywhere on the defender's field with no confirmation. The Event's cost and any other picks then run in the modal as normal prompts, and the modal returns to the home state when it finishes.
 - **Click path.** Select a Counter card, select the target, then Confirm (Enter). Same result as the drag.
 - **Reveal motion: reveal on the trash** (Cory, 2026-12-06; [mock](https://claude.ai/artifact/TyXehh6XXbBRAVCVppri8j)). Each Counter card makes one flight from the hand to its owner's trash. It lands on the trash at 1.8× size, holds 600ms so both players can read it, then settles to pile size. The opponent's card first dips and flips face-up in their hand with the shared flip. The target's power updates at the reveal. The card never visits the target or the look-at-top-N center slots.
@@ -198,7 +199,9 @@ There are **no groups**. Each Counter card is played on its own and resolves com
 - **Tooltip.** Hovering, focusing or pressing a card's given DON!! shows how many it has.
 - **No effect dot.** The engine keeps no per-DON!! effect state, so there is no marker for one.
 
-**Every DON!! prompt uses one model: click to stage (green ring), Confirm to commit, Reset to clear.** Nothing moves before Confirm, and nothing is sent when the prompt opens.
+**Every DON!! prompt uses one click model: click to stage (green ring), Confirm to commit, Reset to clear.** Nothing moves before Confirm, and nothing is sent when the prompt opens.
+
+**Drag is the second path** (Cory, 2026-12-06). A player can also drag a single DON!! card, from the cost area or from under a card, onto any target the prompt or the phase allows. A drag moves exactly one DON!! and commits on drop, as in the commit rule (§3). Valid targets light up while the DON!! is held.
 
 | Prompt | Example | Helper | Buttons |
 |---|---|---|---|
