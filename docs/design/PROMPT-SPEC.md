@@ -90,9 +90,9 @@ The copy tables for every prompt segment are in [Effect modal copy: every prompt
 
 ### 6.1 Card picks on the board
 
-- **Eligible:** lift, blue ring and breathing halo. **Not eligible:** about 32% opacity, desaturated. **Selected:** green ring and check badge.
+- **Eligible** (cards on the field): lift, blue ring and breathing halo. **Not eligible:** about 32% opacity, desaturated. **Selected:** green ring and check badge.
 - The pick is shown by the board highlight only; the modal has no selected-card slot.
-- Hand cards are picked in the hand, not in a dialog.
+- Hand cards are picked in the hand, not in a dialog. Eligible hand cards show the eligible ring but stay at their normal height and full brightness; a hand card rises only when it is selected. This holds for every hand pick: costs, hand-or-trash picks and Counter cards (Cory, 2026-12-06).
 
 ### 6.2 Picks from a hidden zone
 
@@ -112,7 +112,7 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
 - **"Up to N" is one limit shared across the zones.** Picking past the limit drops the earliest pick.
 - **Unique-name picks:** a card that shares a name with a current pick dims and is labelled "Same name".
 - **An Event that opens the pick** waits in the modal's source-card slot while it resolves, then goes to the trash.
-- **Hand plus a hidden zone** (hand or trash): the hand lifts in place while the trash opens in the fan or grid with eligibility labels. While the hand can be picked from, its cards are never dimmed, including when the fan or grid is open (Cory, 2026-12-06). Picking in one zone drops a pick in the other when the limit is 1.
+- **Hand plus a hidden zone** (hand or trash): the hand stays where it is while the trash opens in the fan or grid with eligibility labels. Hand cards follow §6.1: eligible cards show the ring at normal height and are never dimmed, including when the fan or grid is open (Cory, 2026-12-06). Picking in one zone drops a pick in the other when the limit is 1.
 - **Motion:** a pick on the tab that is not showing flies from that zone's pile. Picked cards land in pick order, and a searched deck shuffles afterwards.
 
 ### 6.4 Costs
