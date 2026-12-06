@@ -93,7 +93,7 @@ The copy tables for every prompt segment are in [Effect modal copy: every prompt
 ### 6.2 Picks from a hidden zone
 
 - **Up to 7 cards:** the look-at-top-N fan in the board center (`DeckLookFan`), each card with an eligibility label under it ("Straw Hat Crew", "Not Straw Hat Crew").
-- **More than 7 cards** (a large trash, the whole deck): a scrolling grid in the board center, 8 per row, newest first, with filter chips for card type and a count of eligible cards.
+- **More than 7 cards** (a large trash, the whole deck): a scrolling grid in the board center, 8 per row, with filter chips for card type and a count of eligible cards. A trash grid is newest first; a deck grid is sorted by card type, then cost.
 - **Order steps** (rest of a look, Life reorder): drag to order in the fan. Helper slot reads "Drag to set the order. The left card ends up on top."
 - **The opponent's hand:** face-down cards in the fan, one per card, rows of at most 7, order shuffled by the server.
 - Skip shows on a hidden-zone pick when the pick is "up to N", or when it needs information from an unrevealed card (rule 8-4-4-2: searching a deck for a card of a type, for example). A blind pick of an exact number, such as choosing face-down cards from the opponent's hand, is mandatory (rule 8-4-4-1) and shows Confirm only.
@@ -107,7 +107,7 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
 - **"Up to N" is one limit shared across the zones.** Picking past the limit drops the earliest pick.
 - **Unique-name picks:** a card that shares a name with a current pick dims and is labelled "Same name".
 - **An Event that opens the pick** waits in the modal's source-card slot while it resolves, then goes to the trash.
-- **Motion:** on Confirm, each picked card flies from where it is. A pick on the tab that is not showing flies from that zone's pile.
+- **Motion:** a pick on the tab that is not showing flies from that zone's pile.
 
 ### 6.4 Costs
 
