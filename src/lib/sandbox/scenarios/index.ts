@@ -50,6 +50,11 @@ import {
   playerChoiceNumberScenario,
   playerChoiceTopBottomScenario,
 } from "./prompts/player-choice-buttons";
+import {
+  playerChoiceChooseCostScenario,
+  playerChoiceChooseOneScenario,
+} from "./prompts/player-choice-options";
+import { activateEffectRowScenario } from "./prompts/activate-effect-row";
 import { selectTargetScenario } from "./prompts/select-target";
 
 export const scenarios: Scenario[] = [
@@ -94,6 +99,9 @@ export const scenarios: Scenario[] = [
   playerChoiceThreeOptionsScenario,
   playerChoiceTopBottomScenario,
   playerChoiceNumberScenario,
+  playerChoiceChooseOneScenario,
+  playerChoiceChooseCostScenario,
+  activateEffectRowScenario,
   donIdentityFixedScenario,
   donIdentityVariableScenario,
   donIdentityLongLabelsScenario,

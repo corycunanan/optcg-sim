@@ -291,7 +291,15 @@ describe("actionLabel titles every effect modal (OPT-779)", () => {
     ],
     [
       "PLAYER_CHOICE",
-      { ...base, promptType: "PLAYER_CHOICE", choices: [{ id: "0", label: "A" }, { id: "1", label: "B" }] },
+      // Ordering prompts keep the centered dialog until OPT-778.
+      {
+        ...base,
+        promptType: "PLAYER_CHOICE",
+        choices: [
+          { id: "end-of-turn-obligation:0", label: "A" },
+          { id: "end-of-turn-obligation:1", label: "B" },
+        ],
+      },
     ],
   ];
 
@@ -348,6 +356,17 @@ describe("prompts moved to the top-center effect modal (OPT-1081, OPT-777)", () 
         choices: [
           { id: "0", label: "Top" },
           { id: "1", label: "Bottom" },
+        ],
+      },
+    ],
+    [
+      "PLAYER_CHOICE choose one",
+      {
+        promptType: "PLAYER_CHOICE",
+        effectDescription: "[On Play] Choose one: • A. • B.",
+        choices: [
+          { id: "0", label: "A" },
+          { id: "1", label: "B" },
         ],
       },
     ],
