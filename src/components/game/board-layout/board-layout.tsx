@@ -353,12 +353,14 @@ function BoardLayoutInner({
     me?.donCostArea.filter((don) => don.state === "ACTIVE" && !don.attachedTo)
       .length ?? 0;
   const playCounter = useCallback(
-    (action: GameAction) => {
+    (action: GameAction, options?: { skippedTarget?: boolean }) => {
       if (action.type === "USE_COUNTER_EVENT") {
         const card = me?.hand.find((c) => c.instanceId === action.cardInstanceId);
         const data = card ? cardDb[card.cardId] : undefined;
+        // No card picked: leave the Event's own target prompt to ask.
         setCounterEventTarget(
-          card && bs.battle && counterEventTargetsOwnCard(data)
+          card && bs.battle && !options?.skippedTarget &&
+            counterEventTargetsOwnCard(data)
             ? {
                 battleId: bs.battle.battleId,
                 eventCardId: card.cardId,
