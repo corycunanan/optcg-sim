@@ -396,6 +396,7 @@ function GameSessionView({
     prohibitions: game.gameState.prohibitions,
     boardEffects: game.gameState.boardEffects,
     effectAvailability: game.gameState.effectAvailability,
+    waitingPrompt: game.gameState.waitingPrompt ?? null,
     activePrompt,
     activePromptId,
     matchClosed: game.matchClosed,
