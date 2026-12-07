@@ -9,6 +9,9 @@ vi.mock("@/components/ui", () => ({
   TooltipProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+const battleStateOverride = vi.hoisted(() => ({
+  current: {} as Record<string, unknown>,
+}));
 vi.mock("./use-battle-state", () => ({
   useBattleState: () => ({
     battle: null,
@@ -23,7 +26,33 @@ vi.mock("./use-battle-state", () => ({
     phase: "MAIN",
     selectedBlockerId: null,
     setSelectedBlockerId: vi.fn(),
+    ...battleStateOverride.current,
   }),
+}));
+
+vi.mock("../effect-modal/battle-step-modal", () => ({
+  BattleStepModal: ({
+    view,
+    canConfirm,
+    onConfirm,
+    onPass,
+  }: {
+    view: { kind: string; role: string; headline: string; waiting: boolean };
+    canConfirm: boolean;
+    onConfirm: () => void;
+    onPass?: () => void;
+  }) =>
+    React.createElement("div", {
+      "data-testid": "battle-step-modal",
+      "data-kind": view.kind,
+      "data-role": view.role,
+      "data-headline": view.headline,
+      "data-waiting": String(view.waiting),
+      "data-can-confirm": String(canConfirm),
+      "data-can-pass": String(!!onPass),
+      onConfirm,
+      onPass,
+    }),
 }));
 
 vi.mock("./field-card", () => ({
@@ -307,6 +336,7 @@ afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
   pinnedTransitions.current = null;
+  battleStateOverride.current = {};
   vi.unstubAllGlobals();
 });
 
@@ -490,7 +520,7 @@ describe("BoardLayout bottom-player perspective", () => {
     expect(
       renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
     ).toMatchObject({
-      "data-blocker-mode": "true",
+      "data-blocker-mode": "false",
       "data-can-end-phase": "true",
       "data-can-pass": "true",
       "data-can-undo": "true",
@@ -645,7 +675,7 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
     };
   }
 
-  it("hides Block/Skip while the target prompt is pending and restores them after it resolves", () => {
+  it("hides the Block Step while the target prompt is pending and restores it after it resolves", () => {
     renderComposition(0, {
       interactionMode: "full",
       activePrompt: inPlaceTargetPrompt,
@@ -655,6 +685,9 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
     expect(pending.mid["data-active-prompt"]).toBe("SELECT_TARGET");
     expect(pending.mid["data-blocker-mode"]).toBe("false");
     expect(pending.field["data-in-block-step"]).toBe("false");
+    expect(
+      renderer!.root.findAllByProps({ "data-testid": "battle-step-modal" }),
+    ).toHaveLength(0);
 
     act(() => {
       renderer!.update(
@@ -669,7 +702,7 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
 
     const resolved = blockStepProps();
     expect(resolved.mid["data-active-prompt"]).toBe("none");
-    expect(resolved.mid["data-blocker-mode"]).toBe("true");
+    expect(resolved.mid["data-blocker-mode"]).toBe("false");
     expect(resolved.field["data-in-block-step"]).toBe("true");
   });
 
@@ -699,6 +732,101 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
     expect(pending).toEqual({
       "player-1-character": "true",
       "player-1-leader": "false",
+    });
+  });
+});
+
+describe("BoardLayout Block Step in the effect modal (OPT-1095)", () => {
+  const battle = {
+    battleId: "battle-1",
+    attackerInstanceId: "player-1-character",
+    targetInstanceId: "player-0-leader",
+    attackerPower: 6000,
+    defenderPower: 5000,
+    counterPowerAdded: 0,
+    blockerActivated: false,
+  };
+  const battleInfo = {
+    attackerName: "Attacker",
+    attackerPower: 6000,
+    defenderName: "Defender",
+    defenderPower: 5000,
+    counterPowerAdded: 0,
+    battleSubPhase: "BLOCK_STEP",
+  };
+
+  function modal() {
+    return renderer!.root.findByProps({ "data-testid": "battle-step-modal" })
+      .props;
+  }
+
+  it("gives the defender Block Step copy, Pass, and Confirm once a Blocker is staged", () => {
+    const onAction = vi.fn();
+    battleStateOverride.current = {
+      battle,
+      battleInfo,
+      inBattle: true,
+      isDefender: true,
+      inBlockStep: true,
+      selectedBlockerId: "player-0-character",
+    };
+    renderComposition(0, {
+      interactionMode: "full",
+      battlePhase: "BLOCK_STEP",
+      onAction,
+    });
+
+    expect(modal()).toMatchObject({
+      "data-kind": "BLOCK_STEP",
+      "data-role": "defender",
+      "data-headline": "Block with a [Blocker] Character?",
+      "data-waiting": "false",
+      "data-can-confirm": "true",
+      "data-can-pass": "true",
+    });
+    expect(
+      renderer!.root.findByProps({ "data-testid": "opponent-hand-strip" })
+        .props["data-hidden"],
+    ).toBe("true");
+
+    act(() => modal().onConfirm());
+    expect(onAction).toHaveBeenCalledWith({
+      type: "DECLARE_BLOCKER",
+      blockerInstanceId: "player-0-character",
+    });
+    act(() => modal().onPass());
+    expect(onAction).toHaveBeenCalledWith({ type: "PASS" });
+  });
+
+  it("keeps Confirm disabled until a Blocker is staged", () => {
+    battleStateOverride.current = {
+      battle,
+      battleInfo,
+      inBattle: true,
+      isDefender: true,
+      inBlockStep: true,
+    };
+    renderComposition(0, { interactionMode: "full", battlePhase: "BLOCK_STEP" });
+    expect(modal()["data-can-confirm"]).toBe("false");
+  });
+
+  it("shows the attacker the waiting view", () => {
+    battleStateOverride.current = {
+      battle,
+      battleInfo,
+      inBattle: true,
+      isDefender: false,
+      inBlockStep: false,
+    };
+    renderComposition(0, {
+      interactionMode: "full",
+      battlePhase: "BLOCK_STEP",
+      isMyTurn: true,
+    });
+    expect(modal()).toMatchObject({
+      "data-role": "attacker",
+      "data-headline": "Opponent is choosing",
+      "data-waiting": "true",
     });
   });
 });
