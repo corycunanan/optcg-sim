@@ -75,6 +75,8 @@ import { useEventPlayback } from "@/hooks/use-event-playback";
 import { useDeckLook } from "@/hooks/use-deck-look";
 import { collectDeckLooks, indexDeckLooks } from "@/lib/game/deck-look";
 import { DeckLookFan } from "./deck-look-fan";
+import { useOptionChoice } from "./use-option-choice";
+import { OptionCards } from "../effect-modal/option-cards";
 import { useRefreshWave } from "@/hooks/use-refresh-wave";
 import { SpotlightOverlay } from "../spotlight-overlay";
 import { useBoardDragState } from "./use-board-drag-state";
@@ -232,6 +234,13 @@ function BoardLayoutInner({
     (usesEffectModal(boardPrompt) || modalRouting.targetSelectionActive)
       ? boardPrompt
       : null;
+  // "Choose one" option cards in the board center (OPT-1094); the modal
+  // holds the headline and, for a cost choice, Confirm and Reset.
+  const optionChoice = useOptionChoice(
+    effectModalPrompt,
+    activePromptId,
+    dispatchBoardAction
+  );
   const targetPick = modalRouting.targetSelection.model
     ? {
         selectedCount: modalRouting.targetSelection.model.selectedCount,
@@ -627,6 +636,17 @@ function BoardLayoutInner({
             sleeveUrls={sleeveUrls}
           />
 
+          {optionChoice && !modalRouting.isPromptHidden && (
+            <OptionCards
+              key={activePromptId ?? "option-cards"}
+              options={optionChoice.options}
+              mode={optionChoice.mode}
+              selectedId={optionChoice.selectedId}
+              onPick={optionChoice.pick}
+              top={midTop + MID_ZONE_H / 2}
+            />
+          )}
+
           <PlayerField
             me={displayBottomPlayer}
             playerIndex={bottomPlayerIndex}
@@ -761,6 +781,7 @@ function BoardLayoutInner({
                     opp={opp}
                     onAction={dispatchBoardAction}
                     pick={targetPick}
+                    option={optionChoice}
                     hidden={modalRouting.isPromptHidden}
                     onToggleHidden={
                       modalRouting.isPromptHidden

@@ -45,6 +45,17 @@ export interface BoardEffectModalProps {
   onToggleHidden: () => void;
   /** The staged on-board pick of a `SELECT_TARGET` prompt. */
   pick?: StagedPick | null;
+  /** The option cards of a "Choose one" prompt (OPT-1094). */
+  option?: StagedOption | null;
+}
+
+/** What the modal needs from a "Choose one" prompt's option cards. */
+export interface StagedOption {
+  /** "select" (a cost choice) stages the pick for Confirm. */
+  mode: "click" | "select";
+  selectedId: string | null;
+  confirm: () => void;
+  clear: () => void;
 }
 
 /** What the modal needs from an on-board pick it does not own. */
@@ -156,14 +167,18 @@ export function BoardEffectModal({
   hidden,
   onToggleHidden,
   pick = null,
+  option = null,
 }: BoardEffectModalProps) {
   const source = effectModalSource(prompt);
   const origin = effectModalOrigin({
     prompt,
     cardDb,
     opponentSource: isOpponentCard(source?.instanceId, myIndex, me, opp),
-    cost: "actionLabel" in prompt && prompt.actionLabel === "Pay Cost",
+    cost:
+      ("actionLabel" in prompt && prompt.actionLabel === "Pay Cost") ||
+      option?.mode === "select",
   });
+  const costOption = option?.mode === "select" ? option : null;
   const isPick = prompt.promptType === "SELECT_TARGET" && !!pick;
   const numbers = numberOptions(prompt);
   const [typedValue, setTypedValue] = React.useState<number | null>(null);
@@ -176,12 +191,29 @@ export function BoardEffectModal({
   const confirmTyped = () => {
     if (typedChoice) choose(typedChoice.id);
   };
-  const actions = useInput
-    ? bindPromptButtons(
-        [{ word: "Confirm", primary: true, disabled: !typedChoice }],
-        { Confirm: confirmTyped }
-      )
-    : effectModalActions(prompt, onAction, pick);
+  let actions: EffectModalAction[];
+  if (useInput) {
+    actions = bindPromptButtons(
+      [{ word: "Confirm", primary: true, disabled: !typedChoice }],
+      { Confirm: confirmTyped }
+    );
+  } else if (costOption) {
+    // "Choose a cost to pay": select an option card, then Confirm (§3).
+    // The engine has no way to decline a cost choice, so no Skip.
+    actions = bindPromptButtons(
+      [
+        {
+          word: "Confirm",
+          primary: true,
+          disabled: costOption.selectedId === null,
+        },
+      ],
+      { Confirm: costOption.confirm }
+    );
+  } else {
+    // "Choose one between effects" commits on the card itself.
+    actions = effectModalActions(prompt, onAction, pick);
+  }
 
   let body: React.ReactNode = null;
   if (numbers && useInput) {
@@ -222,7 +254,12 @@ export function BoardEffectModal({
       reset={
         isPick && pick
           ? { onReset: pick.clear, disabled: pick.selectedCount === 0 }
-          : undefined
+          : costOption
+            ? {
+                onReset: costOption.clear,
+                disabled: costOption.selectedId === null,
+              }
+            : undefined
       }
     />
   );

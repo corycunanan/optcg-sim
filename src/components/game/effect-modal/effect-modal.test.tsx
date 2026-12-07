@@ -567,3 +567,91 @@ describe("BoardEffectModal for button choices and Life Triggers (OPT-777)", () =
     });
   });
 });
+
+describe("BoardEffectModal for a cost choice (OPT-1094)", () => {
+  it("holds Confirm (no Skip) until an option card is selected, with Reset", () => {
+    const confirm = vi.fn();
+    const clear = vi.fn();
+    const prompt = {
+      promptType: "PLAYER_CHOICE" as const,
+      effectDescription: "Choose a cost to pay",
+      choices: [
+        { id: "0", label: "Trash 1 card from your hand" },
+        { id: "1", label: "Rest this Leader" },
+      ],
+    };
+    const props = {
+      cardDb,
+      myIndex: 0 as const,
+      me: null,
+      opp: null,
+      hidden: false,
+      onToggleHidden: vi.fn(),
+      onAction: vi.fn(),
+      prompt,
+    };
+    const renderer = render(
+      <BoardEffectModal
+        {...props}
+        option={{ mode: "select", selectedId: null, confirm, clear }}
+      />
+    );
+    expect(text(renderer)).toContain("Choose a cost to pay");
+    expect(text(renderer)).toContain(" · Cost");
+    expect(
+      renderer.root.findAllByProps({ "data-action": "skip" })
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findByProps({ "data-action": "confirm" }).props.disabled
+    ).toBe(true);
+    act(() => {
+      renderer.update(
+        <BoardEffectModal
+          {...props}
+          option={{ mode: "select", selectedId: "1", confirm, clear }}
+        />
+      );
+    });
+    act(() => {
+      renderer.root.findByProps({ "data-action": "confirm" }).props.onClick();
+    });
+    act(() => {
+      renderer.root.findByProps({ "data-action": "reset" }).props.onClick();
+    });
+    expect(confirm).toHaveBeenCalled();
+    expect(clear).toHaveBeenCalled();
+  });
+
+  it("heads a choice between effects and leaves the commit to the cards", () => {
+    const renderer = render(
+      <BoardEffectModal
+        cardDb={cardDb}
+        myIndex={0}
+        me={null}
+        opp={null}
+        hidden={false}
+        onToggleHidden={vi.fn()}
+        onAction={vi.fn()}
+        prompt={{
+          promptType: "PLAYER_CHOICE",
+          effectDescription: "[On Play] Choose one: • Draw 1 card. • K.O. up to 1.",
+          choices: [
+            { id: "0", label: "Draw 1 card" },
+            { id: "1", label: "K.O." },
+          ],
+        }}
+        option={{
+          mode: "click",
+          selectedId: null,
+          confirm: vi.fn(),
+          clear: vi.fn(),
+        }}
+      />
+    );
+    expect(text(renderer)).toContain("Choose one of the following actions");
+    expect(
+      renderer.root.findAllByProps({ "data-action": "confirm" })
+    ).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ "data-action": "reset" })).toHaveLength(0);
+  });
+});
