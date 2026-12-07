@@ -66,11 +66,32 @@ const db: CardDb = {
   "char-1": cardData("char-1", "Character"),
   "event-counter": cardData("event-counter", "Event", "[Counter] Draw 1 card."),
   "event-main": cardData("event-main", "Event", "[Main] Draw 1 card."),
+  "event-buff": cardData(
+    "event-buff",
+    "Event",
+    "[Counter] Up to 1 of your Leader or Character cards gains +4000 power during this battle."
+  ),
   "stage-1": cardData("stage-1", "Stage"),
 };
 
 describe("resolveHandCardDropAction", () => {
-  it("uses a Character counter only when dropped on the current defender", () => {
+  it("OPT-1099: plays a targeted Counter Event dropped on the attacked card", () => {
+    const drag = { type: "hand-card" as const, card: handCard("event-buff") };
+    expect(
+      resolveHandCardDropAction(
+        drag,
+        { type: "counter-target", targetInstanceId: "defender-1" },
+        db,
+        battle
+      )
+    ).toEqual({
+      type: "USE_COUNTER_EVENT",
+      cardInstanceId: "event-buff-instance",
+      counterTargetInstanceId: "defender-1",
+    });
+  });
+
+  it("gives a Character counter to the card it is dropped on (OPT-1101 confirms an off-target one)", () => {
     const drag = { type: "hand-card" as const, card: handCard("char-1") };
 
     expect(
@@ -92,7 +113,11 @@ describe("resolveHandCardDropAction", () => {
         db,
         battle
       )
-    ).toBeNull();
+    ).toEqual({
+      type: "USE_COUNTER",
+      cardInstanceId: "char-1-instance",
+      counterTargetInstanceId: "other-card",
+    });
   });
 
   it("OPT-1046: sends a Stage dropped on the defender as a symbol counter", () => {

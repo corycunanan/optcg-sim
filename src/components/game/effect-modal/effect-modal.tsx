@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import { Eye, Info, RotateCcw } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import type { CardDb } from "@shared/game-types";
 import { cn } from "@/lib/utils";
 import { EffectText } from "@/components/cards/effect-text";
@@ -52,8 +53,13 @@ export interface EffectModalProps {
   headline: string;
   /** Full effect text: hidden at rest, opened on hover or focus. */
   effectText?: string;
+  /** Battle prompts only (§7.4): the battle line, under the headline. */
+  battleLine?: React.ReactNode;
   /** Card picks only: "Select 1 from your hand". */
   helper?: string;
+  /** Picks with a total limit: the running total after the helper line,
+   * marked when it does not yet meet the limit (OPT-1113). */
+  helperTotal?: { text: string; met: boolean };
   /** Rendered left to right, primary last (see `promptButtons`). */
   actions: EffectModalAction[];
   /** Button choices (Top or Bottom, Active or Rested): rendered in the
@@ -72,6 +78,9 @@ export interface EffectModalProps {
    * that ask nothing of this player (the waiting view) pass false: they are
    * announced without taking focus. */
   takeFocus?: boolean;
+  /** The waiting player's read-only view of the opponent's prompt (§10):
+   * red top border, animated dots after the headline, no buttons. */
+  waiting?: boolean;
 }
 
 /** Long enough for a live region added with the modal to be registered
@@ -96,7 +105,9 @@ export function EffectModal({
   origin,
   headline,
   effectText,
+  battleLine,
   helper,
+  helperTotal,
   actions,
   choices = [],
   body,
@@ -104,6 +115,7 @@ export function EffectModal({
   onToggleHidden,
   reset,
   takeFocus = true,
+  waiting = false,
 }: EffectModalProps) {
   const headlineId = useId();
   const originId = useId();
@@ -140,7 +152,7 @@ export function EffectModal({
     const observer = new ResizeObserver(measure);
     observer.observe(text);
     return () => observer.disconnect();
-  }, [measure, headline, helper, origin.label]);
+  }, [measure, headline, helper, helperTotal?.text, origin.label, battleLine]);
 
   // Enter is the shortcut for Confirm while Confirm is enabled (§4).
   const actionsRef = useRef(actions);
@@ -152,11 +164,14 @@ export function EffectModal({
     const onKeyDown = (event: KeyboardEvent) => {
       const current = actionsRef.current;
       if (!enterConfirms(event, current)) return;
+      // Capture phase, before the focused pick card's own Enter handler
+      // would toggle it (OPT-1111).
       event.preventDefault();
+      event.stopPropagation();
       current.find((action) => action.word === "Confirm")?.onSelect();
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [hidden]);
 
   // Once per prompt (callers key the modal by prompt): take focus so the
@@ -204,8 +219,10 @@ export function EffectModal({
         data-testid="effect-modal"
         data-expanded={expanded ? "true" : "false"}
         data-hidden={hidden ? "true" : "false"}
+        data-waiting={waiting ? "true" : "false"}
         className={cn(
-          "border-gb-border-strong border-t-gb-accent-amber bg-gb-surface focus-visible:ring-gb-accent-blue pointer-events-auto flex w-full items-start rounded-md border border-t-4 shadow-lg outline-none focus-visible:ring-4",
+          "border-gb-border-strong bg-gb-surface focus-visible:ring-gb-accent-blue pointer-events-auto flex w-full items-start rounded-md border border-t-4 shadow-lg outline-none focus-visible:ring-4",
+          waiting ? "border-t-gb-accent-red" : "border-t-gb-accent-amber",
           hidden ? "px-4 py-3" : "p-3"
         )}
         onPointerEnter={() => setHovered(true)}
@@ -292,6 +309,7 @@ export function EffectModal({
               )}
             >
               {headline}
+              {waiting && <WaitingDots />}
             </h2>
 
             {effectText && (
@@ -307,6 +325,12 @@ export function EffectModal({
               </div>
             )}
 
+            {battleLine && !hidden && (
+              <div className="mt-2" data-testid="effect-modal-battle-line">
+                {battleLine}
+              </div>
+            )}
+
             {body && !hidden && (
               <div className="mt-2" data-testid="effect-modal-body">
                 {body}
@@ -316,12 +340,29 @@ export function EffectModal({
             {helper && !hidden && (
               <p className="text-gb-accent-blue mt-2 text-base leading-tight font-semibold">
                 {helper}
+                {helperTotal && (
+                  <>
+                    <span aria-hidden="true">{" · "}</span>
+                    <span
+                      data-testid="effect-modal-total"
+                      data-met={helperTotal.met ? "true" : "false"}
+                      className={cn(
+                        !helperTotal.met && "text-gb-accent-amber"
+                      )}
+                    >
+                      {helperTotal.text}
+                      {!helperTotal.met && (
+                        <span className="sr-only"> (not yet met)</span>
+                      )}
+                    </span>
+                  </>
+                )}
               </p>
             )}
           </div>
         </div>
 
-        {actions.length + choices.length > 0 && !hidden && (
+        {actions.length + choices.length > 0 && !hidden && !waiting && (
           <div
             className="flex shrink-0 items-start gap-2"
             style={{ marginLeft: EFFECT_MODAL_BUTTON_GAP }}
@@ -384,5 +425,34 @@ export function EffectModal({
         )}
       </div>
     </div>
+  );
+}
+
+/** "Opponent is choosing..." — three dots that fade in turn. Static under
+ * reduced motion. Hidden from assistive tech: the headline says it all. */
+function WaitingDots() {
+  const reducedMotion = useReducedMotion();
+  return (
+    <span aria-hidden="true" data-testid="effect-modal-waiting-dots">
+      {[0, 1, 2].map((index) =>
+        reducedMotion ? (
+          <span key={index}>.</span>
+        ) : (
+          <motion.span
+            key={index}
+            initial={{ opacity: 0.2 }}
+            animate={{ opacity: [0.2, 1, 0.2] }}
+            transition={{
+              duration: 1.2,
+              repeat: Infinity,
+              delay: index * 0.2,
+              ease: "easeInOut",
+            }}
+          >
+            .
+          </motion.span>
+        )
+      )}
+    </span>
   );
 }

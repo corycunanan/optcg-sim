@@ -121,9 +121,9 @@ export interface BoardScaling {
  * hand strips) into the design canvas supplied by the surrounding
  * `<ScaledBoard>`. The smaller-axis ratio wins; `<ScaledBoard>` then maps the
  * design canvas to the viewport. There is no `Math.min(1, …)` cap — at the
- * 1920×1080 design canvas the board's intrinsic ~888×788 content is smaller
- * than the canvas on both axes, so capping at 1× left ~46% horizontal empty
- * space (OPT-349). Letting the scale grow above 1 fills the smaller axis;
+ * 1920×1080 design canvas the board's intrinsic content can be smaller than
+ * the canvas, and capping at 1× once left ~46% horizontal empty space
+ * (OPT-349). Letting the scale grow above 1 fills the smaller axis;
  * letterbox lives on the wider axis only.
  */
 export function computeBoardScaling(viewport: { width: number; height: number }): BoardScaling {

@@ -509,9 +509,10 @@ describe("OPT-566 full spectated-game watch-through", () => {
       attackerInstanceId: session.gameState.players[0].leader.instanceId,
       targetInstanceId: session.gameState.players[1].leader.instanceId,
     });
-    expect(spectatorState.turn.battleSubPhase).toBe("BLOCK_STEP");
-    spectatorState = await drive(1, { type: "PASS" });
+    // OPT-1078: the defender has no [Blocker], so the live session passes the
+    // Block Step for them and the spectator sees the Counter Step.
     expect(spectatorState.turn.battleSubPhase).toBe("COUNTER_STEP");
+    expect(spectatorState.eventLog.some((e) => e.type === "PROMPT_AUTO_RESOLVED")).toBe(true);
     spectatorState = await drive(1, { type: "PASS" });
     // OPT-963: the held Life card lives on the BATTLE_DAMAGE frame, which
     // never crosses a socket; the spectator sees only the prompt's redacted

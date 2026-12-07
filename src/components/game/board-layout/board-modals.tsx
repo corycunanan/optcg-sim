@@ -13,7 +13,6 @@ import { PlayerChoiceModal } from "../player-choice-modal";
 import { GameDeckPreviewModal } from "../deck-preview-modal";
 import { LifePreviewModal } from "../life-preview-modal";
 import { TrashPreviewModal } from "../trash-preview-modal";
-import { RedistributeDonOverlay, type RedistributeTransfer } from "../redistribute-don-overlay";
 import { selectTargetPromptKey } from "@/lib/game/target-selection";
 import { usesEffectModal } from "@/lib/game/effect-modal";
 import type { ZonePreview } from "./use-board-modal-routing";
@@ -29,9 +28,11 @@ interface BoardModalsProps {
   onCloseZonePreview: () => void;
   me: PlayerState | null;
   opp: PlayerState | null;
-  redistributeTransfers: RedistributeTransfer[];
-  onRedistributeUndo: () => void;
   selectTargetInPlace?: boolean;
+  /** A hidden-zone pick answers in the board center (OPT-1093). */
+  centerPickActive?: boolean;
+  /** A DON!! PLAYER_CHOICE is answered on the board (Prompt Spec §8). */
+  donPickInPlace?: boolean;
 }
 
 export function BoardModals({
@@ -45,9 +46,9 @@ export function BoardModals({
   onCloseZonePreview,
   me,
   opp,
-  redistributeTransfers,
-  onRedistributeUndo,
   selectTargetInPlace = false,
+  centerPickActive = false,
+  donPickInPlace = false,
 }: BoardModalsProps) {
   const handleZonePreviewOpenChange = useCallback(
     (open: boolean) => {
@@ -60,6 +61,7 @@ export function BoardModals({
     <>
       {/* ── Interruption Modals ─────────────────────────────────────── */}
       {activePrompt?.promptType === "ARRANGE_TOP_CARDS" &&
+        !centerPickActive &&
         activePrompt.cards.length > 0 && (
           <ArrangeTopCardsModal
             key={
@@ -84,6 +86,7 @@ export function BoardModals({
 
       {activePrompt?.promptType === "SELECT_TARGET" &&
         !selectTargetInPlace &&
+        !centerPickActive &&
         activePrompt.cards.length > 0 && (
           <SelectTargetModal
             key={selectTargetPromptKey(activePrompt)}
@@ -111,6 +114,7 @@ export function BoardModals({
       {/* Button choices (Top or Bottom, Active or Rested, numbers) answer
           in the top-center effect modal (OPT-777). */}
       {activePrompt?.promptType === "PLAYER_CHOICE" &&
+        !donPickInPlace &&
         activePrompt.choices.length > 0 &&
         activePrompt.source !== "PREGAME" &&
         !usesEffectModal(activePrompt) && (
@@ -131,15 +135,8 @@ export function BoardModals({
           />
         )}
 
-      {activePrompt?.promptType === "REDISTRIBUTE_DON" && (
-        <RedistributeDonOverlay
-          effectDescription={activePrompt.effectDescription}
-          maxTransfers={activePrompt.maxTransfers}
-          transfers={redistributeTransfers}
-          onUndo={onRedistributeUndo}
-          onAction={onAction}
-        />
-      )}
+      {/* REDISTRIBUTE_DON is answered on the board in two steps, with the
+          effect modal holding the copy and buttons (OPT-1106). */}
 
       {/* OPTIONAL_EFFECT and REVEAL_TRIGGER render in the top-center effect
           modal (BoardEffectModal in board-layout), not here. */}

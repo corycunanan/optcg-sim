@@ -27,7 +27,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { GameButton } from "./game-button";
 import { GameErrorBoundary } from "./game-error-boundary";
-import { EventLog } from "./event-log";
+import { GameEventLog } from "./event-log";
 import { formatCountdown } from "./game-ui";
 import { GameOverlayGate } from "./pregame/game-overlay-gate";
 import type { GameAction, PromptOptions } from "@shared/game-types";
@@ -159,6 +159,9 @@ function GameSessionView({
   const manualFlipPendingRef = useRef(false);
   const fadeTimersRef = useRef<number[]>([]);
   const activePrompt = devPrompt ?? game.activePrompt;
+  const startedAtIso = navigation.remoteGameStatus?.startedAt;
+  const parsedStartedAt = startedAtIso ? Date.parse(startedAtIso) : NaN;
+  const gameStartedAtMs = Number.isFinite(parsedStartedAt) ? parsedStartedAt : null;
   const activePromptId = devPrompt ? null : game.activePromptId;
 
   const clearFadeTimers = useCallback(() => {
@@ -639,10 +642,15 @@ function GameSessionView({
         </div>
       )}
 
-      <EventLog
+      <GameEventLog
         events={game.gameState.eventLog}
         cardDb={game.cardDb}
         myIndex={game.myIndex}
+        currentUserId={game.me?.playerId ?? null}
+        opponentUserId={game.opp?.playerId ?? null}
+        gameStartedAtMs={gameStartedAtMs}
+        players={game.gameState.players}
+        enterReserved={Boolean(activePrompt)}
       />
     </GameErrorBoundary>
   );
