@@ -1206,6 +1206,11 @@ export interface WaitingPromptSource {
  * part of a selection in progress.
  */
 export interface WaitingPromptView {
+  /**
+   * The pending prompt's id, so the client can tell two prompts in a row from
+   * the same source apart. Opaque: it says nothing about the prompt.
+   */
+  promptId?: string;
   respondingPlayer: 0 | 1;
   kind: WaitingPromptKind;
   /** Present only on EFFECT, and only for a card in a public zone. */

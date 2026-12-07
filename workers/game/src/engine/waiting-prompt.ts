@@ -97,6 +97,7 @@ export function buildWaitingPromptView(
 
   const kind = waitingKind(prompt);
   const view: WaitingPromptView = {
+    ...(prompt.promptId ? { promptId: prompt.promptId } : {}),
     respondingPlayer: prompt.respondingPlayer,
     kind,
   };
