@@ -58,7 +58,7 @@ export function DeckPile({
             data={{ cardDb }}
             faceDown
             sleeveUrl={sleeveUrl}
-            overlays={{ countBadge: visibleCount, label: "DECK" }}
+            overlays={{ countBadge: visibleCount }}
             interaction={{ clickable: !!onClick }}
             onClick={onClick}
             ariaLabel={`Inspect deck, ${visibleCount} cards`}

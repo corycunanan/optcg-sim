@@ -30,6 +30,13 @@ function heightRatio(viewportHeight: number) {
 }
 
 describe("computeBoardScaling", () => {
+  it("keeps prod scale and field top at 1920×1080 with the widened field (OPT-1071)", () => {
+    expect(FIELD_W).toBe(910);
+    const { boardScale, boardTop } = computeBoardScaling({ width: 1920, height: 1080 });
+    expect(boardScale).toBeCloseTo(1.269, 3);
+    expect(boardTop).toBeCloseTo(180, 0);
+  });
+
   it("at 1920×1080 design viewport scales above 1× to fill the smaller axis", () => {
     const { boardScale } = computeBoardScaling({ width: 1920, height: 1080 });
 
