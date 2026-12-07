@@ -1,0 +1,309 @@
+"use client";
+
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Eye, Info, RotateCcw } from "lucide-react";
+import type { CardDb } from "@shared/game-types";
+import { cn } from "@/lib/utils";
+import { EffectText } from "@/components/cards/effect-text";
+import type { EffectModalOrigin } from "@/lib/game/effect-modal";
+import {
+  enterConfirms,
+  promptButtonId,
+  type PromptButton,
+} from "@/lib/game/prompt-commit";
+import { CardFront } from "../card/card-front";
+import { CardTooltip } from "../use-card-tooltip";
+import { GameButton } from "../game-button";
+import {
+  EFFECT_MODAL_BUTTON_GAP,
+  EFFECT_MODAL_SIDE_GAP,
+  EFFECT_MODAL_SOURCE_H,
+  EFFECT_MODAL_SOURCE_W,
+  EFFECT_MODAL_W,
+} from "../board-layout/constants";
+
+export interface EffectModalAction extends PromptButton {
+  onSelect: () => void;
+}
+
+export interface EffectModalProps {
+  cardDb: CardDb;
+  /** Card whose effect is asking. Omitted on prompts with no source card. */
+  source?: { cardId: string } | null;
+  origin: EffectModalOrigin;
+  headline: string;
+  /** Full effect text: hidden at rest, opened on hover or focus. */
+  effectText?: string;
+  /** Card picks only: "Select 1 from your hand". */
+  helper?: string;
+  /** Rendered left to right, primary last (see `promptButtons`). */
+  actions: EffectModalAction[];
+  /** "Look at board": the modal shrinks to its headline (Prompt Spec §2). */
+  hidden: boolean;
+  onToggleHidden: () => void;
+  /** Prompts that stage a selection pass this; Reset then sits under the
+   * "Look at board" button and clears the staged selection only. */
+  reset?: { onReset: () => void; disabled?: boolean };
+}
+
+/**
+ * The top-center effect modal every prompt answers through
+ * (docs/design/PROMPT-SPEC.md §2). Compact at rest: source art, the eyebrow
+ * (name · ID · origin), the headline and the helper line. The effect text
+ * opens on hover or keyboard focus and makes the modal taller, never wider.
+ * The buttons fill the compact height and keep it when the text opens.
+ *
+ * "Look at board" (and Reset, on prompts that stage a selection) sit outside
+ * the panel, 12 px from its right edge. Positioning belongs to the caller:
+ * this renders the frame at its fixed width, in the board's zoomed
+ * coordinates; hidden, the frame shrinks to the headline.
+ */
+export function EffectModal({
+  cardDb,
+  source,
+  origin,
+  headline,
+  effectText,
+  helper,
+  actions,
+  hidden,
+  onToggleHidden,
+  reset,
+}: EffectModalProps) {
+  const headlineId = useId();
+  const effectId = useId();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const expanded = !hidden && !!effectText && (hovered || focused);
+  const textRef = useRef<HTMLDivElement>(null);
+  const [compactHeight, setCompactHeight] = useState<number>(
+    source ? EFFECT_MODAL_SOURCE_H : 0
+  );
+
+  // Buttons take the compact modal's height: the source art or the text
+  // column, whichever is taller. Measured only while the effect text is
+  // closed so opening it never stretches the buttons. offsetHeight is in the
+  // element's own (pre-zoom, pre-transform) px, the same units as `height`.
+  const measure = useCallback(() => {
+    if (expanded || hidden) return;
+    const text = textRef.current;
+    if (!text) return;
+    const next = Math.max(
+      source ? EFFECT_MODAL_SOURCE_H : 0,
+      text.offsetHeight
+    );
+    setCompactHeight((current) => (current === next ? current : next));
+  }, [expanded, hidden, source]);
+
+  useLayoutEffect(() => {
+    measure();
+    const text = textRef.current;
+    if (!text || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [measure, headline, helper, origin.label]);
+
+  // Enter is the shortcut for Confirm while Confirm is enabled (§4).
+  const actionsRef = useRef(actions);
+  useEffect(() => {
+    actionsRef.current = actions;
+  });
+  useEffect(() => {
+    if (hidden) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const current = actionsRef.current;
+      if (!enterConfirms(event, current)) return;
+      event.preventDefault();
+      current.find((action) => action.word === "Confirm")?.onSelect();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [hidden]);
+
+  const sourceData = source ? (cardDb[source.cardId] ?? null) : null;
+  const sourceName = source ? (sourceData?.name ?? source.cardId) : null;
+
+  return (
+    <div
+      className="relative"
+      style={{ width: hidden ? "max-content" : EFFECT_MODAL_W }}
+      data-testid="effect-modal-frame"
+    >
+      <div
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby={headlineId}
+        aria-describedby={effectText ? effectId : undefined}
+        data-testid="effect-modal"
+        data-expanded={expanded ? "true" : "false"}
+        data-hidden={hidden ? "true" : "false"}
+        className={cn(
+          "border-gb-border-strong border-t-gb-accent-amber bg-gb-surface pointer-events-auto flex w-full items-start rounded-md border border-t-4 shadow-lg",
+          hidden ? "px-4 py-3" : "p-3"
+        )}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (
+            !event.currentTarget.contains(event.relatedTarget as Node | null)
+          ) {
+            setFocused(false);
+          }
+        }}
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-4">
+          {source && !hidden && (
+            <div
+              className="relative shrink-0"
+              style={{
+                width: EFFECT_MODAL_SOURCE_W,
+                height: EFFECT_MODAL_SOURCE_H,
+              }}
+              data-testid="effect-modal-source"
+            >
+              <CardFront data={sourceData} fallbackLabel={source.cardId} />
+            </div>
+          )}
+
+          <div ref={textRef} className="flex min-w-0 flex-1 flex-col">
+            <p
+              className={cn(
+                "text-gb-text-subtle text-base leading-tight",
+                hidden && "hidden"
+              )}
+            >
+              {source && sourceName && (
+                <>
+                  <CardTooltip data={sourceData} cardId={source.cardId}>
+                    <button
+                      type="button"
+                      className="text-gb-text focus-visible:ring-gb-accent-blue cursor-help rounded-md underline decoration-dotted underline-offset-4 outline-none focus-visible:ring-4"
+                    >
+                      {sourceName}
+                    </button>
+                  </CardTooltip>
+                  <span aria-hidden="true">{" · "}</span>
+                  <span>{source.cardId}</span>
+                  <span aria-hidden="true">{" · "}</span>
+                </>
+              )}
+              <span
+                className={cn(
+                  origin.opponent
+                    ? "text-gb-accent-red font-semibold"
+                    : undefined
+                )}
+              >
+                {origin.label}
+              </span>
+              {origin.cost && (
+                <span className="text-gb-accent-amber font-semibold">
+                  {" · Cost"}
+                </span>
+              )}
+              {effectText && (
+                <span
+                  tabIndex={0}
+                  role="button"
+                  aria-label="Show the full effect text"
+                  aria-expanded={expanded}
+                  aria-controls={effectId}
+                  className="text-gb-text-dim focus-visible:ring-gb-accent-blue ml-1 inline-flex rounded-md align-middle outline-none focus-visible:ring-4"
+                >
+                  <Info aria-hidden="true" className="size-4" />
+                </span>
+              )}
+            </p>
+
+            <h2
+              id={headlineId}
+              className={cn(
+                "text-gb-text-bright text-xl leading-tight font-bold",
+                !hidden && "mt-2"
+              )}
+            >
+              {headline}
+            </h2>
+
+            {effectText && (
+              <div
+                id={effectId}
+                data-testid="effect-modal-effect-text"
+                className={cn("mt-2", expanded ? "block" : "hidden")}
+              >
+                <EffectText
+                  text={effectText}
+                  className="text-gb-text text-lg leading-snug"
+                />
+              </div>
+            )}
+
+            {helper && !hidden && (
+              <p className="text-gb-accent-blue mt-2 text-base leading-tight font-semibold">
+                {helper}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {actions.length > 0 && !hidden && (
+          <div
+            className="flex shrink-0 items-start gap-2"
+            style={{ marginLeft: EFFECT_MODAL_BUTTON_GAP }}
+            data-testid="effect-modal-actions"
+          >
+            {actions.map((action) => (
+              <GameButton
+                key={action.word}
+                data-action={promptButtonId(action.word)}
+                variant={action.primary ? "green" : "secondary"}
+                disabled={action.disabled}
+                onClick={action.onSelect}
+                className="w-28 text-base font-bold focus-visible:ring-4"
+                style={{ height: compactHeight }}
+              >
+                {action.word}
+              </GameButton>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div
+        className="pointer-events-auto absolute top-0 left-full flex flex-col gap-2"
+        style={{ marginLeft: EFFECT_MODAL_SIDE_GAP }}
+        data-testid="effect-modal-side"
+      >
+        <GameButton
+          data-action="look-at-board"
+          aria-pressed={hidden}
+          onClick={onToggleHidden}
+          className="bg-gb-surface h-10 min-w-42 text-base font-bold shadow-lg focus-visible:ring-4"
+        >
+          <Eye aria-hidden="true" className="size-4" />
+          {hidden ? "Show prompt" : "Look at board"}
+        </GameButton>
+        {reset && !hidden && (
+          <GameButton
+            data-action="reset"
+            disabled={reset.disabled}
+            onClick={reset.onReset}
+            className="bg-gb-surface h-10 min-w-42 text-base font-bold shadow-lg focus-visible:ring-4"
+          >
+            <RotateCcw aria-hidden="true" className="size-4" />
+            Reset
+          </GameButton>
+        )}
+      </div>
+    </div>
+  );
+}
