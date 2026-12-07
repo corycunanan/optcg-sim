@@ -22,6 +22,7 @@ import {
 } from "../engine/prohibitions.js";
 import { getEffectiveCounterValue } from "../engine/counter-value.js";
 import { buildBoardEffectSummaries } from "../engine/board-effects.js";
+import { buildWaitingPromptView } from "../engine/waiting-prompt.js";
 import {
   filterStateForPlayer,
   obfuscatePlayersDecksAndFaceDownLife,
@@ -385,15 +386,19 @@ export function visibleStateForPlayer(
         : card;
     }),
   };
-  return withBoardEffects(
-    withVisibleFieldPower(
-      withResolvedFieldEffectTargets({ ...visible, players }, state, cardDb),
+  const waitingPrompt = buildWaitingPromptView(state, playerIndex, cardDb);
+  return {
+    ...withBoardEffects(
+      withVisibleFieldPower(
+        withResolvedFieldEffectTargets({ ...visible, players }, state, cardDb),
+        state,
+        cardDb,
+      ),
       state,
       cardDb,
     ),
-    state,
-    cardDb,
-  );
+    ...(waitingPrompt ? { waitingPrompt } : {}),
+  };
 }
 
 /**
@@ -545,9 +550,11 @@ export function mergePlayerViewsForSpectator(
     endReasonCode: stripped.endReasonCode,
     engineActionCount: stripped.engineActionCount,
   } satisfies GameState & Record<
-    // `boardEffects` is derived from this merged view by withBoardEffects
+    // `boardEffects` is derived from this merged view by withBoardEffects, and
+    // `waitingPrompt` (OPT-1076) is a player-only field: a spectator waits on
+    // nobody and reads the merged observer prompt instead.
     // (OPT-1074), after it returns, like effectAvailability at broadcast time.
-    keyof Omit<GameState, "effectAvailability" | "boardEffects" | "pendingEventActivationEvents" | "schemaVersion" | "costSemanticsVersion" | "fieldTrashSemanticsVersion">,
+    keyof Omit<GameState, "effectAvailability" | "boardEffects" | "waitingPrompt" | "pendingEventActivationEvents" | "schemaVersion" | "costSemanticsVersion" | "fieldTrashSemanticsVersion">,
     unknown
   >;
 }
