@@ -1,9 +1,18 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { damagedPlayerOf, type CardDb, type GameEvent } from "@shared/game-types";
+import {
+  damagedPlayerOf,
+  type CardDb,
+  type GameEvent,
+  type PlayerState,
+} from "@shared/game-types";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/components/social/apply-message-event";
+import { EffectSegments } from "@/components/cards/effect-text";
+import { TooltipProvider } from "@/components/ui";
+import { parseEffectLine } from "@/lib/cards/effect-notation";
+import { CardTooltip } from "./use-card-tooltip";
 import {
   GAME_CHAT_MAX_LENGTH,
   useGameChat,
@@ -21,99 +30,201 @@ interface EventLogProps {
    * Confirm answers to Enter (Prompt Spec §3). Enter then never opens chat.
    */
   enterReserved?: boolean;
+  /** Names cards that events refer to only by instance id. */
+  lookupInstance?: InstanceCardLookup;
 }
 
 /** Lines kept in the log; older ones are dropped, not scrolled to. */
 const MAX_LOG_LINES = 100;
 
-/** Human-readable label for a game event */
+/** One run of an event-log line. Text runs may carry printed notation
+ *  (`[Trigger]`, `[Counter]`, `[Blocker]`), which renders as the same inline
+ *  chips the card inspection view uses. Card runs name a card and open its
+ *  tooltip. A tag is a small label chip ("Auto-resolved"). */
+export type EventLogPart =
+  | { kind: "text"; text: string }
+  | { kind: "card"; cardId: string; name: string }
+  | { kind: "tag"; text: string };
+
+export interface FormattedEvent {
+  /** Plain-text reading of the line (card names and notation inline). */
+  text: string;
+  parts: EventLogPart[];
+  accent?: string;
+}
+
+/** Resolves an instance id to its card id from the current visible state. */
+export type InstanceCardLookup = (instanceId: string) => string | undefined;
+
+type CardRef = { cardId: string };
+type TagRef = { tag: string };
+type LineItem = string | CardRef | TagRef;
+
+function toPart(item: LineItem, cardDb: CardDb): EventLogPart {
+  if (typeof item === "string") return { kind: "text", text: item };
+  if ("tag" in item) return { kind: "tag", text: item.tag };
+  return {
+    kind: "card",
+    cardId: item.cardId,
+    name: cardDb[item.cardId]?.name ?? item.cardId,
+  };
+}
+
+function line(items: LineItem[], cardDb: CardDb, accent?: string): FormattedEvent {
+  const parts = items.map((item) => toPart(item, cardDb));
+  const text = parts
+    .map((part) =>
+      part.kind === "card" ? part.name : part.kind === "tag" ? `${part.text} ` : part.text,
+    )
+    .join("");
+  return accent ? { text, parts, accent } : { text, parts };
+}
+
+/** Every card instance either player can see, mapped to its card id. */
+export function buildInstanceLookup(
+  players: readonly (PlayerState | null | undefined)[],
+  cardDb: CardDb,
+): InstanceCardLookup {
+  const ids = new Map<string, string>();
+  for (const player of players) {
+    if (!player) continue;
+    const cards = [
+      player.leader,
+      player.stage,
+      ...player.characters,
+      ...player.hand,
+      ...player.trash,
+      ...player.life,
+    ];
+    for (const card of cards) {
+      if (card && cardDb[card.cardId]) ids.set(card.instanceId, card.cardId);
+    }
+  }
+  return (instanceId) => ids.get(instanceId);
+}
+
+/** Human-readable line for a game event, or `null` when it is not logged. */
 export function formatEvent(
   event: GameEvent,
   cardDb: CardDb,
   myIndex: 0 | 1 | null,
-): { icon: string; text: string; accent?: string } | null {
+  lookupInstance: InstanceCardLookup = () => undefined,
+): FormattedEvent | null {
   const who = event.playerIndex === myIndex ? "You" : "Opponent";
-  const cardName = (id?: unknown) => {
-    if (!id || typeof id !== "string") return "a card";
-    return cardDb[id]?.name ?? id;
+  const card = (id?: unknown): CardRef | string =>
+    typeof id === "string" && id ? { cardId: id } : "a card";
+  const instance = (instanceId?: unknown): CardRef | null => {
+    if (typeof instanceId !== "string") return null;
+    const cardId = lookupInstance(instanceId);
+    return cardId ? { cardId } : null;
   };
+  const out = (items: LineItem[], accent?: string) => line(items, cardDb, accent);
 
   switch (event.type) {
     case "CARD_PLAYED": {
-      const name = cardName(event.payload.cardId);
-      const zone = event.payload.zone;
-      if (zone === "TRASH") return { icon: "🎴", text: `${who} played event ${name}`, accent: "text-gb-accent-purple" };
-      return { icon: "🃏", text: `${who} played ${name}` };
+      if (event.payload.zone === "TRASH") {
+        return out(
+          [`${who} played event `, card(event.payload.cardId)],
+          "text-gb-accent-purple",
+        );
+      }
+      return out([`${who} played `, card(event.payload.cardId)]);
     }
     case "CARD_DRAWN":
-      return { icon: "📥", text: `${who} drew a card` };
-    case "CARD_KO": {
-      const name = cardName(event.payload.cardId);
-      return { icon: "💀", text: `${name} was K.O.'d`, accent: "text-gb-accent-red" };
-    }
+      return out([`${who} drew a card`]);
+    case "CARD_KO":
+      return out([card(event.payload.cardId), " was K.O.'d"], "text-gb-accent-red");
     case "CARD_TRASHED": {
-      const name = cardName(event.payload.cardId);
       const reason = event.payload.reason;
-      if (reason === "overflow") return { icon: "🗑️", text: `${name} trashed (overflow)` };
-      if (reason === "stage_replaced") return { icon: "🗑️", text: `${name} trashed (stage replaced)` };
-      return { icon: "🗑️", text: `${name} trashed` };
+      const suffix =
+        reason === "overflow"
+          ? " trashed (overflow)"
+          : reason === "stage_replaced"
+            ? " trashed (stage replaced)"
+            : " trashed";
+      return out([card(event.payload.cardId), suffix]);
     }
-    case "CARD_RETURNED_TO_HAND": {
-      const name = cardName(event.payload.cardId);
-      return { icon: "↩️", text: `${name} returned to hand` };
-    }
+    case "CARD_RETURNED_TO_HAND":
+      return out([card(event.payload.cardId), " returned to hand"]);
     case "ATTACK_DECLARED": {
-      return { icon: "⚔️", text: `${who} declared an attack`, accent: "text-gb-accent-amber" };
+      const attacker = instance(event.payload.attackerInstanceId);
+      const target = instance(event.payload.targetInstanceId);
+      if (attacker && target) {
+        return out([attacker, " attacked ", target], "text-gb-accent-amber");
+      }
+      return out([`${who} declared an attack`], "text-gb-accent-amber");
     }
     case "BLOCK_DECLARED": {
-      return { icon: "🛡️", text: `${who} declared a blocker`, accent: "text-gb-accent-blue" };
+      const blocker = instance(event.payload.blockerInstanceId);
+      return out(
+        blocker
+          ? ["[Blocker] ", `${who} blocked with `, blocker]
+          : ["[Blocker] ", `${who} declared a blocker`],
+        "text-gb-accent-blue",
+      );
     }
     case "COUNTER_USED": {
-      const name = cardName(event.payload.cardId);
-      return { icon: "🔄", text: `${who} used counter ${name}` };
+      const value = event.payload.counterValue;
+      return out([
+        "[Counter] ",
+        `${who} used `,
+        card(event.payload.cardId),
+        ...(typeof value === "number" && value > 0 ? [` (+${value})`] : []),
+      ]);
     }
     case "DAMAGE_DEALT": {
       // OPT-887: playerIndex is the dealer; name the player who took it.
       const damaged = damagedPlayerOf(event) === myIndex ? "You" : "Opponent";
-      return { icon: "💥", text: `${damaged} took damage`, accent: "text-gb-accent-red" };
+      return out([`${damaged} took damage`], "text-gb-accent-red");
     }
     case "TRIGGER_ACTIVATED": {
       if (event.payload.activated !== true) return null;
-      const name = cardName(event.payload.cardId);
-      return { icon: "⚡", text: `Trigger: ${name}`, accent: "text-gb-accent-purple" };
+      return out(
+        ["[Trigger] ", `${who} activated `, card(event.payload.cardId)],
+        "text-gb-accent-purple",
+      );
     }
     case "CARDS_REVEALED": {
       const count = event.payload.cards.length;
       if (event.payload.visibility === "CONTROLLER_ONLY") {
         if (event.payload.visibleTo !== myIndex) return null;
-        return {
-          icon: "👁️",
-          text: `${who} looked at ${count} ${count === 1 ? "card" : "cards"}`,
-          accent: "text-gb-accent-blue",
-        };
+        return out(
+          [`${who} looked at ${count} ${count === 1 ? "card" : "cards"}`],
+          "text-gb-accent-blue",
+        );
       }
-      const names = event.payload.cards.map((card) => cardName(card.cardId));
-      return {
-        icon: "👁️",
-        text: `${who} revealed ${names.join(", ")}`,
-        accent: "text-gb-accent-amber",
-      };
+      const items: LineItem[] = [`${who} revealed `];
+      event.payload.cards.forEach((revealed, index) => {
+        if (index > 0) items.push(", ");
+        items.push(card(revealed.cardId));
+      });
+      return out(items, "text-gb-accent-amber");
     }
     case "DON_GIVEN_TO_CARD": {
+      const target = instance(event.payload.targetInstanceId);
       const count = event.payload.count;
-      return { icon: "🔴", text: `${who} attached ${count} DON!!` };
+      return out(
+        target
+          ? [`${who} gave ${count} DON!! to `, target]
+          : [`${who} gave ${count} DON!!`],
+      );
     }
     case "POWER_MODIFIED": {
       const amount = event.payload.amount ?? event.payload.value ?? 0;
       const sign = amount > 0 ? "+" : "";
-      return { icon: "💪", text: `Power ${sign}${amount}`, accent: amount > 0 ? "text-gb-accent-green" : "text-gb-accent-red" };
+      const target = instance(event.payload.targetInstanceId);
+      return out(
+        target ? [target, ` power ${sign}${amount}`] : [`Power ${sign}${amount}`],
+        amount > 0 ? "text-gb-accent-green" : "text-gb-accent-red",
+      );
     }
     case "TURN_STARTED":
-      return { icon: "🔄", text: `${who}'s turn`, accent: "text-gb-text-bright" };
-    case "GAME_OVER": {
-      const reason = event.payload.reason;
-      return { icon: "🏁", text: `Game over: ${reason}`, accent: "text-gb-accent-amber" };
-    }
+      return out(
+        [`${who === "You" ? "Your" : "Opponent's"} turn`],
+        "text-gb-text-bright",
+      );
+    case "GAME_OVER":
+      return out([`Game over: ${event.payload.reason}`], "text-gb-accent-amber");
     case "PREGAME_PRIORITY_ROLLED": {
       const [r0, r1] = event.payload.rolls;
       const winner =
@@ -122,11 +233,10 @@ export function formatEvent(
           : event.payload.priorityDeciderIndex === myIndex
             ? "You"
             : "Opponent";
-      return {
-        icon: "🎲",
-        text: `Priority roll: P1 ${r0} vs P2 ${r1} — ${winner} won`,
-        accent: "text-gb-accent-amber",
-      };
+      return out(
+        [`Priority roll: P1 ${r0} vs P2 ${r1}, ${winner} won`],
+        "text-gb-accent-amber",
+      );
     }
     case "PREGAME_FIRST_PLAYER_DECIDED": {
       const firstPlayer =
@@ -135,29 +245,26 @@ export function formatEvent(
           : event.payload.firstPlayerIndex === myIndex
             ? "You"
             : "Opponent";
-      return {
-        icon: "▶️",
-        text: `${firstPlayer} will go first`,
-        accent: "text-gb-text-bright",
-      };
+      return out([`${firstPlayer} will go first`], "text-gb-text-bright");
     }
     case "PROMPT_AUTO_RESOLVED": {
-      const source = event.payload.cardId
-        ? ` (${cardName(event.payload.cardId)})`
-        : "";
-      return {
-        icon: "⏩",
-        text: `Auto-resolved${source}: ${event.payload.detail}`,
-        accent: "text-gb-text-dim",
-      };
+      // The detail names the action the engine took ("Trashed the other 4
+      // cards"); the source card, when known, leads like any other line.
+      const detail = event.payload.detail;
+      return out(
+        event.payload.cardId
+          ? [{ tag: "Auto-resolved" }, card(event.payload.cardId), `: ${detail}`]
+          : [{ tag: "Auto-resolved" }, detail],
+        "text-gb-text-subtle",
+      );
     }
     case "DECK_SHUFFLED": {
       const whose = event.playerIndex === myIndex ? "Your" : "Opponent's";
-      return { icon: "🔀", text: `${whose} deck was shuffled` };
+      return out([`${whose} deck was shuffled`]);
     }
     case "MULLIGAN_DECISION": {
       const action = event.payload.redrew ? "redrew" : "kept their hand";
-      return { icon: "🃏", text: `${who} ${action}` };
+      return out([`${who} ${action}`]);
     }
     case "PHASE_CHANGED":
     case "TURN_ENDED":
@@ -178,9 +285,7 @@ export type LogEntry =
   | {
       kind: "event";
       key: string;
-      icon: string;
-      text: string;
-      accent?: string;
+      line: FormattedEvent;
     }
   | {
       kind: "chat";
@@ -200,6 +305,7 @@ export function buildLogEntries(
   myIndex: 0 | 1 | null,
   messages: ChatMessage[] = [],
   currentUserId = "",
+  lookupInstance?: InstanceCardLookup,
 ): LogEntry[] {
   const entries: LogEntry[] = [];
   let m = 0;
@@ -217,11 +323,77 @@ export function buildLogEntries(
   };
   events.forEach((event, index) => {
     pushChatUpTo(event.timestamp);
-    const formatted = formatEvent(event, cardDb, myIndex);
-    if (formatted) entries.push({ kind: "event", key: `event-${index}`, ...formatted });
+    const formatted = formatEvent(event, cardDb, myIndex, lookupInstance);
+    if (formatted) entries.push({ kind: "event", key: `event-${index}`, line: formatted });
   });
   pushChatUpTo(Number.POSITIVE_INFINITY);
   return entries.slice(-MAX_LOG_LINES);
+}
+
+/**
+ * A card named in the log: underlined, and hover, focus or press-and-hold
+ * opens the same card tooltip a board card opens (CardTooltip owns all
+ * three, OPT-1082). Card names stay pointer-active while the rest of the
+ * idle log lets clicks through to the board.
+ */
+function EventLogCardName({
+  cardId,
+  name,
+  cardDb,
+}: {
+  cardId: string;
+  name: string;
+  cardDb: CardDb;
+}) {
+  const known = Boolean(cardDb[cardId]);
+  return (
+    <CardTooltip data={cardDb[cardId] ?? null} cardId={cardId}>
+      <span
+        tabIndex={known ? 0 : undefined}
+        data-event-log-card={cardId}
+        className={cn(
+          "pointer-events-auto underline decoration-gb-text-subtle underline-offset-2 outline-none",
+          known &&
+            "cursor-help hover:decoration-current focus-visible:ring-2 focus-visible:ring-gb-accent-blue",
+        )}
+      >
+        {name}
+      </span>
+    </CardTooltip>
+  );
+}
+
+/** One event line: notation as chips, card names as tooltip triggers. */
+export function EventLogLine({
+  line: formatted,
+  cardDb,
+}: {
+  line: FormattedEvent;
+  cardDb: CardDb;
+}) {
+  return (
+    <span className="whitespace-pre-wrap">
+      {formatted.parts.map((part, index) =>
+        part.kind === "card" ? (
+          <EventLogCardName
+            key={index}
+            cardId={part.cardId}
+            name={part.name}
+            cardDb={cardDb}
+          />
+        ) : part.kind === "tag" ? (
+          <span
+            key={index}
+            className="bg-gb-surface-chip text-gb-accent-blue mr-2 rounded px-1 text-sm font-semibold"
+          >
+            {part.text}
+          </span>
+        ) : (
+          <EffectSegments key={index} segments={parseEffectLine(part.text)} />
+        ),
+      )}
+    </span>
+  );
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -245,6 +417,7 @@ export function EventLog({
   myIndex,
   chat = null,
   enterReserved = false,
+  lookupInstance,
 }: EventLogProps) {
   const [chatting, setChatting] = useState(false);
   const [draft, setDraft] = useState("");
@@ -259,8 +432,9 @@ export function EventLog({
         myIndex,
         chat?.messages,
         chat?.currentUserId,
+        lookupInstance,
       ),
-    [events, cardDb, myIndex, chat?.messages, chat?.currentUserId],
+    [events, cardDb, myIndex, chat?.messages, chat?.currentUserId, lookupInstance],
   );
 
   // Keep the newest line in view whenever lines arrive or the panel opens.
@@ -299,6 +473,7 @@ export function EventLog({
   }, [chat, draft]);
 
   return (
+    <TooltipProvider>
     <div
       data-chatting={chatting || undefined}
       className={cn(
@@ -341,14 +516,12 @@ export function EventLog({
               <li
                 key={entry.key}
                 className={cn(
-                  "flex items-start gap-1 text-base leading-6",
+                  "text-base leading-6 break-words",
+                  entry.line.accent ?? "text-gb-text",
                   !chatting && "text-shadow-felt",
                 )}
               >
-                <span className="shrink-0" aria-hidden="true">
-                  {entry.icon}
-                </span>
-                <span className={entry.accent ?? "text-gb-text"}>{entry.text}</span>
+                <EventLogLine line={entry.line} cardDb={cardDb} />
               </li>
             ),
           )}
@@ -382,10 +555,14 @@ export function EventLog({
         />
       )}
     </div>
+    </TooltipProvider>
   );
 }
 
-interface GameEventLogProps extends Omit<EventLogProps, "chat"> {
+interface GameEventLogProps
+  extends Omit<EventLogProps, "chat" | "lookupInstance"> {
+  /** Both players, to name cards that events refer to by instance id. */
+  players: readonly (PlayerState | null | undefined)[];
   /** The signed-in player's user id; null for spectators. */
   currentUserId: string | null;
   /** The other player's user id; null for spectators. */
@@ -399,6 +576,7 @@ export function GameEventLog({
   currentUserId,
   opponentUserId,
   gameStartedAtMs = null,
+  players,
   ...logProps
 }: GameEventLogProps) {
   // Fallback start: the first event seen, kept fixed so a compacted log
@@ -406,10 +584,14 @@ export function GameEventLog({
   const firstEventMs = logProps.events[0]?.timestamp ?? null;
   const [firstSeenMs, setFirstSeenMs] = useState(firstEventMs);
   if (firstSeenMs === null && firstEventMs !== null) setFirstSeenMs(firstEventMs);
+  const lookupInstance = useMemo(
+    () => buildInstanceLookup(players, logProps.cardDb),
+    [players, logProps.cardDb],
+  );
   const chat = useGameChat({
     currentUserId: currentUserId ?? "",
     opponentUserId,
     sinceMs: gameStartedAtMs ?? firstSeenMs,
   });
-  return <EventLog {...logProps} chat={chat} />;
+  return <EventLog {...logProps} chat={chat} lookupInstance={lookupInstance} />;
 }
