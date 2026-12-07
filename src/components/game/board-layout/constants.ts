@@ -73,3 +73,20 @@ export interface RedistributeDonDrag {
 }
 
 export type DragPayload = HandCardDrag | ActiveDonDrag | AttackerDrag | RedistributeDonDrag;
+
+/* ─── Top-center effect modal (docs/design/PROMPT-SPEC.md §2) ─────── */
+
+/** Board px values from the consolidated prompt mock, whose board frame puts
+ *  the field's top edge at board y 190 and the modal's top at board y 88,
+ *  just under the navbar. The modal is laid out in the field's own zoomed
+ *  coordinates, so its top is expressed relative to the field's top edge. */
+export const EFFECT_MODAL_FIELD_OFFSET_Y = 88 - 190;
+/** One fixed width in every state, centered on the field. */
+export const EFFECT_MODAL_W = 860;
+/** Source card art preview. */
+export const EFFECT_MODAL_SOURCE_W = 52;
+export const EFFECT_MODAL_SOURCE_H = 73;
+/** Space between the text column and the button row. */
+export const EFFECT_MODAL_BUTTON_GAP = 72;
+/** "Look at board" and Reset sit this far out from the modal's right edge. */
+export const EFFECT_MODAL_SIDE_GAP = 12;

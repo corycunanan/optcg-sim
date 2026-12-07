@@ -10,7 +10,6 @@ import type {
 import { ArrangeTopCardsModal } from "../arrange-top-cards-modal";
 import { SelectTargetModal } from "../select-target-modal";
 import { PlayerChoiceModal } from "../player-choice-modal";
-import { OptionalEffectModal } from "../optional-effect-modal";
 import { RevealTriggerModal } from "../reveal-trigger-modal";
 import { GameDeckPreviewModal } from "../deck-preview-modal";
 import { LifePreviewModal } from "../life-preview-modal";
@@ -139,18 +138,8 @@ export function BoardModals({
         />
       )}
 
-      {activePrompt?.promptType === "OPTIONAL_EFFECT" && (
-        <OptionalEffectModal
-          effectDescription={activePrompt.effectDescription}
-          card={activePrompt.cards?.[0]}
-          sourceCard={activePrompt.sourceCard}
-          actionLabel={activePrompt.actionLabel}
-          cardDb={cardDb}
-          isHidden={isPromptHidden}
-          onHide={onHide}
-          onAction={onAction}
-        />
-      )}
+      {/* OPTIONAL_EFFECT renders in the top-center effect modal
+          (BoardEffectModal in board-layout), not here. */}
 
       {activePrompt?.promptType === "REVEAL_TRIGGER" &&
         activePrompt.cards.length > 0 && (
