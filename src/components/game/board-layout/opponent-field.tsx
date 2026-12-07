@@ -266,6 +266,7 @@ function OpponentFieldComponent({
           donCountAdjust={donCountAdjustments?.get(opp.leader.instanceId)}
           entering={arrivals.has(opp.leader.instanceId)}
           arrivalPending={arrivingInstanceIds?.has(opp.leader.instanceId)}
+          donArtUrl={opp.donArtUrl}
         />
       ) : (
         <EmptySlot
@@ -312,6 +313,7 @@ function OpponentFieldComponent({
             donCountAdjust={donCountAdjustments?.get(char.instanceId)}
             entering={arrivals.has(char.instanceId)}
             arrivalPending={arrivingInstanceIds?.has(char.instanceId)}
+            donArtUrl={opp?.donArtUrl}
           />
         ) : (
           <EmptySlot

@@ -1,6 +1,11 @@
 "use client";
 
-import { DragOverlay } from "@dnd-kit/core";
+import {
+  DragOverlay,
+  defaultDropAnimationSideEffects,
+  useDndContext,
+  type DropAnimation,
+} from "@dnd-kit/core";
 import { motion, type MotionValue } from "motion/react";
 import type { CardDb } from "@shared/game-types";
 import { Card } from "../card";
@@ -16,6 +21,17 @@ interface BoardDragOverlayProps {
   tiltY: MotionValue<number>;
 }
 
+/** A cost-area DON!! dropped off any target slides back to its place, and
+ * the token stays hidden until it lands so only one DON!! is ever seen
+ * (OPT-1107). */
+const DON_RETURN: DropAnimation = {
+  duration: 200,
+  easing: "ease-out",
+  sideEffects: defaultDropAnimationSideEffects({
+    styles: { active: { opacity: "0" } },
+  }),
+};
+
 /** Renders the body-portaled drag preview while preserving board-space scale
  * and the existing card/DON variants for every drag verb. */
 export function BoardDragOverlay({
@@ -26,8 +42,11 @@ export function BoardDragOverlay({
   tiltX,
   tiltY,
 }: BoardDragOverlayProps) {
+  const { over } = useDndContext();
+  const returnsHome =
+    activeDrag?.type === "active-don" && over?.data.current?.type !== "don-target";
   return (
-    <DragOverlay dropAnimation={null}>
+    <DragOverlay dropAnimation={returnsHome ? DON_RETURN : null}>
       {activeDrag && (
         <motion.div
           aria-hidden="true"

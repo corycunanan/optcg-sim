@@ -6,6 +6,13 @@ import type {
   PromptSourceCard,
   SelectTargetPrompt,
 } from "@shared/game-types";
+import {
+  buttonChoiceCopy,
+  classifyPlayerChoice,
+  type PlayerChoiceKind,
+} from "./player-choice";
+import { CHOOSE_COST_HEADLINE, CHOOSE_ONE_HEADLINE } from "./choice-options";
+import { triggerOrderOf } from "./trigger-order";
 
 /**
  * Presentation rules for the top-center effect modal
@@ -17,12 +24,25 @@ import type {
  * keep their legacy UI until their tickets move them (Prompt Spec, "Today on
  * main"). */
 const EFFECT_MODAL_PROMPT_TYPES: ReadonlySet<PromptOptions["promptType"]> =
-  new Set<PromptOptions["promptType"]>(["OPTIONAL_EFFECT"]);
+  new Set<PromptOptions["promptType"]>(["OPTIONAL_EFFECT", "REVEAL_TRIGGER"]);
+
+/** `PLAYER_CHOICE` kinds answered in the modal (OPT-777). */
+const EFFECT_MODAL_CHOICE_KINDS: ReadonlySet<PlayerChoiceKind> = new Set<
+  PlayerChoiceKind
+>(["binary", "number", "choose-effect", "choose-cost"]);
 
 export function usesEffectModal(
   prompt: PromptOptions | null | undefined
 ): boolean {
-  return !!prompt && EFFECT_MODAL_PROMPT_TYPES.has(prompt.promptType);
+  if (!prompt) return false;
+  if (prompt.promptType === "PLAYER_CHOICE") {
+    const kind = classifyPlayerChoice(prompt);
+    // The "Activate an effect?" row needs the worker's per-effect details
+    // (OPT-1108); without them the ordering keeps the old dialog.
+    if (kind === "trigger-order") return !!triggerOrderOf(prompt);
+    return EFFECT_MODAL_CHOICE_KINDS.has(kind);
+  }
+  return EFFECT_MODAL_PROMPT_TYPES.has(prompt.promptType);
 }
 
 export interface EffectModalOrigin {
@@ -108,7 +128,10 @@ export function effectModalSource(
   prompt: PromptOptions
 ): (Pick<PromptSourceCard, "cardId"> & { instanceId?: string }) | null {
   if ("sourceCard" in prompt && prompt.sourceCard) return prompt.sourceCard;
-  if (prompt.promptType === "OPTIONAL_EFFECT") {
+  if (
+    prompt.promptType === "OPTIONAL_EFFECT" ||
+    prompt.promptType === "REVEAL_TRIGGER"
+  ) {
     const card = prompt.cards?.[0];
     return card ? { cardId: card.cardId, instanceId: card.instanceId } : null;
   }
@@ -120,10 +143,27 @@ export function effectModalSource(
  * worker does not send headline copy yet, so each prompt type has a plain
  * fallback here; the copy ticket replaces these with worker-provided lines.
  */
-export function effectModalHeadline(prompt: PromptOptions): string {
+export function effectModalHeadline(
+  prompt: PromptOptions,
+  cardDb?: CardDb
+): string {
   switch (prompt.promptType) {
     case "OPTIONAL_EFFECT":
       return "Activate this effect?";
+    case "REVEAL_TRIGGER": {
+      const source = effectModalSource(prompt);
+      const name = source ? cardDb?.[source.cardId]?.name : undefined;
+      return name ? `Activate ${name}'s Trigger?` : "Activate this Trigger?";
+    }
+    case "PLAYER_CHOICE": {
+      const kind = classifyPlayerChoice(prompt);
+      if (kind === "binary" || kind === "number") {
+        return buttonChoiceCopy(prompt, kind).headline;
+      }
+      if (kind === "choose-effect") return CHOOSE_ONE_HEADLINE;
+      if (kind === "choose-cost") return CHOOSE_COST_HEADLINE;
+      return "Choose an option";
+    }
     case "SELECT_TARGET": {
       const instruction = prompt.instruction?.trim().replace(/\.$/, "");
       return (
@@ -143,13 +183,20 @@ export function pickCountText(countMin: number, countMax: number): string {
   return `${countMin} to ${countMax}`;
 }
 
-type FieldZone = "hand" | "Leader" | "Characters" | "Stage" | "DON!! cards";
+type FieldZone =
+  | "hand"
+  | "Leader"
+  | "Characters"
+  | "Stage"
+  | "DON!! cards"
+  | "given DON!! cards";
 const FIELD_ZONE_ORDER: FieldZone[] = [
   "hand",
   "Leader",
   "Characters",
   "Stage",
   "DON!! cards",
+  "given DON!! cards",
 ];
 
 function fieldZoneOf(
@@ -164,6 +211,13 @@ function fieldZoneOf(
   if (player.stage?.instanceId === instanceId) return "Stage";
   if (player.donCostArea.some((don) => don.instanceId === instanceId)) {
     return "DON!! cards";
+  }
+  if (
+    [player.leader, ...player.characters].some((card) =>
+      card?.attachedDon?.some((don) => don.instanceId === instanceId)
+    )
+  ) {
+    return "given DON!! cards";
   }
   if (player.hand.some((card) => card.instanceId === instanceId)) {
     return "hand";
@@ -207,4 +261,25 @@ export function pickHelperLine(
     from = "the field";
   }
   return `Select ${count} from ${from}`;
+}
+
+/**
+ * The full effect text the modal opens on hover or focus. Button choices
+ * whose worker sentence became the headline carry no effect text of their
+ * own (§6.6).
+ */
+export function effectModalEffectText(
+  prompt: PromptOptions
+): string | undefined {
+  if (prompt.promptType === "PLAYER_CHOICE") {
+    const kind = classifyPlayerChoice(prompt);
+    if (kind === "binary" || kind === "number") {
+      return buttonChoiceCopy(prompt, kind).effectText;
+    }
+    // A cost choice's sentence is the headline itself.
+    if (kind === "choose-cost") return undefined;
+  }
+  const text =
+    "effectDescription" in prompt ? prompt.effectDescription : undefined;
+  return text?.trim() ? text : undefined;
 }
