@@ -229,32 +229,10 @@ export const MidZone = React.memo(function MidZone({
             <span className="text-gb-accent-amber text-base font-semibold">
               &#x26A1; {activePrompt.promptType.replace(/_/g, " ")}
             </span>
-            {activePrompt.promptType === "REVEAL_TRIGGER" &&
-              !activePrompt.cards?.length && (
-                <>
-                  <GameButton
-                    variant="secondary"
-                    size="sm"
-                    className={IN_BOARD_BTN}
-                    onClick={() =>
-                      onAction({ type: "REVEAL_TRIGGER", reveal: true })
-                    }
-                  >
-                    Reveal
-                  </GameButton>
-                  <GameButton
-                    variant="secondary"
-                    size="sm"
-                    className={IN_BOARD_BTN}
-                    onClick={() =>
-                      onAction({ type: "REVEAL_TRIGGER", reveal: false })
-                    }
-                  >
-                    Add to Hand
-                  </GameButton>
-                </>
-              )}
-            {"optional" in activePrompt && activePrompt.optional && (
+            {/* A Life Trigger answers in the effect modal (OPT-777). */}
+            {activePrompt.promptType !== "REVEAL_TRIGGER" &&
+              "optional" in activePrompt &&
+              activePrompt.optional && (
               <GameButton
                 variant="secondary"
                 size="sm"
