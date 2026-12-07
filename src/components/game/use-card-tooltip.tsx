@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { usePressAndHold } from "@/hooks/use-press-and-hold";
 import type { CardData, CardInstance } from "@shared/game-types";
 import { TooltipRoot, TooltipTrigger, TooltipContent } from "@/components/ui";
 import { CardTooltipContent } from "./card/card-tooltip-content";
@@ -17,6 +18,9 @@ import { CardTooltipContent } from "./card/card-tooltip-content";
  * card's tooltip open at once.
  */
 export const CARD_TOOLTIP_DELAY_MS = 150;
+
+/** Elements that take keyboard focus on a card's behalf. */
+const FOCUS_HOST = "button, a[href], [tabindex]:not([tabindex='-1'])";
 
 export function CardTooltip({
   data,
@@ -36,8 +40,110 @@ export function CardTooltip({
   if (!data) return <>{children}</>;
 
   return (
-    <TooltipRoot delayDuration={CARD_TOOLTIP_DELAY_MS}>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
+    <CardTooltipRoot
+      data={data}
+      cardId={cardId}
+      card={card}
+      attachedDonCount={attachedDonCount}
+      notice={notice}
+    >
+      {children}
+    </CardTooltipRoot>
+  );
+}
+
+/**
+ * Opens on hover and on keyboard focus (Radix), and on press-and-hold for
+ * touch (OPT-1082). Escape and moving focus away close it (Radix). A hold
+ * never also fires the click or starts a drag.
+ */
+function CardTooltipRoot({
+  data,
+  cardId,
+  card,
+  attachedDonCount,
+  notice,
+  children,
+}: {
+  data: CardData;
+  cardId: string | undefined;
+  card?: CardInstance | null;
+  attachedDonCount?: number;
+  notice?: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const openFromHold = useCallback(() => setOpen(true), []);
+  const hold = usePressAndHold(openFromHold);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  // Most cards are not focusable themselves: keyboard focus lands on the
+  // field slot or hand slot around them. Follow that host's keyboard focus
+  // so the tooltip opens for keyboard users too.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    const host = trigger?.parentElement?.closest<HTMLElement>(FOCUS_HOST);
+    if (!trigger || !host || trigger.matches(FOCUS_HOST)) return;
+    const onFocus = () => {
+      if (host.matches(":focus-visible")) setOpen(true);
+    };
+    const onBlur = () => setOpen(false);
+    host.addEventListener("focus", onFocus);
+    host.addEventListener("blur", onBlur);
+    return () => {
+      host.removeEventListener("focus", onFocus);
+      host.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  return (
+    <CardTooltipFrame
+      data={data}
+      cardId={cardId}
+      card={card}
+      attachedDonCount={attachedDonCount}
+      notice={notice}
+      open={open}
+      onOpenChange={setOpen}
+      triggerProps={{ ref: triggerRef, ...hold }}
+    >
+      {children}
+    </CardTooltipFrame>
+  );
+}
+
+/** The tooltip's element tree, without state: placement and surface live
+ * here so they can be checked without rendering. */
+export function CardTooltipFrame({
+  data,
+  cardId,
+  card,
+  attachedDonCount,
+  notice,
+  open,
+  onOpenChange,
+  triggerProps,
+  children,
+}: {
+  data: CardData;
+  cardId: string | undefined;
+  card?: CardInstance | null;
+  attachedDonCount?: number;
+  notice?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  triggerProps?: React.ComponentProps<typeof TooltipTrigger>;
+  children: React.ReactNode;
+}) {
+  return (
+    <TooltipRoot
+      delayDuration={CARD_TOOLTIP_DELAY_MS}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <TooltipTrigger asChild {...triggerProps}>
+        {children}
+      </TooltipTrigger>
       {/*
         The content box is only a transparent frame: CardTooltipContent paints
         the Tier-5 information surface itself (docs/design/MATERIAL-LANGUAGE.md)
