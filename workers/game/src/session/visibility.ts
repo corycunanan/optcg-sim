@@ -21,6 +21,7 @@ import {
   isProhibitionOverridden,
 } from "../engine/prohibitions.js";
 import { getEffectiveCounterValue } from "../engine/counter-value.js";
+import { buildBoardEffectSummaries } from "../engine/board-effects.js";
 import {
   filterStateForPlayer,
   obfuscatePlayersDecksAndFaceDownLife,
@@ -339,6 +340,21 @@ function withVisibleFieldPower(
   };
 }
 
+/**
+ * Attach the board's buff and debuff list (OPT-1074). Derived last, from the
+ * fully filtered view, so it can never name a card the view hides.
+ */
+function withBoardEffects(
+  visible: GameState,
+  authoritative: GameState,
+  cardDb: Map<string, CardData>,
+): GameState {
+  return {
+    ...visible,
+    boardEffects: buildBoardEffectSummaries(visible, authoritative, cardDb),
+  };
+}
+
 /** Build the only state representation allowed to cross the socket boundary. */
 export function visibleStateForPlayer(
   state: GameState,
@@ -369,8 +385,12 @@ export function visibleStateForPlayer(
         : card;
     }),
   };
-  return withVisibleFieldPower(
-    withResolvedFieldEffectTargets({ ...visible, players }, state, cardDb),
+  return withBoardEffects(
+    withVisibleFieldPower(
+      withResolvedFieldEffectTargets({ ...visible, players }, state, cardDb),
+      state,
+      cardDb,
+    ),
     state,
     cardDb,
   );
@@ -404,12 +424,16 @@ export function visibleStateForSpectator(
   const playerZeroView = filterStateForPlayer(stripped, 0);
   const playerOneView = filterStateForPlayer(stripped, 1);
 
-  return withVisibleFieldPower(
-    withResolvedFieldEffectTargets(
-      mergePlayerViewsForSpectator(
-        stripped,
-        playerZeroView,
-        playerOneView,
+  return withBoardEffects(
+    withVisibleFieldPower(
+      withResolvedFieldEffectTargets(
+        mergePlayerViewsForSpectator(
+          stripped,
+          playerZeroView,
+          playerOneView,
+        ),
+        state,
+        cardDb,
       ),
       state,
       cardDb,
@@ -521,7 +545,9 @@ export function mergePlayerViewsForSpectator(
     endReasonCode: stripped.endReasonCode,
     engineActionCount: stripped.engineActionCount,
   } satisfies GameState & Record<
-    keyof Omit<GameState, "effectAvailability" | "pendingEventActivationEvents" | "schemaVersion" | "costSemanticsVersion" | "fieldTrashSemanticsVersion">,
+    // `boardEffects` is derived from this merged view by withBoardEffects
+    // (OPT-1074), after it returns, like effectAvailability at broadcast time.
+    keyof Omit<GameState, "effectAvailability" | "boardEffects" | "pendingEventActivationEvents" | "schemaVersion" | "costSemanticsVersion" | "fieldTrashSemanticsVersion">,
     unknown
   >;
 }

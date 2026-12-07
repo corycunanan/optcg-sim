@@ -649,6 +649,7 @@ function GameSessionView({
         currentUserId={game.me?.playerId ?? null}
         opponentUserId={game.opp?.playerId ?? null}
         gameStartedAtMs={gameStartedAtMs}
+        players={game.gameState.players}
         enterReserved={Boolean(activePrompt)}
       />
     </GameErrorBoundary>
