@@ -67,6 +67,35 @@ function FighterTrigger({
   const openFromHold = useCallback(() => setOpen(true), []);
   const hold = usePressAndHold(openFromHold);
   const mark = powerMark(fighter.basePower, fighter.power);
+  const powerText = (
+    <>
+      <span className="truncate">{fighter.name}</span>
+      <span
+        className={cn(
+          "font-bold tabular-nums whitespace-nowrap",
+          mark === "up"
+            ? "text-gb-accent-green"
+            : mark === "down"
+              ? "text-gb-accent-red"
+              : "text-gb-text-bright",
+        )}
+      >
+        {markedPower(fighter.basePower, fighter.power)}
+      </span>
+    </>
+  );
+  // Without the worker's preview the changes are unknown: no tooltip.
+  if (fighter.changes === null) {
+    return (
+      <span
+        data-testid={`battle-line-${role.toLowerCase()}`}
+        aria-label={`${role}: ${fighter.name}, ${spokenPower(fighter.basePower, fighter.power)}`}
+        className="flex min-w-0 items-center gap-2"
+      >
+        {powerText}
+      </span>
+    );
+  }
   return (
     <TooltipRoot delayDuration={150} open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild {...hold}>
@@ -79,20 +108,8 @@ function FighterTrigger({
             "focus-visible:ring-4 focus-visible:ring-gb-accent-amber",
           )}
         >
-          <span className="truncate underline decoration-dotted underline-offset-4">
-            {fighter.name}
-          </span>
-          <span
-            className={cn(
-              "font-bold tabular-nums whitespace-nowrap",
-              mark === "up"
-                ? "text-gb-accent-green"
-                : mark === "down"
-                  ? "text-gb-accent-red"
-                  : "text-gb-text-bright",
-            )}
-          >
-            {markedPower(fighter.basePower, fighter.power)}
+          <span className="flex min-w-0 items-center gap-2 underline decoration-dotted underline-offset-4">
+            {powerText}
           </span>
         </button>
       </TooltipTrigger>
@@ -109,23 +126,26 @@ function FighterTrigger({
 }
 
 function PowerModifiers({ fighter }: { fighter: BattleLineFighter }) {
+  const changes = fighter.changes ?? [];
   return (
     <div className="flex flex-col gap-2 text-sm" data-testid="power-modifiers">
       <p className="text-gb-text-bright font-semibold">
         Power modifiers: {fighter.name}
       </p>
-      {fighter.changes.length === 0 ? (
+      {changes.length === 0 ? (
         <p className="text-gb-text-dim">No changes</p>
       ) : (
         <ul className="flex flex-col gap-1">
-          {fighter.changes.map((row, index) => (
+          {changes.map((row, index) => (
             <li key={`${row.source}:${index}`} className="tabular-nums">
               {row.source}: {row.value}
             </li>
           ))}
         </ul>
       )}
-      <p className="text-gb-text-bright font-semibold tabular-nums">{fighter.total}</p>
+      {fighter.total ? (
+        <p className="text-gb-text-bright font-semibold tabular-nums">{fighter.total}</p>
+      ) : null}
     </div>
   );
 }

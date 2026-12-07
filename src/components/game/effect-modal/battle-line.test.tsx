@@ -67,4 +67,14 @@ describe("BattleLine (OPT-1102)", () => {
     expect(trigger.type).toBe("button");
     expect(trigger.props.onPointerDown).toBeTypeOf("function");
   });
+
+  it("shows plain text with no tooltip when the modifiers are unknown", () => {
+    const renderer = render({
+      ...model,
+      target: { ...model.target, changes: null, total: null },
+    });
+    const target = renderer.root.findByProps({ "data-testid": "battle-line-target" });
+    expect(target.type).toBe("span");
+    expect(target.props.onPointerDown).toBeUndefined();
+  });
 });

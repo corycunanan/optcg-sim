@@ -105,8 +105,9 @@ export interface BattleLineFighter {
   name: string;
   basePower: number;
   power: number;
-  changes: PowerChangeRow[];
-  total: string;
+  /** Null when the worker sent no preview: the changes are unknown. */
+  changes: PowerChangeRow[] | null;
+  total: string | null;
 }
 
 export interface BattleLineModel {
@@ -168,7 +169,8 @@ export function counterDragTag(
   const option = preview?.counterOptions?.find(
     (candidate) => candidate.instanceId === cardInstanceId,
   );
-  if (!option || !preview) return null;
+  // A Counter the rules forbid right now changes nothing: no tag.
+  if (!option || !option.playable || !preview) return null;
   return markedPower(preview.target.basePower, option.targetPowerAfter);
 }
 
@@ -185,8 +187,8 @@ export function plainBattleLine(
     name: side.name,
     basePower: side.power,
     power: side.power,
-    changes: [],
-    total: powerChangeTotal(0),
+    changes: null,
+    total: null,
   });
   return { attacker: plain(attacker), target: plain(target), outcome: null };
 }

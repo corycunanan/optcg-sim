@@ -5,6 +5,7 @@ import {
   counterDragTag,
   markedPower,
   outcomeBadge,
+  plainBattleLine,
   powerChangeRow,
   powerChangeTotal,
   spokenPower,
@@ -130,5 +131,33 @@ describe("counterDragTag (§7.3)", () => {
     expect(counterDragTag(withOptions, "h1")).toBe("▲ 7,000");
     expect(counterDragTag(withOptions, "other")).toBeNull();
     expect(counterDragTag(null, "h1")).toBeNull();
+  });
+
+  it("shows no tag for a Counter the worker marks unplayable", () => {
+    const unplayable = preview({
+      counterOptions: [
+        {
+          instanceId: "h1",
+          cardId: "OP01-025",
+          counterPower: 2000,
+          targetPowerAfter: 7000,
+          playable: false,
+        },
+      ],
+    });
+    expect(counterDragTag(unplayable, "h1")).toBeNull();
+  });
+});
+
+describe("plainBattleLine (no worker preview)", () => {
+  it("leaves the modifiers unknown and gives no badge", () => {
+    const line = plainBattleLine(
+      { name: "Zoro", power: 7000 },
+      { name: "Nami", power: 5000 },
+    );
+    expect(line.attacker.changes).toBeNull();
+    expect(line.attacker.total).toBeNull();
+    expect(line.target.changes).toBeNull();
+    expect(line.outcome).toBeNull();
   });
 });
