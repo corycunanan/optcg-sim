@@ -119,6 +119,11 @@ const board = {
         repeatType: "loop" as const,
       },
     },
+    /** A hand card rises only once it is selected in a pick (OPT-1044). */
+    handPickRise: {
+      y: -24,
+      transition: { duration: 0.16, ease: "easeOut" as const },
+    },
     /** Eligible field cards lift toward the player while a pick is open. */
     eligibleLift: { y: -6 },
     attackerPulse: {
@@ -506,6 +511,7 @@ export const cardFlipPose = board.card.flipPose;
 export const cardAttackerPulse = board.card.attackerPulse;
 export const cardEligibleBreathe = board.card.eligibleBreathe;
 export const cardEligibleLift = board.card.eligibleLift;
+export const handPickRise = board.card.handPickRise;
 /** Opacity of a card that cannot be picked while a pick is open (§6.1). */
 export const pickIneligibleOpacity = 0.32;
 export const cardBlockerHighlight = board.card.blockerHighlight;
