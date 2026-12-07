@@ -110,13 +110,19 @@ function CardTooltipRoot({
     if (!open || !focusHost || !trigger) return;
     const contentId = trigger.getAttribute("aria-describedby");
     if (!contentId) return;
-    const previous = focusHost.getAttribute("aria-describedby");
-    const ids = new Set((previous ?? "").split(/\s+/).filter(Boolean));
-    ids.add(contentId);
-    focusHost.setAttribute("aria-describedby", [...ids].join(" "));
+    const describedBy = () =>
+      (focusHost.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter(Boolean);
+    const ids = describedBy();
+    if (ids.includes(contentId)) return;
+    focusHost.setAttribute("aria-describedby", [...ids, contentId].join(" "));
+    // Remove only this tooltip's ID: the slot may have changed its own
+    // description while the tooltip was open.
     return () => {
-      if (previous === null) focusHost.removeAttribute("aria-describedby");
-      else focusHost.setAttribute("aria-describedby", previous);
+      const rest = describedBy().filter((id) => id !== contentId);
+      if (rest.length === 0) focusHost.removeAttribute("aria-describedby");
+      else focusHost.setAttribute("aria-describedby", rest.join(" "));
     };
   }, [open, focusHost]);
 
