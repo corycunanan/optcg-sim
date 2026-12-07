@@ -33,6 +33,15 @@ export interface EffectModalAction extends PromptButton {
   onSelect: () => void;
 }
 
+/** A choice answered by one click on its own button (Top, Bottom, a number).
+ * Its label is the choice itself, so it is not one of the button words. */
+export interface EffectModalChoice {
+  id: string;
+  label: string;
+  disabled?: boolean;
+  onSelect: () => void;
+}
+
 export interface EffectModalProps {
   cardDb: CardDb;
   /** Card whose effect is asking. Omitted on prompts with no source card. */
@@ -45,6 +54,12 @@ export interface EffectModalProps {
   helper?: string;
   /** Rendered left to right, primary last (see `promptButtons`). */
   actions: EffectModalAction[];
+  /** Button choices (Top or Bottom, Active or Rested): rendered in the
+   * button row, before the actions. A click commits (§6.6). */
+  choices?: EffectModalChoice[];
+  /** Prompt content under the headline: the number row of "Choose a
+   * number". Hidden with the rest of the modal on "Look at board". */
+  body?: React.ReactNode;
   /** "Look at board": the modal shrinks to its headline (Prompt Spec §2). */
   hidden: boolean;
   onToggleHidden: () => void;
@@ -73,6 +88,8 @@ export function EffectModal({
   effectText,
   helper,
   actions,
+  choices = [],
+  body,
   hidden,
   onToggleHidden,
   reset,
@@ -247,6 +264,12 @@ export function EffectModal({
               </div>
             )}
 
+            {body && !hidden && (
+              <div className="mt-2" data-testid="effect-modal-body">
+                {body}
+              </div>
+            )}
+
             {helper && !hidden && (
               <p className="text-gb-accent-blue mt-2 text-base leading-tight font-semibold">
                 {helper}
@@ -255,12 +278,25 @@ export function EffectModal({
           </div>
         </div>
 
-        {actions.length > 0 && !hidden && (
+        {actions.length + choices.length > 0 && !hidden && (
           <div
             className="flex shrink-0 items-start gap-2"
             style={{ marginLeft: EFFECT_MODAL_BUTTON_GAP }}
             data-testid="effect-modal-actions"
           >
+            {choices.map((choice) => (
+              <GameButton
+                key={choice.id}
+                data-action={`choice-${choice.id}`}
+                variant="secondary"
+                disabled={choice.disabled}
+                onClick={choice.onSelect}
+                className="w-28 text-base font-bold focus-visible:ring-4"
+                style={{ height: compactHeight }}
+              >
+                {choice.label}
+              </GameButton>
+            ))}
             {actions.map((action) => (
               <GameButton
                 key={action.word}
