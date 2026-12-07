@@ -3,6 +3,7 @@
 import type {
   ActiveEffect,
   ActiveProhibition,
+  BoardEffectSummary,
   CardDb,
   EffectAvailability,
   GameAction,
@@ -32,6 +33,8 @@ export interface BoardState {
   eventLog: GameEvent[];
   activeEffects: ActiveEffect[];
   prohibitions: ActiveProhibition[];
+  /** Server-built buff/debuff list for the diamonds (OPT-1074, OPT-1088). */
+  boardEffects?: BoardEffectSummary[];
   effectAvailability?: Record<string, EffectAvailability[]>;
   activePrompt: PromptOptions | null;
   activePromptId: string | null;
