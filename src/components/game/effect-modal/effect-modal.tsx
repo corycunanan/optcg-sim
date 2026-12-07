@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import { Eye, Info, RotateCcw } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import type { CardDb } from "@shared/game-types";
 import { cn } from "@/lib/utils";
 import { EffectText } from "@/components/cards/effect-text";
@@ -41,6 +42,8 @@ export interface EffectModalProps {
   headline: string;
   /** Full effect text: hidden at rest, opened on hover or focus. */
   effectText?: string;
+  /** Battle prompts only (§7.4): the battle line, under the headline. */
+  battleLine?: React.ReactNode;
   /** Card picks only: "Select 1 from your hand". */
   helper?: string;
   /** Rendered left to right, primary last (see `promptButtons`). */
@@ -51,6 +54,9 @@ export interface EffectModalProps {
   /** Prompts that stage a selection pass this; Reset then sits under the
    * "Look at board" button and clears the staged selection only. */
   reset?: { onReset: () => void; disabled?: boolean };
+  /** The waiting player's read-only view of the opponent's prompt (§10):
+   * red top border, animated dots after the headline, no buttons. */
+  waiting?: boolean;
 }
 
 /**
@@ -71,11 +77,13 @@ export function EffectModal({
   origin,
   headline,
   effectText,
+  battleLine,
   helper,
   actions,
   hidden,
   onToggleHidden,
   reset,
+  waiting = false,
 }: EffectModalProps) {
   const headlineId = useId();
   const effectId = useId();
@@ -109,7 +117,7 @@ export function EffectModal({
     const observer = new ResizeObserver(measure);
     observer.observe(text);
     return () => observer.disconnect();
-  }, [measure, headline, helper, origin.label]);
+  }, [measure, headline, helper, origin.label, battleLine]);
 
   // Enter is the shortcut for Confirm while Confirm is enabled (§4).
   const actionsRef = useRef(actions);
@@ -145,8 +153,10 @@ export function EffectModal({
         data-testid="effect-modal"
         data-expanded={expanded ? "true" : "false"}
         data-hidden={hidden ? "true" : "false"}
+        data-waiting={waiting ? "true" : "false"}
         className={cn(
-          "border-gb-border-strong border-t-gb-accent-amber bg-gb-surface pointer-events-auto flex w-full items-start rounded-md border border-t-4 shadow-lg",
+          "border-gb-border-strong bg-gb-surface pointer-events-auto flex w-full items-start rounded-md border border-t-4 shadow-lg",
+          waiting ? "border-t-gb-accent-red" : "border-t-gb-accent-amber",
           hidden ? "px-4 py-3" : "p-3"
         )}
         onPointerEnter={() => setHovered(true)}
@@ -232,6 +242,7 @@ export function EffectModal({
               )}
             >
               {headline}
+              {waiting && <WaitingDots />}
             </h2>
 
             {effectText && (
@@ -247,6 +258,12 @@ export function EffectModal({
               </div>
             )}
 
+            {battleLine && !hidden && (
+              <div className="mt-2" data-testid="effect-modal-battle-line">
+                {battleLine}
+              </div>
+            )}
+
             {helper && !hidden && (
               <p className="text-gb-accent-blue mt-2 text-base leading-tight font-semibold">
                 {helper}
@@ -255,7 +272,7 @@ export function EffectModal({
           </div>
         </div>
 
-        {actions.length > 0 && !hidden && (
+        {actions.length > 0 && !hidden && !waiting && (
           <div
             className="flex shrink-0 items-start gap-2"
             style={{ marginLeft: EFFECT_MODAL_BUTTON_GAP }}
@@ -305,5 +322,34 @@ export function EffectModal({
         )}
       </div>
     </div>
+  );
+}
+
+/** "Opponent is choosing..." — three dots that fade in turn. Static under
+ * reduced motion. Hidden from assistive tech: the headline says it all. */
+function WaitingDots() {
+  const reducedMotion = useReducedMotion();
+  return (
+    <span aria-hidden="true" data-testid="effect-modal-waiting-dots">
+      {[0, 1, 2].map((index) =>
+        reducedMotion ? (
+          <span key={index}>.</span>
+        ) : (
+          <motion.span
+            key={index}
+            initial={{ opacity: 0.2 }}
+            animate={{ opacity: [0.2, 1, 0.2] }}
+            transition={{
+              duration: 1.2,
+              repeat: Infinity,
+              delay: index * 0.2,
+              ease: "easeInOut",
+            }}
+          >
+            .
+          </motion.span>
+        )
+      )}
+    </span>
   );
 }
