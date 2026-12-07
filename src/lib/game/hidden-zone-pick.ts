@@ -93,6 +93,8 @@ export function classifyHiddenZonePick(
   if (!prompt) return null;
   if (prompt.promptType === "ARRANGE_TOP_CARDS") {
     if (prompt.cards.length === 0) return null;
+    // Only a deck look or search: a Life reorder keeps its own route.
+    if (prompt.cards.some((card) => card.zone !== "DECK")) return null;
     return {
       kind: "arrange",
       cards: prompt.cards,
