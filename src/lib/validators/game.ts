@@ -42,6 +42,8 @@ export const RemoteGameStatusSchema = z.object({
   winReason: z.string().nullable(),
   winnerPerspective: z.enum(["SELF", "OPPONENT", "NONE"]),
   canFallbackConcede: z.boolean(),
+  /** ISO time the game started (OPT-1072); optional for older servers. */
+  startedAt: z.string().optional(),
   playerIndex: z.union([z.literal(0), z.literal(1)]).optional(),
 });
 
