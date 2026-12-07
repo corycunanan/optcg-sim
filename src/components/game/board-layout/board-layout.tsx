@@ -98,6 +98,13 @@ import { useHiddenZonePick } from "./use-hidden-zone-pick";
 import { HiddenZonePickFan } from "./hidden-zone-pick-fan";
 import { HiddenZonePickGrid } from "./hidden-zone-pick-grid";
 import { boardZonePrefix } from "./board-geometry";
+import { BattleStepModal } from "../effect-modal/battle-step-modal";
+import {
+  battleStepView,
+  isBattleStepKind,
+  isBattleStepPrompt,
+  type BattleStepView,
+} from "@/lib/game/battle-step";
 import { interruptDrop, type PendingDrop } from "@/lib/game/interruption-drop";
 import {
   HeldDropCard,
@@ -505,6 +512,47 @@ function BoardLayoutInner({
     !pickActive &&
     !boardBlocked;
 
+  // Block Step and Counter Step answer through the effect modal (Prompt Spec
+  // §7). The defender gets Pass + Confirm; the attacker gets the waiting
+  // view (§10). An effect prompt raised inside a battle step takes the modal.
+  const battleKind = isBattleStepKind(battlePhase) ? battlePhase : null;
+  // The worker sends the defender a SELECT_BLOCKER prompt for the Block Step.
+  // The Block Step modal answers it (DECLARE_BLOCKER or Pass), so it must not
+  // count as an effect prompt that takes the modal's place.
+  const effectPrompt = isBattleStepPrompt(boardPrompt) ? null : boardPrompt;
+  const battleStep: BattleStepView | null =
+    interactiveBoardOverlaysEnabled &&
+    battleKind &&
+    bs.battle &&
+    myIndex !== null &&
+    !matchClosed &&
+    !effectPrompt &&
+    !boardBlocked
+      ? bs.isDefender && battleKind === "BLOCK_STEP"
+        ? battleStepView(battleKind, "defender")
+        : isMyTurn
+          ? battleStepView(battleKind, "attacker")
+          : null
+      : null;
+  const battleStepKey = battleStep
+    ? `${bs.battle?.battleId ?? ""}:${battleStep.kind}`
+    : null;
+  const [hiddenBattleStepKey, setHiddenBattleStepKey] = useState<
+    string | null
+  >(null);
+  // The opponent's hand strip yields to whichever top-center modal is open.
+  const topModalOpen = !!effectModalPrompt || !!battleStep;
+  const battleStepHidden =
+    battleStepKey !== null && hiddenBattleStepKey === battleStepKey;
+  const declareSelectedBlocker = () => {
+    if (!bs.selectedBlockerId) return;
+    dispatchBoardAction({
+      type: "DECLARE_BLOCKER",
+      blockerInstanceId: bs.selectedBlockerId,
+    });
+    bs.setSelectedBlockerId(null);
+  };
+
   const { orderedHand: playerOrderedHand, reorder: reorderPlayerHand } = useHandOrder(
     me?.hand ?? [],
   );
@@ -818,10 +866,10 @@ function BoardLayoutInner({
       <div
         className={cn(
           "pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center transition-opacity duration-200 ease-out",
-          effectModalPrompt && "opacity-0",
+          topModalOpen && "opacity-0",
         )}
         data-testid="opponent-hand-strip"
-        data-hidden={effectModalPrompt ? "true" : "false"}
+        data-hidden={topModalOpen ? "true" : "false"}
       >
         <div
           className="relative flex items-end justify-center"
@@ -901,15 +949,8 @@ function BoardLayoutInner({
             activePrompt={centerPick ? null : boardPrompt}
             rejectionReason={actionRejection?.reason ?? null}
             battleInfo={bs.battleInfo}
-            blockerMode={blockStepInputEnabled ? {
-              selectedBlockerId: bs.selectedBlockerId,
-              onBlock: () => {
-                if (bs.selectedBlockerId) {
-                  dispatchBoardAction({ type: "DECLARE_BLOCKER", blockerInstanceId: bs.selectedBlockerId });
-                  bs.setSelectedBlockerId(null);
-                }
-              },
-            } : undefined}
+            // The Block Step answers in the effect modal (OPT-1095).
+            blockerMode={undefined}
             // On-board picks keep their Confirm and Skip in the effect
             // modal (OPT-1091); the strip no longer shows them.
             targetSelectionMode={undefined}
@@ -1171,6 +1212,63 @@ function BoardLayoutInner({
                       modalRouting.isPromptHidden
                         ? modalRouting.showPrompt
                         : modalRouting.hidePrompt
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Block Step / Counter Step (Prompt Spec §7) ──────────────── */}
+          {!effectModalPrompt && battleStep && (
+            <div
+              className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+              style={{ top: boardTop }}
+            >
+              <div
+                className="relative shrink-0"
+                style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+              >
+                <div
+                  className="absolute"
+                  style={{
+                    top: EFFECT_MODAL_FIELD_OFFSET_Y,
+                    left: FIELD_W / 2,
+                    transform: "translateX(-50%)",
+                  }}
+                >
+                  <BattleStepModal
+                    key={battleStepKey ?? undefined}
+                    view={battleStep}
+                    cardDb={cardDb}
+                    battleLine={
+                      bs.battleInfo
+                        ? {
+                            attacker: {
+                              name: bs.battleInfo.attackerName,
+                              power: bs.battleInfo.attackerPower,
+                            },
+                            target: {
+                              name: bs.battleInfo.defenderName,
+                              power: bs.battleInfo.defenderPower,
+                            },
+                          }
+                        : null
+                    }
+                    canConfirm={
+                      blockStepInputEnabled && !!bs.selectedBlockerId
+                    }
+                    onConfirm={declareSelectedBlocker}
+                    onPass={
+                      blockStepInputEnabled
+                        ? () => dispatchBoardAction({ type: "PASS" })
+                        : undefined
+                    }
+                    hidden={battleStepHidden}
+                    onToggleHidden={() =>
+                      setHiddenBattleStepKey(
+                        battleStepHidden ? null : battleStepKey
+                      )
                     }
                   />
                 </div>

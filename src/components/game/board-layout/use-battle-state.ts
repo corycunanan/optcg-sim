@@ -56,26 +56,18 @@ export function useBattleState(
     [battlePhase],
   );
 
+  // Escape clears the staged Blocker. Clicking elsewhere keeps it, like
+  // every other staged pick (OPT-1091).
   useEffect(() => {
     if (!inBlockStep) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setSelectedBlockerId(null);
     };
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest("[data-blocker-selection], [data-blocker-selection-control]")) {
-        return;
-      }
-      setSelectedBlockerId(null);
-    };
 
     document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("pointerdown", handlePointerDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("pointerdown", handlePointerDown);
     };
   }, [inBlockStep, setSelectedBlockerId]);
 
