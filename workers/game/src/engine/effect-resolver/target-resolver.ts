@@ -997,7 +997,13 @@ export function buildSelectTargetPrompt(
   const aggregateConstraint = target?.aggregate_constraint
     ? { property: target.aggregate_constraint.property, operator: target.aggregate_constraint.operator, value: typeof target.aggregate_constraint.value === "number" ? target.aggregate_constraint.value : 0 }
     : undefined;
-  const uniquenessConstraint = target?.uniqueness_constraint ?? undefined;
+  // OPT-1100: a filter.unique_names pick (OP18-117) carries the same
+  // different-names rule as uniqueness_constraint { field: "name" }; send it so
+  // the client can dim "Same name" cards. validateTargetConstraints
+  // already enforces it on Confirm.
+  const uniquenessConstraint =
+    target?.uniqueness_constraint ??
+    (target?.filter?.unique_names ? ({ field: "name" } as const) : undefined);
   const namedDistribution = target?.named_distribution
     ? { names: target.named_distribution.names }
     : undefined;
