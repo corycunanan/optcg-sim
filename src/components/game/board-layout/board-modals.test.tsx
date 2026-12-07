@@ -70,8 +70,6 @@ const boardModals = (activePromptId: string) => {
       onCloseZonePreview={vi.fn()}
       me={null}
       opp={null}
-      redistributeTransfers={[]}
-      onRedistributeUndo={vi.fn()}
     />
   );
 };
@@ -139,8 +137,6 @@ const arrangeModals = (activePromptId: string | null) => (
     onCloseZonePreview={vi.fn()}
     me={null}
     opp={null}
-    redistributeTransfers={[]}
-    onRedistributeUndo={vi.fn()}
   />
 );
 
@@ -219,8 +215,6 @@ describe("ARRANGE_TOP_CARDS skips a reorder with nothing to decide", () => {
           onCloseZonePreview={vi.fn()}
           me={null}
           opp={null}
-          redistributeTransfers={[]}
-          onRedistributeUndo={vi.fn()}
         />,
       );
     });
@@ -291,7 +285,15 @@ describe("actionLabel titles every effect modal (OPT-779)", () => {
     ],
     [
       "PLAYER_CHOICE",
-      { ...base, promptType: "PLAYER_CHOICE", choices: [{ id: "0", label: "A" }, { id: "1", label: "B" }] },
+      // Ordering prompts keep the centered dialog until OPT-778.
+      {
+        ...base,
+        promptType: "PLAYER_CHOICE",
+        choices: [
+          { id: "end-of-turn-obligation:0", label: "A" },
+          { id: "end-of-turn-obligation:1", label: "B" },
+        ],
+      },
     ],
   ];
 
@@ -310,8 +312,6 @@ describe("actionLabel titles every effect modal (OPT-779)", () => {
           onCloseZonePreview={vi.fn()}
           me={null}
           opp={null}
-          redistributeTransfers={[]}
-          onRedistributeUndo={vi.fn()}
         />
       );
     });
@@ -352,6 +352,17 @@ describe("prompts moved to the top-center effect modal (OPT-1081, OPT-777)", () 
       },
     ],
     [
+      "PLAYER_CHOICE choose one",
+      {
+        promptType: "PLAYER_CHOICE",
+        effectDescription: "[On Play] Choose one: • A. • B.",
+        choices: [
+          { id: "0", label: "A" },
+          { id: "1", label: "B" },
+        ],
+      },
+    ],
+    [
       "PLAYER_CHOICE number",
       {
         promptType: "PLAYER_CHOICE",
@@ -379,8 +390,6 @@ describe("prompts moved to the top-center effect modal (OPT-1081, OPT-777)", () 
           onCloseZonePreview={vi.fn()}
           me={null}
           opp={null}
-          redistributeTransfers={[]}
-          onRedistributeUndo={vi.fn()}
         />
       );
     });

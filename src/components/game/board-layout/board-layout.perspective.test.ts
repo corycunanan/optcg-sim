@@ -536,6 +536,31 @@ describe("BoardLayout bottom-player perspective", () => {
     });
   });
 
+  it("locks hand drags, attacks and Counter drags while a prompt is open (OPT-1112)", () => {
+    renderComposition(0, {
+      interactionMode: "full",
+      activePrompt: {
+        promptType: "OPTIONAL_EFFECT",
+        effectDescription: "[On Play] You may draw 1 card.",
+        cards: [],
+      },
+      activePromptId: "prompt-1",
+    });
+
+    expect(
+      renderer!.root.findByProps({ "data-testid": "player-field" }).props,
+    ).toMatchObject({
+      "data-can-interact": "false",
+      "data-can-activate-main": "false",
+      "data-can-drag-counter": "false",
+    });
+    expect(
+      renderer!.root.findByProps({ "data-hand-zone-key": "p-hand" }).props[
+        "data-hand-drag-enabled"
+      ],
+    ).toBe("false");
+  });
+
   it("routes Concede through the spectator dispatch guard", () => {
     const onAction = vi.fn();
     renderComposition(0, { onAction });

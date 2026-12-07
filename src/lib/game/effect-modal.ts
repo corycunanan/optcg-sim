@@ -6,11 +6,14 @@ import type {
   PromptSourceCard,
   SelectTargetPrompt,
 } from "@shared/game-types";
+import type { AggregateTotal } from "./target-selection";
 import {
   buttonChoiceCopy,
   classifyPlayerChoice,
   type PlayerChoiceKind,
 } from "./player-choice";
+import { CHOOSE_COST_HEADLINE, CHOOSE_ONE_HEADLINE } from "./choice-options";
+import { triggerOrderOf } from "./trigger-order";
 
 /**
  * Presentation rules for the top-center effect modal
@@ -27,14 +30,18 @@ const EFFECT_MODAL_PROMPT_TYPES: ReadonlySet<PromptOptions["promptType"]> =
 /** `PLAYER_CHOICE` kinds answered in the modal (OPT-777). */
 const EFFECT_MODAL_CHOICE_KINDS: ReadonlySet<PlayerChoiceKind> = new Set<
   PlayerChoiceKind
->(["binary", "number"]);
+>(["binary", "number", "choose-effect", "choose-cost"]);
 
 export function usesEffectModal(
   prompt: PromptOptions | null | undefined
 ): boolean {
   if (!prompt) return false;
   if (prompt.promptType === "PLAYER_CHOICE") {
-    return EFFECT_MODAL_CHOICE_KINDS.has(classifyPlayerChoice(prompt));
+    const kind = classifyPlayerChoice(prompt);
+    // The "Activate an effect?" row needs the worker's per-effect details
+    // (OPT-1108); without them the ordering keeps the old dialog.
+    if (kind === "trigger-order") return !!triggerOrderOf(prompt);
+    return EFFECT_MODAL_CHOICE_KINDS.has(kind);
   }
   return EFFECT_MODAL_PROMPT_TYPES.has(prompt.promptType);
 }
@@ -154,6 +161,8 @@ export function effectModalHeadline(
       if (kind === "binary" || kind === "number") {
         return buttonChoiceCopy(prompt, kind).headline;
       }
+      if (kind === "choose-effect") return CHOOSE_ONE_HEADLINE;
+      if (kind === "choose-cost") return CHOOSE_COST_HEADLINE;
       return "Choose an option";
     }
     case "SELECT_TARGET": {
@@ -175,13 +184,20 @@ export function pickCountText(countMin: number, countMax: number): string {
   return `${countMin} to ${countMax}`;
 }
 
-type FieldZone = "hand" | "Leader" | "Characters" | "Stage" | "DON!! cards";
+type FieldZone =
+  | "hand"
+  | "Leader"
+  | "Characters"
+  | "Stage"
+  | "DON!! cards"
+  | "given DON!! cards";
 const FIELD_ZONE_ORDER: FieldZone[] = [
   "hand",
   "Leader",
   "Characters",
   "Stage",
   "DON!! cards",
+  "given DON!! cards",
 ];
 
 function fieldZoneOf(
@@ -196,6 +212,13 @@ function fieldZoneOf(
   if (player.stage?.instanceId === instanceId) return "Stage";
   if (player.donCostArea.some((don) => don.instanceId === instanceId)) {
     return "DON!! cards";
+  }
+  if (
+    [player.leader, ...player.characters].some((card) =>
+      card?.attachedDon?.some((don) => don.instanceId === instanceId)
+    )
+  ) {
+    return "given DON!! cards";
   }
   if (player.hand.some((card) => card.instanceId === instanceId)) {
     return "hand";
@@ -241,6 +264,19 @@ export function pickHelperLine(
   return `Select ${count} from ${from}`;
 }
 
+const TOTAL_NUMBER = new Intl.NumberFormat("en-US");
+
+/**
+ * The running total shown after the helper line on a pick with a total
+ * limit (OPT-1113): "Total power: 3,000/4,000" (Cory's wording, 2026-12-07).
+ * Every limit kind reads the same; the met/unmet styling carries the rest.
+ */
+export function aggregateTotalText(total: AggregateTotal): string {
+  const current = TOTAL_NUMBER.format(total.current);
+  const limit = TOTAL_NUMBER.format(total.limit);
+  return `Total ${total.property}: ${current}/${limit}`;
+}
+
 /**
  * The full effect text the modal opens on hover or focus. Button choices
  * whose worker sentence became the headline carry no effect text of their
@@ -254,6 +290,8 @@ export function effectModalEffectText(
     if (kind === "binary" || kind === "number") {
       return buttonChoiceCopy(prompt, kind).effectText;
     }
+    // A cost choice's sentence is the headline itself.
+    if (kind === "choose-cost") return undefined;
   }
   const text =
     "effectDescription" in prompt ? prompt.effectDescription : undefined;

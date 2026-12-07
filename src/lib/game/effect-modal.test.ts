@@ -6,6 +6,7 @@ import type {
   PromptOptions,
 } from "@shared/game-types";
 import {
+  aggregateTotalText,
   effectModalHeadline,
   effectModalOrigin,
   effectModalSource,
@@ -215,6 +216,21 @@ describe("on-board pick copy (OPT-1091)", () => {
     );
   });
 
+  it("names given DON!! (OPT-1104)", () => {
+    const withGiven = player({
+      ...me,
+      characters: [
+        {
+          ...instance("my-char", "OP01-016", 0),
+          attachedDon: [{ instanceId: "given-1", state: "ACTIVE", attachedTo: "my-char" }],
+        },
+      ],
+    } as unknown as Partial<PlayerState>);
+    expect(pickHelperLine(pick(["given-1"], 1, 1), withGiven, opp)).toBe(
+      "Select 1 from your given DON!! cards"
+    );
+  });
+
   it("names the hand, alone or with a field zone", () => {
     const withHand = player({
       ...me,
@@ -252,5 +268,52 @@ describe("on-board pick copy (OPT-1091)", () => {
     ).toBe("KO up to 2 of your opponent's Characters");
     expect(effectModalHeadline(base)).toBe("Select up to 2");
     expect(pickCountText(1, 3)).toBe("1 to 3");
+  });
+});
+
+describe("aggregateTotalText (OPT-1113)", () => {
+  const total = (operator: "<=" | ">=" | "==", current: number) => ({
+    property: "power" as const,
+    operator,
+    current,
+    limit: 4000,
+    met: true,
+  });
+
+  it("reads the running total against the limit with thousands separators", () => {
+    expect(aggregateTotalText(total("<=", 3000))).toBe(
+      "Total power: 3,000/4,000"
+    );
+    expect(aggregateTotalText(total(">=", 1000))).toBe(
+      "Total power: 1,000/4,000"
+    );
+    expect(aggregateTotalText(total("==", 0))).toBe(
+      "Total power: 0/4,000"
+    );
+  });
+});
+
+describe("usesEffectModal for trigger order (OPT-1096)", () => {
+  const ordering = {
+    promptType: "PLAYER_CHOICE" as const,
+    effectDescription: "Choose which effect to activate first",
+    choices: [
+      { id: "p0-leader:buff:0", label: "Leader: +1000" },
+      { id: "p0-char-1:ko:0", label: "Zoro: K.O." },
+    ],
+  };
+
+  it("keeps the old dialog until the worker sends the effect details", () => {
+    expect(usesEffectModal(ordering)).toBe(false);
+    expect(
+      usesEffectModal({
+        ...ordering,
+        triggerOrder: {
+          entries: [
+            { choiceId: "p0-leader:buff:0", cardId: "OP01-001", effectBlockId: "buff", required: true, hasCost: false, zone: "LEADER" },
+          ],
+        },
+      } as PromptOptions)
+    ).toBe(true);
   });
 });
