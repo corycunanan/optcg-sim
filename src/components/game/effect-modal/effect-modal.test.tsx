@@ -415,7 +415,7 @@ describe("EffectModal running total (OPT-1113)", () => {
     origin: { label: "Character effect", opponent: false, cost: false },
     headline: "Select Characters",
     helper: "Select up to 2 from your opponent's Characters",
-    helperTotal: { text: "Total power 3,000 of 4,000 needed", met },
+    helperTotal: { text: "Total power: 3,000/4,000", met },
     actions: [],
     hidden: false,
     onToggleHidden: vi.fn(),

@@ -267,13 +267,13 @@ describe("aggregateTotalText (OPT-1113)", () => {
 
   it("reads the running total against the limit with thousands separators", () => {
     expect(aggregateTotalText(total("<=", 3000))).toBe(
-      "Total power 3,000 of 4,000"
+      "Total power: 3,000/4,000"
     );
     expect(aggregateTotalText(total(">=", 1000))).toBe(
-      "Total power 1,000 of 4,000 needed"
+      "Total power: 1,000/4,000"
     );
     expect(aggregateTotalText(total("==", 0))).toBe(
-      "Total power 0 of exactly 4,000"
+      "Total power: 0/4,000"
     );
   });
 });
