@@ -461,6 +461,13 @@
   --gb-hud-row: oklch(14% 0.02 245 / 0.7); /* stat row backing over the felt */
   --gb-stat-flash: oklch(86% 0.13 85); /* a count that just changed (gold) */
   --gb-stat-low: oklch(74% 0.16 25); /* Life at 1 or 0 */
+  /* OPT-1088: buff and debuff diamonds in the top-left corner. */
+  --gb-buff-fill: oklch(34% 0.08 155); /* buff diamond face */
+  --gb-buff-edge: oklch(76% 0.17 152); /* buff diamond border */
+  --gb-buff-icon: oklch(91% 0.1 155); /* buff icon and tag text */
+  --gb-debuff-fill: oklch(28% 0.08 27); /* debuff diamond face */
+  --gb-debuff-edge: oklch(70% 0.17 27); /* debuff diamond border */
+  --gb-debuff-icon: oklch(85% 0.08 27); /* debuff icon and tag text */
   --gb-shadow-don: 3px 3px 0px 0px rgba(0, 0, 0, 0.25); /* DON!! card drop shadow */
 
   /* Tier-5 information surface — board side. See docs/design/MATERIAL-LANGUAGE.md.
@@ -677,6 +684,12 @@
   --color-gb-hud-row: var(--gb-hud-row);
   --color-gb-stat-flash: var(--gb-stat-flash);
   --color-gb-stat-low: var(--gb-stat-low);
+  --color-gb-buff-fill: var(--gb-buff-fill);
+  --color-gb-buff-edge: var(--gb-buff-edge);
+  --color-gb-buff-icon: var(--gb-buff-icon);
+  --color-gb-debuff-fill: var(--gb-debuff-fill);
+  --color-gb-debuff-edge: var(--gb-debuff-edge);
+  --color-gb-debuff-icon: var(--gb-debuff-icon);
 
   /* Shadows */
   --shadow-don: var(--gb-shadow-don);

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ActiveEffect,
   ActiveProhibition,
+  BoardEffectSummary,
   CardDb,
   EffectAvailability,
   GameAction,
@@ -81,6 +82,7 @@ import { OptionCards } from "../effect-modal/option-cards";
 import { EffectRow } from "../effect-modal/effect-row";
 import { pileZoneOf, type EffectRowTile } from "@/lib/game/trigger-order";
 import { MatchStats } from "./match-stats";
+import { EffectDiamonds } from "./effect-diamonds";
 import { useRefreshWave } from "@/hooks/use-refresh-wave";
 import { SpotlightOverlay } from "../spotlight-overlay";
 import { useBoardDragState } from "./use-board-drag-state";
@@ -139,6 +141,8 @@ export interface BoardLayoutProps {
   eventLog: GameEvent[];
   activeEffects: ActiveEffect[];
   prohibitions?: ActiveProhibition[];
+  /** Server-built buff/debuff list for the diamonds (OPT-1074, OPT-1088). */
+  boardEffects?: BoardEffectSummary[];
   effectAvailability?: Record<string, EffectAvailability[]>;
   activePrompt: PromptOptions | null;
   activePromptId: string | null;
@@ -201,6 +205,7 @@ function BoardLayoutInner({
   connectionStatus,
   eventLog,
   prohibitions = [],
+  boardEffects,
   activePrompt,
   activePromptId,
   actionRejection = null,
@@ -1176,6 +1181,15 @@ function BoardLayoutInner({
           />
         </div>
       </div>
+
+      {/* ── Buff and debuff diamonds (OPT-1088): top-left corner ────── */}
+      <EffectDiamonds
+        effects={boardEffects}
+        side={bottomPlayerIndex}
+        viewer={myIndex ?? bottomPlayerIndex}
+        player={bottomPlayer ?? null}
+        cardDb={cardDb}
+      />
 
       {/* ── Match stats (OPT-1073): right-hand corners ──────────────── */}
       {topPlayer && (
