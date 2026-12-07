@@ -254,23 +254,39 @@ describe("OPT-371: arrange-skip cases", () => {
     expect(p.deck[p.deck.length - 1].instanceId).not.toBe("trash-b");
   });
 
-  it("amount 1 with trash of exactly 1 auto-pays with no prompt", () => {
+  // OPT-1079 (PROMPT-SPEC §9): a cost is never auto-paid, even when exactly
+  // N of N candidates exist — the forced pool is still staged and confirmed.
+  it("amount 1 with trash of exactly 1 still asks the player to confirm the forced card", () => {
     const cardDb = createTestCardDb();
     const state = withTrash(createBattleReadyState(cardDb), [trashCard(CARDS.VANILLA.id, "a")]);
 
     const block = makeBlock([cost(1)]);
     const result = payCostsWithSelection(state, block.costs!, 0, 0, cardDb, SOURCE_CHAR_ID, block, resolverExecutionServices);
 
-    expect(result.pendingPrompt).toBeUndefined();
     expect(result.cannotPay).toBeFalsy();
-    const p = result.state.players[0];
+    expect(result.pendingPrompt?.options.promptType).toBe("SELECT_TARGET");
+    if (result.pendingPrompt?.options.promptType === "SELECT_TARGET") {
+      expect(result.pendingPrompt.options.validTargets).toEqual(["trash-a"]);
+      expect(result.pendingPrompt.options.countMin).toBe(1);
+      expect(result.pendingPrompt.options.countMax).toBe(1);
+    }
+    // Nothing moved until the player confirmed.
+    expect(result.state.players[0].trash).toHaveLength(1);
+
+    const done = resumeFromStack(
+      result.state,
+      { type: "SELECT_TARGET", selectedInstanceIds: ["trash-a"] },
+      cardDb,
+    );
+    expect(done.pendingPrompt).toBeUndefined();
+    const p = done.state.players[0];
     expect(p.trash).toHaveLength(0);
     expect(p.deck[p.deck.length - 1].instanceId).not.toBe("trash-a");
   });
 
-  it("shuffle-after block (OP05-080 pattern) skips the arrange step entirely", () => {
+  it("shuffle-after block (OP05-080 pattern) skips the arrange step but still confirms the payment", () => {
     const cardDb = createTestCardDb();
-    // Trash equals amount and the block shuffles → no prompts at all.
+    // Trash equals amount and the block shuffles → one confirm, no arrange.
     const state = withTrash(createBattleReadyState(cardDb), [
       trashCard(CARDS.VANILLA.id, "a"),
       trashCard(CARDS.RUSH.id, "b"),
@@ -280,9 +296,16 @@ describe("OPT-371: arrange-skip cases", () => {
     const block = makeBlock([cost(3)], { shuffleAfter: true });
     const result = payCostsWithSelection(state, block.costs!, 0, 0, cardDb, SOURCE_CHAR_ID, block, resolverExecutionServices);
 
-    expect(result.pendingPrompt).toBeUndefined();
     expect(result.cannotPay).toBeFalsy();
-    expect(result.state.players[0].trash).toHaveLength(0);
+    expect(result.pendingPrompt?.options.promptType).toBe("SELECT_TARGET");
+
+    const done = resumeFromStack(
+      result.state,
+      { type: "SELECT_TARGET", selectedInstanceIds: ["trash-a", "trash-b", "trash-c"] },
+      cardDb,
+    );
+    expect(done.pendingPrompt).toBeUndefined();
+    expect(done.state.players[0].trash).toHaveLength(0);
   });
 
   it("shuffle-after block still prompts selection when trash > amount, without arrange", () => {
