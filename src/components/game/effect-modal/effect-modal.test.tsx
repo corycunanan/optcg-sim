@@ -409,6 +409,83 @@ describe("BoardEffectModal for an on-board pick (OPT-1091)", () => {
   });
 });
 
+describe("DON!! pick in the modal (Prompt Spec §8, OPT-1045)", () => {
+  const prompt = {
+    promptType: "PLAYER_CHOICE" as const,
+    effectDescription: "Choose which DON!! to return",
+    choices: [{ id: "don-return-ids:[\"d1\"]", label: "Return 1" }],
+  };
+  const donPick = (overrides: Partial<Parameters<typeof effectModalActions>[3] & object> = {}) => ({
+    selectedCount: 0,
+    canConfirm: false,
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    headline: "Return 1 DON!! to your DON!! deck",
+    helper: "Select 1 from your DON!! cards",
+    countMin: 1,
+    countMax: 1,
+    skippable: false,
+    ...overrides,
+  });
+
+  it("shows Confirm only for a mandatory return, enabled once the pick is legal", () => {
+    const empty = effectModalActions(prompt, vi.fn(), null, donPick());
+    expect(empty.map((a) => [a.word, a.disabled])).toEqual([["Confirm", true]]);
+    const staged = donPick({ selectedCount: 1, canConfirm: true });
+    const actions = effectModalActions(prompt, vi.fn(), null, staged);
+    expect(actions[0].disabled).toBe(false);
+    actions[0].onSelect();
+    expect(staged.confirm).toHaveBeenCalled();
+  });
+
+  it("adds Skip when the prompt accepts it", () => {
+    const actions = effectModalActions(prompt, vi.fn(), null, donPick({ skippable: true }));
+    expect(actions.map((a) => a.word)).toEqual(["Skip", "Confirm"]);
+  });
+});
+
+describe("moving given DON!! in the modal (Prompt Spec §8, OPT-1106)", () => {
+  const prompt = {
+    promptType: "REDISTRIBUTE_DON" as const,
+    effectDescription: "Move up to 2 given DON!!",
+    validSourceCardIds: ["leader"],
+    validTargetCardIds: ["zoro"],
+    maxTransfers: 2,
+  };
+  const donMove = (overrides: Partial<Parameters<typeof effectModalActions>[4] & object> = {}) => ({
+    step: "pick-don" as const,
+    selectedCount: 0,
+    canConfirm: false,
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    back: vi.fn(),
+    ...overrides,
+  });
+
+  it("offers Skip and Confirm while DON!! are staged", () => {
+    const actions = effectModalActions(prompt, vi.fn(), null, null, donMove());
+    expect(actions.map((a) => [a.word, a.disabled])).toEqual([
+      ["Skip", false],
+      ["Confirm", true],
+    ]);
+  });
+
+  it("offers Back and Confirm while the recipient is picked", () => {
+    const move = donMove({ step: "pick-character", selectedCount: 1, canConfirm: true });
+    const actions = effectModalActions(prompt, vi.fn(), null, null, move);
+    expect(actions.map((a) => [a.word, a.disabled])).toEqual([
+      ["Back", false],
+      ["Confirm", false],
+    ]);
+    actions[0].onSelect();
+    expect(move.back).toHaveBeenCalled();
+    actions[1].onSelect();
+    expect(move.confirm).toHaveBeenCalled();
+  });
+});
+
 describe("BoardEffectModal for button choices and Life Triggers (OPT-777)", () => {
   const props = {
     cardDb,
@@ -565,5 +642,178 @@ describe("BoardEffectModal for button choices and Life Triggers (OPT-777)", () =
       type: "PLAYER_CHOICE",
       choiceId: "choose-value:3000",
     });
+  });
+});
+
+describe("BoardEffectModal for a cost choice (OPT-1094)", () => {
+  it("holds Confirm (no Skip) until an option card is selected, with Reset", () => {
+    const confirm = vi.fn();
+    const clear = vi.fn();
+    const prompt = {
+      promptType: "PLAYER_CHOICE" as const,
+      effectDescription: "Choose a cost to pay",
+      choices: [
+        { id: "0", label: "Trash 1 card from your hand" },
+        { id: "1", label: "Rest this Leader" },
+      ],
+    };
+    const props = {
+      cardDb,
+      myIndex: 0 as const,
+      me: null,
+      opp: null,
+      hidden: false,
+      onToggleHidden: vi.fn(),
+      onAction: vi.fn(),
+      prompt,
+    };
+    const renderer = render(
+      <BoardEffectModal
+        {...props}
+        option={{ mode: "select", selectedId: null, confirm, clear }}
+      />
+    );
+    expect(text(renderer)).toContain("Choose a cost to pay");
+    expect(text(renderer)).toContain(" · Cost");
+    expect(
+      renderer.root.findAllByProps({ "data-action": "skip" })
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findByProps({ "data-action": "confirm" }).props.disabled
+    ).toBe(true);
+    act(() => {
+      renderer.update(
+        <BoardEffectModal
+          {...props}
+          option={{ mode: "select", selectedId: "1", confirm, clear }}
+        />
+      );
+    });
+    act(() => {
+      renderer.root.findByProps({ "data-action": "confirm" }).props.onClick();
+    });
+    act(() => {
+      renderer.root.findByProps({ "data-action": "reset" }).props.onClick();
+    });
+    expect(confirm).toHaveBeenCalled();
+    expect(clear).toHaveBeenCalled();
+  });
+
+  it("heads a choice between effects and leaves the commit to the cards", () => {
+    const renderer = render(
+      <BoardEffectModal
+        cardDb={cardDb}
+        myIndex={0}
+        me={null}
+        opp={null}
+        hidden={false}
+        onToggleHidden={vi.fn()}
+        onAction={vi.fn()}
+        prompt={{
+          promptType: "PLAYER_CHOICE",
+          effectDescription: "[On Play] Choose one: • Draw 1 card. • K.O. up to 1.",
+          choices: [
+            { id: "0", label: "Draw 1 card" },
+            { id: "1", label: "K.O." },
+          ],
+        }}
+        option={{
+          mode: "click",
+          selectedId: null,
+          confirm: vi.fn(),
+          clear: vi.fn(),
+        }}
+      />
+    );
+    expect(text(renderer)).toContain("Choose one of the following actions");
+    expect(
+      renderer.root.findAllByProps({ "data-action": "confirm" })
+    ).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ "data-action": "reset" })).toHaveLength(0);
+  });
+});
+
+describe("BoardEffectModal for an \"Activate an effect?\" row (OPT-1096)", () => {
+  const effect = {
+    choiceId: "p0-leader:buff:0",
+    effectBlockId: "buff",
+    required: true,
+    hasCost: false,
+    resolved: false,
+    text: "+1000 power.",
+  };
+  const row = (requiredLeft: number, canSkip: boolean) => ({
+    eventLabel: "Your opponent attacked",
+    tiles: [
+      {
+        key: "p0-leader",
+        cardId: "OP01-016",
+        zone: "LEADER" as const,
+        pending: [effect],
+        required: requiredLeft > 0,
+        lines: [],
+      },
+    ],
+    requiredLeft,
+    canSkip,
+  });
+  const choice = (overrides: Record<string, unknown> = {}) => ({
+    row: row(1, false),
+    selectedChoiceId: null,
+    pinnedKey: null,
+    chooseEffect: vi.fn(),
+    pin: vi.fn(),
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    held: false,
+    ...overrides,
+  });
+  const props = {
+    cardDb,
+    myIndex: 0 as const,
+    me: null,
+    opp: null,
+    hidden: false,
+    onToggleHidden: vi.fn(),
+    onAction: vi.fn(),
+    prompt: {
+      promptType: "PLAYER_CHOICE" as const,
+      effectDescription: "Choose which effect to activate first",
+      choices: [{ id: "p0-leader:buff:0", label: "Nami: +1000 power." }],
+    },
+  };
+
+  it("heads the row with its event and counts the required effects", () => {
+    const renderer = render(<BoardEffectModal {...props} effectRow={choice()} />);
+    expect(text(renderer)).toContain("Activate an effect?");
+    expect(text(renderer)).toContain("Your opponent attacked");
+    expect(text(renderer)).toContain(
+      "Activate the required effects first: 1 left"
+    );
+    expect(renderer.root.findAllByProps({ "data-action": "skip" })).toHaveLength(0);
+    expect(
+      renderer.root.findByProps({ "data-action": "confirm" }).props.disabled
+    ).toBe(true);
+  });
+
+  it("offers Skip once nothing required is left, and Confirm with Reset after a pick", () => {
+    const picked = choice({
+      row: row(0, true),
+      selectedChoiceId: "p0-leader:buff:0",
+    });
+    const renderer = render(<BoardEffectModal {...props} effectRow={picked} />);
+    act(() => {
+      renderer.root.findByProps({ "data-action": "skip" }).props.onClick();
+    });
+    act(() => {
+      renderer.root.findByProps({ "data-action": "confirm" }).props.onClick();
+    });
+    act(() => {
+      renderer.root.findByProps({ "data-action": "reset" }).props.onClick();
+    });
+    expect(picked.skip).toHaveBeenCalled();
+    expect(picked.confirm).toHaveBeenCalled();
+    expect(picked.clear).toHaveBeenCalled();
   });
 });

@@ -34,12 +34,17 @@ import { attachThreeDonStaggeredScenario } from "./movement/attach-3-don-stagger
 import { opponentPlayCharacterScenario } from "./movement/opponent-play-character";
 import { opponentPlayThenDrawScenario } from "./movement/opponent-play-then-draw";
 import { playCharacterSummonScenario } from "./movement/play-character-summon";
-import { redistributeDonScenario } from "./movement/redistribute-don";
+import {
+  redistributeDonDragScenario,
+  redistributeDonScenario,
+} from "./movement/redistribute-don";
 import { refreshPhaseWaveScenario } from "./movement/refresh-phase-wave";
 import { donPhaseFromDonDeckScenario } from "./movement/don-phase-from-don-deck";
 import { donReturnToDonDeckScenario } from "./movement/don-return-to-don-deck";
+import { givenDonLayoutScenario } from "./movement/given-don-layout";
 import { playCharacterRestedScenario } from "./playground/play-character-rested";
 import { playCharacterScenario } from "./playground/play-character";
+import { playCharacterFullAreaScenario } from "./playground/play-character-full-area";
 import { playEventTransformScenario } from "./playground/play-event-transform";
 import { arrangeTopFourScenario } from "./prompts/arrange-top-4";
 import { donIdentityFixedScenario, donIdentityVariableScenario, donIdentityLongLabelsScenario, donIdentityDuplicateHostsScenario, donIdentityDuplicateFallbackScenario } from "./prompts/don-identity-return";
@@ -50,11 +55,17 @@ import {
   playerChoiceNumberScenario,
   playerChoiceTopBottomScenario,
 } from "./prompts/player-choice-buttons";
+import {
+  playerChoiceChooseCostScenario,
+  playerChoiceChooseOneScenario,
+} from "./prompts/player-choice-options";
+import { activateEffectRowScenario } from "./prompts/activate-effect-row";
 import { selectTargetScenario } from "./prompts/select-target";
 
 export const scenarios: Scenario[] = [
   playCharacterScenario,
   playCharacterRestedScenario,
+  playCharacterFullAreaScenario,
   playEventTransformScenario,
   drawOneScenario,
   drawTwoScenario,
@@ -70,8 +81,10 @@ export const scenarios: Scenario[] = [
   attachThreeDonStaggeredScenario,
   refreshPhaseWaveScenario,
   redistributeDonScenario,
+  redistributeDonDragScenario,
   donPhaseFromDonDeckScenario,
   donReturnToDonDeckScenario,
+  givenDonLayoutScenario,
   attackNoBlockerScenario,
   blockerInterceptsScenario,
   counterFromHandScenario,
@@ -94,6 +107,9 @@ export const scenarios: Scenario[] = [
   playerChoiceThreeOptionsScenario,
   playerChoiceTopBottomScenario,
   playerChoiceNumberScenario,
+  playerChoiceChooseOneScenario,
+  playerChoiceChooseCostScenario,
+  activateEffectRowScenario,
   donIdentityFixedScenario,
   donIdentityVariableScenario,
   donIdentityLongLabelsScenario,
