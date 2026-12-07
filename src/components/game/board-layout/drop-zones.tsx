@@ -360,6 +360,7 @@ export const DroppableStageZone = React.memo(function DroppableStageZone({
               cardDb={cardDb}
               onAction={onAction}
               onClose={() => setMenuOpen(false)}
+              canActivate={!!canActivateMain && !inputSuppressed}
             />
           )}
         </DropdownMenu>

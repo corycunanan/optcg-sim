@@ -41,7 +41,7 @@ export interface ScaledBoardProps {
  *     canvas, so consumers (notably `<Board>` → `<BoardLayout>`) author against
  *     real viewport pixels.
  *   - `BoardLayout`'s inner `boardScale` (post-OPT-349 unlocked) does all the
- *     fitting of the board's intrinsic ~888×788 content into the live canvas.
+ *     fitting of the board's intrinsic content into the live canvas.
  *
  * Inside-design-canvas chrome (e.g. `BoardLayout`'s OPTCG SIM navbar) renders
  * at native pixel sizes regardless of viewport — which matches scope-doc
