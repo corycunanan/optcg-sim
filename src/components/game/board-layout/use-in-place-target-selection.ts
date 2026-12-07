@@ -9,7 +9,7 @@ import type {
 } from "@shared/game-types";
 import {
   buildTargetSelectionModel,
-  collectBattlefieldCards,
+  collectVisiblePickCards,
   collectBattlefieldDon,
   isBattlefieldTargetPrompt,
   selectTargetPromptKey,
@@ -30,8 +30,10 @@ export function useInPlaceTargetSelection({
   cardDb: CardDb;
   onAction: (action: GameAction) => void;
 }) {
+  // OPT-1044: the viewer's hand is a visible zone, so hand picks happen in
+  // the hand rather than in a dialog. `me` is always the viewer here.
   const battlefieldCards = useMemo(
-    () => collectBattlefieldCards(me, opp),
+    () => collectVisiblePickCards(me, opp),
     [me, opp]
   );
   // OPT-792: mixed pools also offer cost-area DON!! by id.
