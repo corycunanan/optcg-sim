@@ -378,6 +378,18 @@ const board = {
      *  their cards to the cost area, `staggerMs` apart, and land rested. No
      *  lean, so the token's turn to rested reads cleanly. */
     donReturn: { durationMs: 240, arcMaxPx: 24, staggerMs: 30 },
+    /** Counter reveal on the trash (OPT-1103, PROMPT-SPEC §7.3): a played
+     *  Counter flies from the hand to its owner's trash, lands at
+     *  `landScale`, holds `holdMs` so both players can read it, then settles
+     *  to pile size over `settleMs`. An opponent's card first dips `dipPx`
+     *  (design px) out of their hand over `dipMs` while it flips face-up. */
+    counterReveal: {
+      landScale: 1.8,
+      holdMs: 600,
+      settleMs: 180,
+      dipPx: 26,
+      dipMs: 120,
+    },
   },
   pile: {
     /** Destination-pile receipt: one quick top-card pulse after a batch has
@@ -546,4 +558,5 @@ export const cardRest = board.stateChange.rest;
 export const cardActivate = board.stateChange.activate;
 export const refreshStandUp = board.stateChange.refreshStandUp;
 export const donReturnFlight = board.flight.donReturn;
+export const counterReveal = board.flight.counterReveal;
 export const mulliganMotion = board.mulligan;
