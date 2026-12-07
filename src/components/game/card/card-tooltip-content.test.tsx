@@ -9,7 +9,7 @@ import type {
 } from "@shared/game-types";
 import { ActiveEffectsProvider } from "@/contexts/active-effects-context";
 import { EffectAvailabilityProvider } from "@/contexts/effect-availability-context";
-import { CardTooltip } from "../use-card-tooltip";
+import { CardTooltip, CardTooltipFrame } from "../use-card-tooltip";
 import { CardTooltipContent } from "./card-tooltip-content";
 
 const EFFECT_WRAPPER_CLASS =
@@ -560,7 +560,7 @@ describe("CardTooltipContent attached DON detail", () => {
 
 describe("CardTooltip surface contract", () => {
   function tooltipTree() {
-    const tree = CardTooltip({
+    const tree = CardTooltipFrame({
       data,
       cardId: data.id,
       card,
