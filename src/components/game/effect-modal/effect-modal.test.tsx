@@ -409,6 +409,119 @@ describe("BoardEffectModal for an on-board pick (OPT-1091)", () => {
   });
 });
 
+describe("EffectModal running total (OPT-1113)", () => {
+  const props = (met: boolean) => ({
+    cardDb,
+    origin: { label: "Character effect", opponent: false, cost: false },
+    headline: "Select Characters",
+    helper: "Select up to 2 from your opponent's Characters",
+    helperTotal: { text: "Total power: 3,000/4,000", met },
+    actions: [],
+    hidden: false,
+    onToggleHidden: vi.fn(),
+  });
+
+  it("shows the total after the helper line and marks it while unmet", () => {
+    const unmet = render(<EffectModal {...props(false)} />);
+    const node = unmet.root.findByProps({ "data-testid": "effect-modal-total" });
+    expect(node.props["data-met"]).toBe("false");
+    expect(node.props.className).toContain("text-gb-accent-amber");
+    expect(text(unmet)).toContain("not yet met");
+
+    const met = render(<EffectModal {...props(true)} />);
+    const metNode = met.root.findByProps({ "data-testid": "effect-modal-total" });
+    expect(metNode.props["data-met"]).toBe("true");
+    expect(text(met)).not.toContain("not yet met");
+  });
+
+  it("adds nothing when the pick has no total limit", () => {
+    const plain = render(
+      <EffectModal {...props(true)} helperTotal={undefined} />
+    );
+    expect(
+      plain.root.findAllByProps({ "data-testid": "effect-modal-total" })
+    ).toHaveLength(0);
+    expect(text(plain)).not.toMatch(/chosen/);
+  });
+});
+
+describe("DON!! pick in the modal (Prompt Spec §8, OPT-1045)", () => {
+  const prompt = {
+    promptType: "PLAYER_CHOICE" as const,
+    effectDescription: "Choose which DON!! to return",
+    choices: [{ id: "don-return-ids:[\"d1\"]", label: "Return 1" }],
+  };
+  const donPick = (overrides: Partial<Parameters<typeof effectModalActions>[3] & object> = {}) => ({
+    selectedCount: 0,
+    canConfirm: false,
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    headline: "Return 1 DON!! to your DON!! deck",
+    helper: "Select 1 from your DON!! cards",
+    countMin: 1,
+    countMax: 1,
+    skippable: false,
+    ...overrides,
+  });
+
+  it("shows Confirm only for a mandatory return, enabled once the pick is legal", () => {
+    const empty = effectModalActions(prompt, vi.fn(), null, donPick());
+    expect(empty.map((a) => [a.word, a.disabled])).toEqual([["Confirm", true]]);
+    const staged = donPick({ selectedCount: 1, canConfirm: true });
+    const actions = effectModalActions(prompt, vi.fn(), null, staged);
+    expect(actions[0].disabled).toBe(false);
+    actions[0].onSelect();
+    expect(staged.confirm).toHaveBeenCalled();
+  });
+
+  it("adds Skip when the prompt accepts it", () => {
+    const actions = effectModalActions(prompt, vi.fn(), null, donPick({ skippable: true }));
+    expect(actions.map((a) => a.word)).toEqual(["Skip", "Confirm"]);
+  });
+});
+
+describe("moving given DON!! in the modal (Prompt Spec §8, OPT-1106)", () => {
+  const prompt = {
+    promptType: "REDISTRIBUTE_DON" as const,
+    effectDescription: "Move up to 2 given DON!!",
+    validSourceCardIds: ["leader"],
+    validTargetCardIds: ["zoro"],
+    maxTransfers: 2,
+  };
+  const donMove = (overrides: Partial<Parameters<typeof effectModalActions>[4] & object> = {}) => ({
+    step: "pick-don" as const,
+    selectedCount: 0,
+    canConfirm: false,
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    back: vi.fn(),
+    ...overrides,
+  });
+
+  it("offers Skip and Confirm while DON!! are staged", () => {
+    const actions = effectModalActions(prompt, vi.fn(), null, null, donMove());
+    expect(actions.map((a) => [a.word, a.disabled])).toEqual([
+      ["Skip", false],
+      ["Confirm", true],
+    ]);
+  });
+
+  it("offers Back and Confirm while the recipient is picked", () => {
+    const move = donMove({ step: "pick-character", selectedCount: 1, canConfirm: true });
+    const actions = effectModalActions(prompt, vi.fn(), null, null, move);
+    expect(actions.map((a) => [a.word, a.disabled])).toEqual([
+      ["Back", false],
+      ["Confirm", false],
+    ]);
+    actions[0].onSelect();
+    expect(move.back).toHaveBeenCalled();
+    actions[1].onSelect();
+    expect(move.confirm).toHaveBeenCalled();
+  });
+});
+
 describe("BoardEffectModal for button choices and Life Triggers (OPT-777)", () => {
   const props = {
     cardDb,
