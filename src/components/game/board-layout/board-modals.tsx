@@ -10,11 +10,11 @@ import type {
 import { ArrangeTopCardsModal } from "../arrange-top-cards-modal";
 import { SelectTargetModal } from "../select-target-modal";
 import { PlayerChoiceModal } from "../player-choice-modal";
-import { RevealTriggerModal } from "../reveal-trigger-modal";
 import { GameDeckPreviewModal } from "../deck-preview-modal";
 import { LifePreviewModal } from "../life-preview-modal";
 import { TrashPreviewModal } from "../trash-preview-modal";
 import { selectTargetPromptKey } from "@/lib/game/target-selection";
+import { usesEffectModal } from "@/lib/game/effect-modal";
 import type { ZonePreview } from "./use-board-modal-routing";
 
 interface BoardModalsProps {
@@ -106,10 +106,13 @@ export function BoardModals({
 
       {/* OPT-366: pregame PLAYER_CHOICE prompts are owned by <PregameOverlay/>
           in live-game-shell. Skip the generic modal to avoid double-rendering. */}
+      {/* Button choices (Top or Bottom, Active or Rested, numbers) answer
+          in the top-center effect modal (OPT-777). */}
       {activePrompt?.promptType === "PLAYER_CHOICE" &&
         !donPickInPlace &&
         activePrompt.choices.length > 0 &&
-        activePrompt.source !== "PREGAME" && (
+        activePrompt.source !== "PREGAME" &&
+        !usesEffectModal(activePrompt) && (
           <PlayerChoiceModal
             key={activePromptId ?? "player-choice"}
             effectDescription={activePrompt.effectDescription}
@@ -130,22 +133,8 @@ export function BoardModals({
       {/* REDISTRIBUTE_DON is answered on the board in two steps, with the
           effect modal holding the copy and buttons (OPT-1106). */}
 
-      {/* OPTIONAL_EFFECT renders in the top-center effect modal
-          (BoardEffectModal in board-layout), not here. */}
-
-      {activePrompt?.promptType === "REVEAL_TRIGGER" &&
-        activePrompt.cards.length > 0 && (
-          <RevealTriggerModal
-            cards={activePrompt.cards}
-            effectDescription={activePrompt.effectDescription}
-            sourceCard={activePrompt.sourceCard}
-            actionLabel={activePrompt.actionLabel}
-            cardDb={cardDb}
-            isHidden={isPromptHidden}
-            onHide={onHide}
-            onAction={onAction}
-          />
-        )}
+      {/* OPTIONAL_EFFECT and REVEAL_TRIGGER render in the top-center effect
+          modal (BoardEffectModal in board-layout), not here. */}
 
       {/* ── Zone preview modals ─────────────────────────────────────── */}
       {zonePreview?.type === "deck" && (

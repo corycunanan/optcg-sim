@@ -287,16 +287,6 @@ describe("actionLabel titles every effect modal (OPT-779)", () => {
       "PLAYER_CHOICE",
       { ...base, promptType: "PLAYER_CHOICE", choices: [{ id: "0", label: "A" }, { id: "1", label: "B" }] },
     ],
-    [
-      "REVEAL_TRIGGER",
-      {
-        ...base,
-        promptType: "REVEAL_TRIGGER",
-        cards: [card],
-        optional: true,
-        timeoutMs: 1000,
-      },
-    ],
   ];
 
   it.each(cases)("%s prompt renders the label in its title", async (_type, options) => {
@@ -323,16 +313,55 @@ describe("actionLabel titles every effect modal (OPT-779)", () => {
   });
 });
 
-describe("OPTIONAL_EFFECT moved to the top-center effect modal (OPT-1081)", () => {
-  it("renders no centered dialog for it", async () => {
+describe("prompts moved to the top-center effect modal (OPT-1081, OPT-777)", () => {
+  const moved: Array<[string, PromptOptions]> = [
+    [
+      "OPTIONAL_EFFECT",
+      {
+        promptType: "OPTIONAL_EFFECT",
+        effectDescription: "[On Play] You may draw 1 card.",
+      },
+    ],
+    [
+      "REVEAL_TRIGGER",
+      {
+        promptType: "REVEAL_TRIGGER",
+        effectDescription: "[Trigger] Play this card.",
+        cards: [arrangeCards[0]],
+        optional: true,
+        timeoutMs: 1000,
+      },
+    ],
+    [
+      "PLAYER_CHOICE Top or Bottom",
+      {
+        promptType: "PLAYER_CHOICE",
+        effectDescription: "Choose top or bottom",
+        choices: [
+          { id: "0", label: "Top" },
+          { id: "1", label: "Bottom" },
+        ],
+      },
+    ],
+    [
+      "PLAYER_CHOICE number",
+      {
+        promptType: "PLAYER_CHOICE",
+        effectDescription: "Choose a value.",
+        choices: [0, 1, 2].map((value) => ({
+          id: `choose-value:${value}`,
+          label: String(value),
+        })),
+      },
+    ],
+  ];
+
+  it.each(moved)("renders no centered dialog for %s", async (_type, prompt) => {
     let renderer!: ReactTestRenderer;
     await act(async () => {
       renderer = create(
         <BoardModals
-          activePrompt={{
-            promptType: "OPTIONAL_EFFECT",
-            effectDescription: "[On Play] You may draw 1 card.",
-          }}
+          activePrompt={prompt}
           activePromptId="p1"
           isPromptHidden={false}
           onHide={vi.fn()}
