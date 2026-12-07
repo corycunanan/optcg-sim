@@ -314,6 +314,8 @@ function PlayerFieldComponent({
             redistributeSource={redistributeSourceIds?.has(char.instanceId)}
             donArtUrl={me?.donArtUrl}
             pendingTransferDonIds={pendingTransferDonIdsByCard?.get(char.instanceId)}
+            givenDonSelectionById={targetSelectionById}
+            onGivenDonToggle={onTargetToggle}
             donCountAdjust={donCountAdjustments?.get(char.instanceId)}
             entering={arrivals.has(char.instanceId)}
             arrivalPending={arrivingInstanceIds?.has(char.instanceId)}
@@ -375,6 +377,8 @@ function PlayerFieldComponent({
           redistributeSource={redistributeSourceIds?.has(me.leader.instanceId)}
           donArtUrl={me?.donArtUrl}
           pendingTransferDonIds={pendingTransferDonIdsByCard?.get(me.leader.instanceId)}
+          givenDonSelectionById={targetSelectionById}
+          onGivenDonToggle={onTargetToggle}
           donCountAdjust={donCountAdjustments?.get(me.leader.instanceId)}
           entering={arrivals.has(me.leader.instanceId)}
           arrivalPending={arrivingInstanceIds?.has(me.leader.instanceId)}

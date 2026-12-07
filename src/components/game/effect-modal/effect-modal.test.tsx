@@ -408,3 +408,39 @@ describe("BoardEffectModal for an on-board pick (OPT-1091)", () => {
     expect(staged.clear).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("DON!! pick in the modal (Prompt Spec §8, OPT-1045)", () => {
+  const prompt = {
+    promptType: "PLAYER_CHOICE" as const,
+    effectDescription: "Choose which DON!! to return",
+    choices: [{ id: "don-return-ids:[\"d1\"]", label: "Return 1" }],
+  };
+  const donPick = (overrides: Partial<Parameters<typeof effectModalActions>[3] & object> = {}) => ({
+    selectedCount: 0,
+    canConfirm: false,
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    headline: "Return 1 DON!! to your DON!! deck",
+    helper: "Select 1 from your DON!! cards",
+    countMin: 1,
+    countMax: 1,
+    skippable: false,
+    ...overrides,
+  });
+
+  it("shows Confirm only for a mandatory return, enabled once the pick is legal", () => {
+    const empty = effectModalActions(prompt, vi.fn(), null, donPick());
+    expect(empty.map((a) => [a.word, a.disabled])).toEqual([["Confirm", true]]);
+    const staged = donPick({ selectedCount: 1, canConfirm: true });
+    const actions = effectModalActions(prompt, vi.fn(), null, staged);
+    expect(actions[0].disabled).toBe(false);
+    actions[0].onSelect();
+    expect(staged.confirm).toHaveBeenCalled();
+  });
+
+  it("adds Skip when the prompt accepts it", () => {
+    const actions = effectModalActions(prompt, vi.fn(), null, donPick({ skippable: true }));
+    expect(actions.map((a) => a.word)).toEqual(["Skip", "Confirm"]);
+  });
+});

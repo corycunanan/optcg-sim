@@ -229,7 +229,9 @@ function BoardLayoutInner({
   // board, with the modal holding the copy and buttons (§6.1).
   const effectModalPrompt =
     interactiveBoardOverlaysEnabled &&
-    (usesEffectModal(boardPrompt) || modalRouting.targetSelectionActive)
+    (usesEffectModal(boardPrompt) ||
+      modalRouting.targetSelectionActive ||
+      modalRouting.donPickActive)
       ? boardPrompt
       : null;
   const targetPick = modalRouting.targetSelection.model
@@ -241,11 +243,36 @@ function BoardLayoutInner({
         clear: modalRouting.targetSelection.clear,
       }
     : null;
+  const { donPick } = modalRouting;
+  const stagedDonPick =
+    donPick.spec && donPick.model
+      ? {
+          selectedCount: donPick.model.selectedCount,
+          canConfirm: donPick.model.canConfirm,
+          confirm: donPick.confirm,
+          skip: donPick.skip,
+          clear: donPick.clear,
+          headline: donPick.spec.headline,
+          helper: donPick.spec.helper,
+          countMin: donPick.spec.countMin,
+          countMax: donPick.spec.countMax,
+          skippable: donPick.spec.skippable,
+        }
+      : null;
   // "Look at board" lifts the pick highlights so the board reads plainly;
-  // the staged pick is kept and comes back with the prompt.
+  // the staged pick is kept and comes back with the prompt. A DON!! pick
+  // shares the map: DON!! ids never collide with card ids.
   const targetSelectionById = modalRouting.isPromptHidden
     ? undefined
-    : modalRouting.targetSelection.model?.byId;
+    : (donPick.model?.byId ?? modalRouting.targetSelection.model?.byId);
+  const { toggle: toggleTarget } = modalRouting.targetSelection;
+  const { toggle: toggleDon } = donPick;
+  const donPickActive = modalRouting.donPickActive;
+  const onTargetToggle = useCallback(
+    (instanceId: string) =>
+      donPickActive ? toggleDon(instanceId) : toggleTarget(instanceId),
+    [donPickActive, toggleDon, toggleTarget],
+  );
 
   const redistribution = useRedistributionState(boardPrompt);
 
@@ -276,6 +303,7 @@ function BoardLayoutInner({
     disabled:
       dndDisabled ||
       modalRouting.targetSelectionActive ||
+      modalRouting.donPickActive ||
       boardBlocked,
     boardScale,
     outerScale,
@@ -576,7 +604,7 @@ function BoardLayoutInner({
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
             targetSelectionById={targetSelectionById}
-            onTargetToggle={modalRouting.targetSelection.toggle}
+            onTargetToggle={onTargetToggle}
           />
 
           <MidZone
@@ -681,7 +709,7 @@ function BoardLayoutInner({
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
             targetSelectionById={targetSelectionById}
-            onTargetToggle={modalRouting.targetSelection.toggle}
+            onTargetToggle={onTargetToggle}
           />
         </div>
       </div>
@@ -727,7 +755,7 @@ function BoardLayoutInner({
             targetSelectionById={
               composition.bottomOwner === "me" ? targetSelectionById : undefined
             }
-            onTargetToggle={modalRouting.targetSelection.toggle}
+            onTargetToggle={onTargetToggle}
           />
         </div>
       </div>
@@ -761,6 +789,7 @@ function BoardLayoutInner({
                     opp={opp}
                     onAction={dispatchBoardAction}
                     pick={targetPick}
+                    donPick={stagedDonPick}
                     hidden={modalRouting.isPromptHidden}
                     onToggleHidden={
                       modalRouting.isPromptHidden
@@ -797,6 +826,7 @@ function BoardLayoutInner({
             redistributeTransfers={redistribution.transfers}
             onRedistributeUndo={redistribution.undo}
             selectTargetInPlace={modalRouting.targetSelectionActive}
+            donPickInPlace={modalRouting.donPickActive}
           />
 
           <BoardDragOverlay

@@ -8,6 +8,7 @@ import type {
   PromptOptions,
 } from "@shared/game-types";
 import { useInPlaceTargetSelection } from "./use-in-place-target-selection";
+import { useDonPick } from "./use-don-pick";
 
 export type ZonePreview =
   | { type: "deck"; owner: "me" | "opp" }
@@ -64,6 +65,9 @@ export function useBoardModalRouting({
     onAction,
   });
 
+  // DON!! PLAYER_CHOICE prompts are answered on the board (Prompt Spec §8).
+  const donPick = useDonPick({ prompt, me, onAction });
+
   return {
     prompt,
     /** "Look at board" is on for the current prompt. Overlays a prompt lays
@@ -76,5 +80,7 @@ export function useBoardModalRouting({
     closeZonePreview,
     targetSelection,
     targetSelectionActive: !!targetSelection.prompt,
+    donPick,
+    donPickActive: !!donPick.spec,
   };
 }

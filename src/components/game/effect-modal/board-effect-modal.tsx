@@ -34,6 +34,20 @@ export interface BoardEffectModalProps {
   onToggleHidden: () => void;
   /** The staged on-board pick of a `SELECT_TARGET` prompt. */
   pick?: StagedPick | null;
+  /** The staged on-board DON!! pick of a DON!! `PLAYER_CHOICE` prompt
+   * (Prompt Spec §8). */
+  donPick?: StagedDonPick | null;
+}
+
+/** A staged DON!! pick: the copy and count rules come with it, because the
+ * prompt itself is a list of named choices. */
+export interface StagedDonPick extends StagedPick {
+  headline: string;
+  helper: string;
+  countMin: number;
+  countMax: number;
+  /** The prompt accepts Skip. */
+  skippable: boolean;
 }
 
 /** What the modal needs from an on-board pick it does not own. */
@@ -65,9 +79,24 @@ export function bindPromptButtons(
 export function effectModalActions(
   prompt: PromptOptions,
   onAction: (action: GameAction) => void,
-  pick?: StagedPick | null
+  pick?: StagedPick | null,
+  donPick?: StagedDonPick | null
 ): EffectModalAction[] {
   switch (prompt.promptType) {
+    case "PLAYER_CHOICE":
+      if (!donPick) return [];
+      return bindPromptButtons(
+        promptButtons({
+          kind: "pick",
+          // Choosing no DON!! is Skip, never an empty Confirm (§4).
+          countMin: Math.max(1, donPick.countMin),
+          countMax: donPick.countMax,
+          selectedCount: donPick.selectedCount,
+          selectionLegal: donPick.canConfirm,
+          optional: donPick.skippable,
+        }),
+        { Confirm: donPick.confirm, Skip: donPick.skip }
+      );
     case "SELECT_TARGET":
       if (!pick) return [];
       return bindPromptButtons(
@@ -103,6 +132,7 @@ export function BoardEffectModal({
   hidden,
   onToggleHidden,
   pick = null,
+  donPick = null,
 }: BoardEffectModalProps) {
   const source = effectModalSource(prompt);
   const origin = effectModalOrigin({
@@ -112,6 +142,8 @@ export function BoardEffectModal({
     cost: "actionLabel" in prompt && prompt.actionLabel === "Pay Cost",
   });
   const isPick = prompt.promptType === "SELECT_TARGET" && !!pick;
+  const isDonPick = prompt.promptType === "PLAYER_CHOICE" && !!donPick;
+  const staged = isPick ? pick : isDonPick ? donPick : null;
   const effectText =
     "effectDescription" in prompt ? prompt.effectDescription : undefined;
 
@@ -120,19 +152,21 @@ export function BoardEffectModal({
       cardDb={cardDb}
       source={source}
       origin={origin}
-      headline={effectModalHeadline(prompt)}
+      headline={isDonPick && donPick ? donPick.headline : effectModalHeadline(prompt)}
       effectText={effectText || undefined}
       helper={
         isPick && prompt.promptType === "SELECT_TARGET"
           ? pickHelperLine(prompt, me, opp)
-          : undefined
+          : isDonPick && donPick
+            ? donPick.helper
+            : undefined
       }
-      actions={effectModalActions(prompt, onAction, pick)}
+      actions={effectModalActions(prompt, onAction, pick, donPick)}
       hidden={hidden}
       onToggleHidden={onToggleHidden}
       reset={
-        isPick && pick
-          ? { onReset: pick.clear, disabled: pick.selectedCount === 0 }
+        staged
+          ? { onReset: staged.clear, disabled: staged.selectedCount === 0 }
           : undefined
       }
     />

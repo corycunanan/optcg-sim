@@ -32,6 +32,8 @@ interface BoardModalsProps {
   redistributeTransfers: RedistributeTransfer[];
   onRedistributeUndo: () => void;
   selectTargetInPlace?: boolean;
+  /** A DON!! PLAYER_CHOICE is answered on the board (Prompt Spec §8). */
+  donPickInPlace?: boolean;
 }
 
 export function BoardModals({
@@ -48,6 +50,7 @@ export function BoardModals({
   redistributeTransfers,
   onRedistributeUndo,
   selectTargetInPlace = false,
+  donPickInPlace = false,
 }: BoardModalsProps) {
   const handleZonePreviewOpenChange = useCallback(
     (open: boolean) => {
@@ -109,6 +112,7 @@ export function BoardModals({
       {/* OPT-366: pregame PLAYER_CHOICE prompts are owned by <PregameOverlay/>
           in live-game-shell. Skip the generic modal to avoid double-rendering. */}
       {activePrompt?.promptType === "PLAYER_CHOICE" &&
+        !donPickInPlace &&
         activePrompt.choices.length > 0 &&
         activePrompt.source !== "PREGAME" && (
           <PlayerChoiceModal
