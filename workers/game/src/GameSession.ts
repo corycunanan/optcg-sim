@@ -820,7 +820,7 @@ export class GameSession implements DurableObject {
   }
 
   private sendEffectPrompt(prompt: PendingPromptState): void {
-    this.transport.sendEffectPrompt(prompt, this.gameState!);
+    if (this.gameState && this.cardDb) this.transport.sendEffectPrompt(prompt, this.gameState, this.cardDb);
   }
 
   private sendPendingPrompts(): void {

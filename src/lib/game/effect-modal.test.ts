@@ -182,6 +182,54 @@ describe("effectModalHeadline", () => {
   it("asks a single optional effect as a question", () => {
     expect(effectModalHeadline(optional())).toBe("Activate this effect?");
   });
+
+  it("reads the worker's headline when the prompt carries one (OPT-1075)", () => {
+    expect(
+      effectModalHeadline(
+        optional({ headline: "Use this effect?" } as Partial<PromptOptions>)
+      )
+    ).toBe("Use this effect?");
+    expect(
+      effectModalHeadline({
+        promptType: "SELECT_TARGET",
+        effectDescription: "",
+        validTargets: [],
+        countMin: 1,
+        countMax: 1,
+        ctaLabel: "Confirm",
+        instruction: "K.O. up to 1 of your opponent's Characters.",
+        headline: "K.O. a Character with a cost of 4 or less",
+      } as unknown as PromptOptions)
+    ).toBe("K.O. a Character with a cost of 4 or less");
+  });
+});
+
+describe("effectModalOrigin with the worker's label (OPT-1075)", () => {
+  const sent = (originLabel: string) =>
+    optional({
+      sourceCard: { cardId: "OP01-001", instanceId: "x" },
+      originLabel,
+    } as Partial<PromptOptions>);
+
+  it("uses the sent label over the card type and reads its cost suffix", () => {
+    expect(
+      effectModalOrigin({
+        prompt: sent("Stage effect · Cost"),
+        cardDb,
+        opponentSource: false,
+      })
+    ).toEqual({ label: "Stage effect", opponent: false, cost: true });
+  });
+
+  it("still prefixes the opponent's cards", () => {
+    expect(
+      effectModalOrigin({
+        prompt: sent("Trigger effect"),
+        cardDb,
+        opponentSource: true,
+      }).label
+    ).toBe("Opponent's Trigger effect");
+  });
 });
 
 describe("on-board pick copy (OPT-1091)", () => {

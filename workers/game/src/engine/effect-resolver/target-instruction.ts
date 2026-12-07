@@ -659,3 +659,142 @@ export function collectTargetInstructionCoverage(
     fallbacks: fallbacks.sort(),
   };
 }
+
+// ─── Headlines (OPT-1075) ────────────────────────────────────────────────────
+
+/**
+ * Bare noun of a target for a modal headline, without the owner words that
+ * the helper line carries (Prompt Spec §5). Off-field zones keep their zone
+ * phrase, because the headline reads "Trash a card from your hand".
+ */
+function headlineNoun(target: Target): TargetNoun | undefined {
+  const owner = ownerPrefix(target.controller) || "the ";
+  const zone = (noun: string, zoneName: string): TargetNoun => ({
+    text: `${noun} from ${owner}${zoneName}`,
+    plural: true,
+  });
+
+  switch (target.type) {
+    case "SELF":
+      return { text: "this card", plural: false };
+    case "YOUR_LEADER":
+      return { text: "your Leader", plural: false };
+    case "OPPONENT_LEADER":
+      return { text: "your opponent's Leader", plural: false };
+    case "CHARACTER":
+    case "CHARACTER_CARD":
+    case "ALL_YOUR_CHARACTERS":
+    case "ALL_OPPONENT_CHARACTERS":
+      return { text: "Character", plural: true };
+    case "STAGE":
+    case "STAGE_CARD":
+      return { text: "Stage", plural: true };
+    case "EVENT_CARD":
+      return { text: "Event card", plural: true };
+    case "LEADER_OR_CHARACTER":
+      return { text: "Leader or Character", plural: true };
+    case "FIELD_CARD":
+      return { text: "card on the field", plural: true };
+    case "CARD_IN_HAND":
+      return zone("card", "hand");
+    case "CARD_IN_TRASH":
+      return zone("card", "trash");
+    case "CARD_IN_DECK":
+      return zone("card", "deck");
+    case "CARD_ON_TOP_OF_DECK":
+      return { text: "card on top of the deck", plural: false };
+    case "LIFE_CARD":
+    case "OPPONENT_LIFE":
+      return { text: "Life card", plural: true };
+    case "DON_IN_COST_AREA":
+      return { text: "DON!!", plural: false };
+    case "DON_ATTACHED":
+      return { text: "given DON!!", plural: false };
+    default:
+      return undefined;
+  }
+}
+
+/** Plural of a headline noun: "Character" → "Characters", zone phrases keep theirs. */
+function pluralize(noun: TargetNoun): string {
+  if (!noun.plural) return noun.text;
+  const [head, ...rest] = noun.text.split(" from ");
+  const plural = head.endsWith("s") ? head : `${head}s`;
+  return [plural, ...rest].join(" from ");
+}
+
+/** "a" or "an" before a headline noun. */
+function article(noun: string): string {
+  return /^[aeiou]/i.test(noun) ? "an" : "a";
+}
+
+/**
+ * Headline count and noun (Prompt Spec §5): "a" at most 1, the number when
+ * exact, "up to N" from 0. With no count the noun stands alone.
+ */
+function headlineCountedNoun(
+  noun: TargetNoun,
+  countMin: number | undefined,
+  countMax: number | undefined
+): string {
+  if (countMin === undefined || countMax === undefined) return noun.text;
+  // "a" covers both "exactly 1" and "up to 1" (§5).
+  if (countMax === 1) {
+    return noun.plural ? `${article(noun.text)} ${noun.text}` : noun.text;
+  }
+  if (countMin === countMax) return `${countMin} ${pluralize(noun)}`;
+  if (countMin === 0) return `up to ${countMax} ${pluralize(noun)}`;
+  return `${countMin} to ${countMax} ${pluralize(noun)}`;
+}
+
+/**
+ * The modal headline for a pick (OPT-1075): the action's imperative, the
+ * count, the target noun and the card's own filter words — sentence case,
+ * no trailing period, and "K.O." never "KO".
+ *
+ * Returns `undefined` for a target the compact grammar cannot render, so the
+ * caller falls back to the prompt's own instruction text.
+ */
+export function generateHeadline(
+  action: Action,
+  target: Target,
+  countMin?: number,
+  countMax?: number
+): string | undefined {
+  if (
+    target.dual_targets ||
+    target.per_type_selection ||
+    target.mixed_pool ||
+    target.named_distribution ||
+    target.self_ref ||
+    target.ref
+  ) {
+    return undefined;
+  }
+
+  const noun = headlineNoun(target);
+  if (!noun) return undefined;
+  // An action with no headline verb (SET_BASE_POWER, for one) would read as
+  // a bare "Choose a Character" that hides what the pick does: fall back to
+  // the printed instruction instead.
+  const verb = TARGET_ACTION_PRESENTATION[action.type]?.verb?.(action);
+  if (!verb) return undefined;
+  // Qualifiers agree with the count the headline renders ("a Character that
+  // is rested", "2 Characters that are rested"), not with the bare noun.
+  const rendered = headlineCountedNoun(noun, countMin, countMax);
+  const qualifiers = renderQualifiers(target, {
+    ...noun,
+    plural: noun.plural && countMax !== undefined && countMax !== 1,
+  });
+  const tail = renderConstraintTail(target);
+  if (!qualifiers || !tail) return undefined;
+
+  return [
+    verb === "KO" ? "K.O." : verb,
+    rendered,
+    ...qualifiers,
+    ...tail,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" ");
+}

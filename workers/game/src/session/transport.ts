@@ -10,6 +10,7 @@ import { filterPromptOptionsForPlayer } from "../engine/visibility.js";
 import { withPromptSourceCard } from "../engine/prompt-source.js";
 import { withSkipDeclinesEffect } from "../engine/effect-resolver/cost-handler.js";
 import { withGiveDonDetail } from "../engine/give-don-view.js";
+import { BLOCK_STEP_HEADLINE, withPromptCopy } from "../engine/prompt-copy.js";
 import { getBlockerCandidateIds } from "../engine/blocker-candidates.js";
 import { log } from "../lib/log.js";
 import {
@@ -472,14 +473,25 @@ export class SessionTransport {
     return build(filteredState, recipientPlayerIndex);
   }
 
-  /** Sends an effect prompt to its responder, naming the source card. */
-  sendEffectPrompt(prompt: PendingPromptState, state: GameState): void {
+  /**
+   * Sends an effect prompt to its responder, naming the source card and
+   * carrying its copy (OPT-1075).
+   */
+  sendEffectPrompt(
+    prompt: PendingPromptState,
+    state: GameState,
+    cardDb: Map<string, CardData>,
+  ): void {
     const ws = this.playerSocket(prompt.respondingPlayer);
     if (!ws) return;
     // OPT-1080: a cost prompt that opens an optional effect offers Skip.
-    const attributed = withSkipDeclinesEffect(
+    const attributed = withPromptCopy(
       state,
-      withGiveDonDetail(state, withPromptSourceCard(state, prompt)),
+      withSkipDeclinesEffect(
+        state,
+        withGiveDonDetail(state, withPromptSourceCard(state, prompt)),
+      ),
+      cardDb,
     );
     this.send(ws, {
       type: "game:prompt",
@@ -490,7 +502,7 @@ export class SessionTransport {
 
   sendPendingPrompts(state: GameState, cardDb: Map<string, CardData>): void {
     if (state.pendingPrompt) {
-      this.sendEffectPrompt(state.pendingPrompt, state);
+      this.sendEffectPrompt(state.pendingPrompt, state, cardDb);
       return;
     }
     if (state.effectStack.length > 0) return;
@@ -511,6 +523,8 @@ export class SessionTransport {
           validTargets: blockers,
           optional: true,
           timeoutMs: 30_000,
+          originLabel: "Battle",
+          headline: BLOCK_STEP_HEADLINE,
         },
       });
       return;
