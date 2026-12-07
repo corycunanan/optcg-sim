@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ActiveEffect,
   ActiveProhibition,
@@ -105,6 +105,15 @@ import {
   isBattleStepPrompt,
   type BattleStepView,
 } from "@/lib/game/battle-step";
+import {
+  answersCounterEventPick,
+  counterEventTargetsOwnCard,
+  counterUsability,
+  counterNeedsTarget,
+  ownCounterTargets,
+  type CounterEventTarget,
+} from "@/lib/game/counter-step";
+import { useCounterStep } from "./use-counter-step";
 import { interruptDrop, type PendingDrop } from "@/lib/game/interruption-drop";
 import {
   HeldDropCard,
@@ -243,8 +252,29 @@ function BoardLayoutInner({
     },
     [onAction, spectatorMode, boardBlocked]
   );
+  // A Counter Event dropped on one of your cards answers its own "up to 1 of
+  // your Leader or Character" pick (Prompt Spec §7.3), so that prompt is
+  // answered here and never shows. The drop is remembered for its battle only.
+  const [counterEventTarget, setCounterEventTarget] = useState<
+    (CounterEventTarget & { battleId: string }) | null
+  >(null);
+  const autoAnsweredPrompt =
+    !!counterEventTarget &&
+    turn?.battle?.battleId === counterEventTarget.battleId &&
+    answersCounterEventPick(activePrompt, counterEventTarget);
+  useEffect(() => {
+    if (!autoAnsweredPrompt || !counterEventTarget) return;
+    // The reply is the prompt's answer; clearing the remembered drop with it
+    // keeps it single-shot.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCounterEventTarget(null);
+    onAction({
+      type: "SELECT_TARGET",
+      selectedInstanceIds: [counterEventTarget.targetInstanceId],
+    });
+  }, [autoAnsweredPrompt, counterEventTarget, onAction]);
   const modalRouting = useBoardModalRouting({
-    activePrompt,
+    activePrompt: autoAnsweredPrompt ? null : activePrompt,
     activePromptId,
     promptBlocked:
       !interactiveBoardOverlaysEnabled || boardBlocked,
@@ -430,75 +460,6 @@ function BoardLayoutInner({
     [dropDonMove],
   );
 
-  // A drop the interruption dialog holds until the player answers it
-  // (Prompt Spec §2): the card hovers over its target and nothing is sent.
-  const [heldDrop, setPendingDrop] = useState<
-    (PendingDrop & { place: HeldCardPlace | null }) | null
-  >(null);
-  const boardRootRef = useRef<HTMLDivElement>(null);
-  const dropQuestionsOpen = boardInputEnabled && !boardBlocked && !boardPrompt;
-  const handleDropAction = useCallback(
-    (action: GameAction) => {
-      const pending = interruptDrop(action, me, cardDb);
-      if (!pending) {
-        dispatchBoardAction(action);
-        return;
-      }
-      // Nothing to ask while a prompt holds the board: the server would
-      // refuse the play anyway, and a stored drop would pop up later.
-      if (!dropQuestionsOpen) return;
-      const zone = zoneRegistry.getCardZone(pending.targetInstanceId);
-      const place = placeHeldCard(
-        zone ? zoneRegistry.getRect(zone) : null,
-        boardRootRef.current?.getBoundingClientRect() ?? null,
-        outerScale,
-        computeBoardScaling(viewport).boardScale,
-      );
-      setPendingDrop({ ...pending, place });
-    },
-    [
-      me,
-      cardDb,
-      dispatchBoardAction,
-      zoneRegistry,
-      outerScale,
-      viewport,
-      dropQuestionsOpen,
-    ],
-  );
-  // The board moved on under the dialog (the card left the hand, the target
-  // left the field, a prompt or the opponent took over): drop the question.
-  const pendingDrop =
-    heldDrop &&
-    dropQuestionsOpen &&
-    interruptDrop(heldDrop.action, me, cardDb)?.targetInstanceId ===
-      heldDrop.targetInstanceId
-      ? heldDrop
-      : null;
-  const confirmPendingDrop = useCallback(() => {
-    if (!pendingDrop) return;
-    setPendingDrop(null);
-    dispatchBoardAction(pendingDrop.action);
-  }, [pendingDrop, dispatchBoardAction]);
-  const cancelPendingDrop = useCallback(() => setPendingDrop(null), []);
-  // Once the board moves on, the held drop is gone for good: it must not
-  // come back when the prompt that hid it closes.
-  if (heldDrop && !pendingDrop) setPendingDrop(null);
-  const pendingDropCard = pendingDrop
-    ? (me?.hand.find((card) => card.instanceId === pendingDrop.cardInstanceId) ?? null)
-    : null;
-  // The held drop's target wears the selected ring while the dialog asks.
-  const targetSelectionById = useMemo(() => {
-    if (!pendingDrop) return promptSelectionById;
-    const byId = new Map<string, TargetCardSelectionState>(promptSelectionById);
-    byId.set(pendingDrop.targetInstanceId, {
-      selected: true,
-      eligible: false,
-      disabledReason: null,
-    });
-    return byId;
-  }, [pendingDrop, promptSelectionById]);
-
   /* ── Derived state from extracted hooks ───────────────────────────── */
 
   const { boardScale, boardTop, playerHandTop } = computeBoardScaling(viewport);
@@ -528,7 +489,7 @@ function BoardLayoutInner({
     !matchClosed &&
     !effectPrompt &&
     !boardBlocked
-      ? bs.isDefender && battleKind === "BLOCK_STEP"
+      ? bs.isDefender
         ? battleStepView(battleKind, "defender")
         : isMyTurn
           ? battleStepView(battleKind, "attacker")
@@ -553,11 +514,121 @@ function BoardLayoutInner({
     bs.setSelectedBlockerId(null);
   };
 
+  /* ── Counter Step (Prompt Spec §7.3) ─────────────────────────────── */
+
+  const counterStepActive =
+    boardInputEnabled &&
+    bs.canDragCounter &&
+    !boardBlocked &&
+    !boardPrompt &&
+    !modalRouting.targetSelectionActive;
+  const stageCounterGranted = grantsStageCounter(me, cardDb);
+  const defenderActiveDon =
+    me?.donCostArea.filter((don) => don.state === "ACTIVE" && !don.attachedTo)
+      .length ?? 0;
+  const playCounter = useCallback(
+    (action: GameAction, options?: { skippedTarget?: boolean }) => {
+      if (action.type === "USE_COUNTER_EVENT") {
+        const card = me?.hand.find((c) => c.instanceId === action.cardInstanceId);
+        const data = card ? cardDb[card.cardId] : undefined;
+        // No card picked: leave the Event's own target prompt to ask.
+        setCounterEventTarget(
+          card && bs.battle && !options?.skippedTarget &&
+            counterEventTargetsOwnCard(data)
+            ? {
+                battleId: bs.battle.battleId,
+                eventCardId: card.cardId,
+                targetInstanceId: action.counterTargetInstanceId,
+              }
+            : null,
+        );
+      }
+      dispatchBoardAction(action);
+    },
+    [me, cardDb, dispatchBoardAction, bs.battle],
+  );
+  const counterStep = useCounterStep({
+    active: counterStepActive,
+    battle: bs.battle,
+    me,
+    cardDb,
+    stageCounterGranted,
+  });
+
   const { orderedHand: playerOrderedHand, reorder: reorderPlayerHand } = useHandOrder(
     me?.hand ?? [],
   );
   const { orderedHand: opponentOrderedHand } = useHandOrder(opp?.hand ?? []);
 
+  const playCounterOrDispatch = useCallback(
+    (action: GameAction) => {
+      if (action.type === "USE_COUNTER_EVENT" || action.type === "USE_COUNTER") {
+        counterStep.reset();
+        playCounter(action);
+      } else {
+        dispatchBoardAction(action);
+      }
+    },
+    [counterStep, playCounter, dispatchBoardAction],
+  );
+  // A drop the interruption dialog holds until the player answers it
+  // (Prompt Spec §2): the card hovers over its target and nothing is sent.
+  const [heldDrop, setPendingDrop] = useState<
+    (PendingDrop & { place: HeldCardPlace | null }) | null
+  >(null);
+  const boardRootRef = useRef<HTMLDivElement>(null);
+  const dropQuestionsOpen = boardInputEnabled && !boardBlocked && !boardPrompt;
+  const handleDropAction = useCallback(
+    (action: GameAction) => {
+      const pending = interruptDrop(action, me, cardDb, bs.battle);
+      if (!pending) {
+        playCounterOrDispatch(action);
+        return;
+      }
+      // Nothing to ask while a prompt holds the board: the server would
+      // refuse the play anyway, and a stored drop would pop up later.
+      if (!dropQuestionsOpen) return;
+      const zone = zoneRegistry.getCardZone(pending.targetInstanceId);
+      const place = placeHeldCard(
+        zone ? zoneRegistry.getRect(zone) : null,
+        boardRootRef.current?.getBoundingClientRect() ?? null,
+        outerScale,
+        computeBoardScaling(viewport).boardScale,
+      );
+      setPendingDrop({ ...pending, place });
+    },
+    [
+      me,
+      cardDb,
+      bs.battle,
+      playCounterOrDispatch,
+      zoneRegistry,
+      outerScale,
+      viewport,
+      dropQuestionsOpen,
+    ],
+  );
+  // The board moved on under the dialog (the card left the hand, the target
+  // left the field, a prompt or the opponent took over): drop the question.
+  const pendingDrop =
+    heldDrop &&
+    dropQuestionsOpen &&
+    interruptDrop(heldDrop.action, me, cardDb, bs.battle)?.targetInstanceId ===
+      heldDrop.targetInstanceId
+      ? heldDrop
+      : null;
+  const confirmPendingDrop = useCallback(() => {
+    if (!pendingDrop) return;
+    setPendingDrop(null);
+    playCounterOrDispatch(pendingDrop.action);
+  }, [pendingDrop, playCounterOrDispatch]);
+  const cancelPendingDrop = useCallback(() => setPendingDrop(null), []);
+  // Once the board moves on, the held drop is gone for good: it must not
+  // come back when the prompt that hid it closes.
+  if (heldDrop && !pendingDrop) setPendingDrop(null);
+  const pendingDropCard = pendingDrop
+    ? (me?.hand.find((card) => card.instanceId === pendingDrop.cardInstanceId) ?? null)
+    : null;
   // While a prompt is open for this player, the board takes only that
   // prompt's answer (OPT-1112): no hand plays, attacks, DON!! gives or
   // Counter drags. "Look at board" keeps the lock. Prompts answered by a drag
@@ -585,6 +656,76 @@ function BoardLayoutInner({
     outerScale,
   });
 
+  // While a Counter card is dragged, the board darkens except the cards it
+  // can be dropped on (§7.3); the attacked card keeps its brighter ring.
+  const counterDrag =
+    counterStepActive && drag.activeDrag?.type === "hand-card"
+      ? drag.activeDrag.card
+      : null;
+  const counterDragSelectionById = useMemo(() => {
+    if (!counterDrag || !bs.battle) return null;
+    const data = cardDb[counterDrag.cardId];
+    const usable = counterUsability(counterDrag, data, {
+      stageCounterGranted,
+      availableDon: defenderActiveDon,
+    }).usable;
+    if (!usable) return null;
+    // Every Counter drops on one of your own cards (a card that is not
+    // being attacked is confirmed first, OPT-1101). A Counter Event that
+    // names its target takes only that kind (a Leader-only Event lights the
+    // Leader alone).
+    const droppable = new Set(
+      ownCounterTargets(
+        me,
+        counterNeedsTarget(data) ? data : undefined,
+      ).map((card) => card.instanceId),
+    );
+    const byId = new Map<string, TargetCardSelectionState>();
+    for (const player of [me, opp]) {
+      if (!player) continue;
+      for (const card of [player.leader, ...player.characters]) {
+        if (!card) continue;
+        byId.set(
+          card.instanceId,
+          droppable.has(card.instanceId)
+            ? { selected: false, eligible: true, disabledReason: null }
+            : {
+                selected: false,
+                eligible: false,
+                disabledReason: "Not a Counter target",
+              },
+        );
+      }
+    }
+    return byId;
+  }, [
+    counterDrag,
+    bs.battle,
+    cardDb,
+    stageCounterGranted,
+    defenderActiveDon,
+    me,
+    opp,
+  ]);
+  const baseSelectionById =
+    promptSelectionById ??
+    counterDragSelectionById ??
+    counterStep.targetSelectionById ??
+    undefined;
+  // The held drop's target wears the selected ring while the dialog asks.
+  const targetSelectionById = useMemo(() => {
+    if (!pendingDrop) return baseSelectionById;
+    const byId = new Map<string, TargetCardSelectionState>(baseSelectionById);
+    byId.set(pendingDrop.targetInstanceId, {
+      selected: true,
+      eligible: false,
+      disabledReason: null,
+    });
+    return byId;
+  }, [pendingDrop, baseSelectionById]);
+  const handleFieldTargetToggle = counterStep.pickingTarget
+    ? counterStep.toggleTarget
+    : onTargetToggle;
   // While a given DON!! is held, only its valid recipients light up.
   const { dropTargetsFor: donMoveDropTargetsFor } = donMove;
   const heldDonId =
@@ -611,7 +752,10 @@ function BoardLayoutInner({
   const { transitions: cardAnimations, removeTransition } = useCardTransitions(
     eventLog,
     bottomPlayerIndex,
-    drag.activeDrag !== null,
+    // A drop held by the interruption dialog is still in the player's hand
+    // until Confirm: its play then leaves from where the card hovers, as a
+    // drop would (OPT-1103), however long the dialog stayed open.
+    drag.activeDrag !== null || pendingDrop !== null,
     zoneRegistry,
     spotlight.presentation,
     receivedHands,
@@ -925,7 +1069,7 @@ function BoardLayoutInner({
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
             targetSelectionById={targetSelectionById}
-            onTargetToggle={onTargetToggle}
+            onTargetToggle={handleFieldTargetToggle}
           />
 
           <MidZone
@@ -938,12 +1082,8 @@ function BoardLayoutInner({
               !boardPrompt &&
               !boardBlocked
             }
-            canPass={
-              boardInputEnabled &&
-              bs.canPass &&
-              !boardPrompt &&
-              !boardBlocked
-            }
+            // The Counter Step's Pass is in the effect modal (OPT-1099).
+            canPass={false}
             inBattle={bs.inBattle}
             // A hidden-zone pick's cards sit over the strip (OPT-1093).
             activePrompt={centerPick ? null : boardPrompt}
@@ -1101,7 +1241,7 @@ function BoardLayoutInner({
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
             targetSelectionById={targetSelectionById}
-            onTargetToggle={onTargetToggle}
+            onTargetToggle={handleFieldTargetToggle}
           />
         </div>
       </div>
@@ -1138,8 +1278,12 @@ function BoardLayoutInner({
             availableDon={
               !dndDisabled && bs.canInteract
                 ? (bottomPlayer?.donCostArea.filter((don) => don.state === "ACTIVE").length ?? 0)
-                : undefined
+                : counterStepActive
+                  ? defenderActiveDon
+                  : undefined
             }
+            counterSelectedId={counterStep.selectedCardId}
+            onCounterToggle={counterStep.toggleCard}
             zoneKey={boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "hand")}
             inFlightInstanceIds={
               pendingDrop
@@ -1152,7 +1296,7 @@ function BoardLayoutInner({
             departures={playerHandAnim.departures}
             sleeveUrl={bottomPlayer?.sleeveUrl}
             targetSelectionById={
-              composition.bottomOwner === "me" ? targetSelectionById : undefined
+              composition.bottomOwner === "me" ? promptSelectionById : undefined
             }
             onTargetToggle={onTargetToggle}
           />
@@ -1256,12 +1400,44 @@ function BoardLayoutInner({
                         : null
                     }
                     canConfirm={
-                      blockStepInputEnabled && !!bs.selectedBlockerId
+                      battleStep.kind === "COUNTER_STEP"
+                        ? counterStepActive && counterStep.canConfirm
+                        : blockStepInputEnabled && !!bs.selectedBlockerId
                     }
-                    onConfirm={declareSelectedBlocker}
+                    onConfirm={
+                      battleStep.kind === "COUNTER_STEP"
+                        ? () => {
+                            const taken = counterStep.takeAction();
+                            if (!taken) return;
+                            // No card picked: nothing to confirm on the
+                            // board, and the Event's own prompt asks.
+                            if (taken.skippedTarget) {
+                              playCounter(taken.action, { skippedTarget: true });
+                            } else {
+                              handleDropAction(taken.action);
+                            }
+                          }
+                        : declareSelectedBlocker
+                    }
                     onPass={
-                      blockStepInputEnabled
-                        ? () => dispatchBoardAction({ type: "PASS" })
+                      (battleStep.kind === "COUNTER_STEP"
+                        ? counterStepActive
+                        : blockStepInputEnabled)
+                        ? () => {
+                            counterStep.reset();
+                            // A Blocker staged before Pass must not carry
+                            // into the next Block Step.
+                            bs.setSelectedBlockerId(null);
+                            dispatchBoardAction({ type: "PASS" });
+                          }
+                        : undefined
+                    }
+                    reset={
+                      battleStep.kind === "COUNTER_STEP" && counterStepActive
+                        ? {
+                            onReset: counterStep.reset,
+                            disabled: !counterStep.hasStaged,
+                          }
                         : undefined
                     }
                     hidden={battleStepHidden}

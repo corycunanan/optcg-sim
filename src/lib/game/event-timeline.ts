@@ -1,7 +1,17 @@
 import type { GameEvent, GameEventType } from "@shared/game-types";
-import { cardFizzle, cardStagger, cardTravel, deckRiffle } from "@/lib/motion";
+import {
+  cardFizzle,
+  cardStagger,
+  cardTravel,
+  counterReveal,
+  deckRiffle,
+} from "@/lib/motion";
 import { FLIP_SECONDS } from "@/lib/game/card-motion";
-import { eventToSpotlight } from "@/lib/game/spotlight";
+import {
+  counterEventInstanceIds,
+  eventToSpotlight,
+  isCounterEventActivation,
+} from "@/lib/game/spotlight";
 
 /**
  * OPT-1040: board effect playback timeline.
@@ -46,6 +56,11 @@ const FLIGHT_MS = cardTravel.maxMs;
 /** The shared flip a card plays at its source before it travels. */
 const FLIP_MS = Math.round(FLIP_SECONDS * 1000);
 const FIZZLE_MS = Math.round(cardFizzle.transition.duration * 1000);
+/** A Counter reveal (OPT-1103): flip, flight, hold on the trash, settle.
+ *  The viewer's own Counter does not flip; the beat keeps the longer
+ *  opponent's length so both players see the same pacing. */
+export const COUNTER_REVEAL_MS =
+  FLIP_MS + FLIGHT_MS + counterReveal.holdMs + counterReveal.settleMs;
 
 /** Events that move a card between zones along a flight path. Siblings in the
  *  same beat fan out by `siblingStaggerMs`. */
@@ -159,7 +174,6 @@ const TRANSFORM_EVENTS: ReadonlySet<GameEventType> = new Set<GameEventType>([
 const PULSE_EVENTS: ReadonlySet<GameEventType> = new Set<GameEventType>([
   "ATTACK_REDIRECTED",
   "COMBAT_VICTORY",
-  "COUNTER_USED",
   "DAMAGE_DEALT",
   "EFFECTS_NEGATED",
   "LIFE_SCRIED",
@@ -200,6 +214,7 @@ export function isLookPickReveal(event: GameEvent): boolean {
 }
 
 export type BeatKind =
+  | "reveal"
   | "spotlight"
   | "travel"
   | "transform"
@@ -218,6 +233,9 @@ export function isRefreshPhaseEnd(event: GameEvent): boolean {
  * so it must not hold the following steps back.
  */
 export function classifyEventBeat(event: GameEvent): BeatKind | null {
+  // OPT-1103: a Counter flips (the opponent's), flies to the trash, lands
+  // large and holds there before the next step.
+  if (event.type === "COUNTER_USED") return "reveal";
   if (isLookPickReveal(event)) return "spotlight";
   if (isLookTrash(event)) return "travel";
   if (eventToSpotlight(event)) return "spotlight";
@@ -258,6 +276,8 @@ function countedFanOut(event: GameEvent): number {
 
 function leadMsFor(kind: BeatKind): number {
   switch (kind) {
+    case "reveal":
+      return COUNTER_REVEAL_MS;
     case "spotlight":
       return SPOTLIGHT_DWELL_MS;
     case "travel":
@@ -337,8 +357,11 @@ export function buildEventTimeline(
   // with the beat they follow.
   const leading: number[] = [];
 
+  const counterIds = counterEventInstanceIds(events);
   for (const event of events) {
-    const kind = classifyEventBeat(event);
+    const kind = isCounterEventActivation(event, counterIds)
+      ? null
+      : classifyEventBeat(event);
     const current = beats.at(-1);
 
     if (kind === null) {
@@ -357,6 +380,7 @@ export function buildEventTimeline(
     const joinsCurrent =
       current !== undefined &&
       kind !== "spotlight" &&
+      kind !== "reveal" &&
       current.kind === kind &&
       current.type === event.type &&
       (kind === "transform" || current.playerIndex === event.playerIndex);

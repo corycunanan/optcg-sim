@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { GameEvent } from "@shared/game-types";
 import { FLIP_SECONDS } from "@/lib/game/card-motion";
-import { cardFizzle, cardStagger, cardTravel, deckRiffle } from "@/lib/motion";
+import {
+  cardFizzle,
+  cardStagger,
+  cardTravel,
+  counterReveal,
+  deckRiffle,
+} from "@/lib/motion";
 import {
   BEAT_GAP_MS,
+  COUNTER_REVEAL_MS,
   MAX_PLAYBACK_MS,
   MIN_BEAT_GAP_MS,
   MULTI_CARD_STAGGER_MS,
@@ -379,5 +386,55 @@ describe("Life, mill and bounce beats (OPT-1059)", () => {
       payload: { face: "UP" },
     } as Omit<GameEvent, "timestamp">);
     expect(classifyEventBeat(turn)).toBe("pulse");
+  });
+});
+
+describe("Counter reveal beat (OPT-1103)", () => {
+  const counter = (playerIndex: 0 | 1 = 1) =>
+    at({
+      type: "COUNTER_USED",
+      playerIndex,
+      payload: { cardId: "OP01-010", counterValue: 1000, counterTargetInstanceId: "leader" },
+    });
+  const counterEvent = (instanceId: string) =>
+    at({
+      type: "COUNTER_USED",
+      playerIndex: 1,
+      payload: { cardId: "OP01-029", cardInstanceId: instanceId, type: "event" },
+    });
+  const activated = (instanceId: string) =>
+    at({
+      type: "EVENT_ACTIVATED_FROM_HAND",
+      playerIndex: 1,
+      payload: { cardId: "OP01-029", cardInstanceId: instanceId, costReducedAmount: 0 },
+    });
+
+  it("classifies every Counter as a reveal, not a spotlight or a glow", () => {
+    expect(classifyEventBeat(counter())).toBe("reveal");
+    expect(classifyEventBeat(counterEvent("e1"))).toBe("reveal");
+  });
+
+  it("holds the next step for the flip, flight, hold and settle", () => {
+    const events = [counter(), powered()];
+    const timeline = buildEventTimeline(events);
+    expect(COUNTER_REVEAL_MS).toBe(
+      FLIP_MS + FLIGHT_MS + counterReveal.holdMs + counterReveal.settleMs
+    );
+    expect(eventOffsetMs(timeline, events[1])).toBe(
+      COUNTER_REVEAL_MS + BEAT_GAP_MS
+    );
+  });
+
+  it("gives back-to-back Counters their own beats", () => {
+    const events = [counter(), counter()];
+    const timeline = buildEventTimeline(events);
+    expect(timeline.beatCount).toBe(2);
+  });
+
+  it("keeps a Counter Event's activation silent: it reveals once", () => {
+    const events = [counterEvent("e2"), activated("e2"), powered()];
+    const timeline = buildEventTimeline(events);
+    expect(timeline.beatCount).toBe(2);
+    expect(eventOffsetMs(timeline, events[1])).toBe(0);
   });
 });

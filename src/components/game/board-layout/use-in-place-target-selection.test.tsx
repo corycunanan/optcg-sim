@@ -126,9 +126,11 @@ const captured: {
 function Harness({
   prompt,
   onAction,
+  promptHidden = false,
 }: {
   prompt: SelectTargetPrompt;
   onAction: (action: GameAction) => void;
+  promptHidden?: boolean;
 }) {
   const [players] = useState({ me, opp });
   const selection = useInPlaceTargetSelection({
@@ -137,6 +139,7 @@ function Harness({
     opp: players.opp,
     cardDb,
     onAction,
+    promptHidden,
   });
   useEffect(() => {
     captured.current = selection;
@@ -162,12 +165,20 @@ function Harness({
   );
 }
 
-function render(prompt: SelectTargetPrompt = mixedPrompt) {
+function render(prompt: SelectTargetPrompt = mixedPrompt, promptHidden = false) {
   const onAction = vi.fn();
   act(() => {
-    renderer = create(<Harness prompt={prompt} onAction={onAction} />);
+    renderer = create(
+      <Harness prompt={prompt} onAction={onAction} promptHidden={promptHidden} />
+    );
   });
   return onAction;
+}
+
+function pressEscape() {
+  act(() => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  });
 }
 
 function donNode(instanceId: string) {
@@ -287,5 +298,22 @@ describe("mixed in-place target selection (OPT-792)", () => {
     const plain = donNode("opp-don-1");
     expect(plain.props.role).toBeUndefined();
     expect(plain.props["aria-pressed"]).toBeUndefined();
+  });
+});
+
+describe("Escape and the staged pick (OPT-1115)", () => {
+  it("clears the pick while the prompt shows", () => {
+    render();
+    act(() => captured.current!.toggle("opp-char"));
+    expect(captured.current?.model?.selectedCount).toBe(1);
+    pressEscape();
+    expect(captured.current?.model?.selectedCount).toBe(0);
+  });
+
+  it("keeps the pick while Look at board is on", () => {
+    render(mixedPrompt, true);
+    act(() => captured.current!.toggle("opp-char"));
+    pressEscape();
+    expect(captured.current?.model?.selectedCount).toBe(1);
   });
 });

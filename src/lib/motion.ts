@@ -104,9 +104,6 @@ const board = {
       shadeMax: 0.75,
       glossMax: 0.8,
     },
-    /** Attacker ring pulse (OPT-273). Sustained loop on the highlight ring
-     *  while a card is the designated attacker — opacity + scale breathe
-     *  together so the ring reads as a pulse rather than a blinking stroke. */
     /** Eligible pick target (Prompt Spec §6.1, OPT-1091): a halo breathes
      *  around the blue ring, 1.6s a cycle as in the consolidated mock. The
      *  ring itself stays static, and reduced motion keeps only the ring. */
@@ -126,6 +123,9 @@ const board = {
     },
     /** Eligible field cards lift toward the player while a pick is open. */
     eligibleLift: { y: -6 },
+    /** Attacker ring pulse (OPT-273). Sustained loop on the highlight ring
+     *  while a card is the designated attacker — opacity + scale breathe
+     *  together so the ring reads as a pulse rather than a blinking stroke. */
     attackerPulse: {
       opacity: [0.6, 1, 0.6] as number[],
       scale: [1, 1.03, 1] as number[],
@@ -382,6 +382,18 @@ const board = {
      *  their cards to the cost area, `staggerMs` apart, and land rested. No
      *  lean, so the token's turn to rested reads cleanly. */
     donReturn: { durationMs: 240, arcMaxPx: 24, staggerMs: 30 },
+    /** Counter reveal on the trash (OPT-1103, PROMPT-SPEC §7.3): a played
+     *  Counter flies from the hand to its owner's trash, lands at
+     *  `landScale`, holds `holdMs` so both players can read it, then settles
+     *  to pile size over `settleMs`. An opponent's card first dips `dipPx`
+     *  (design px) out of their hand over `dipMs` while it flips face-up. */
+    counterReveal: {
+      landScale: 1.8,
+      holdMs: 600,
+      settleMs: 180,
+      dipPx: 26,
+      dipMs: 120,
+    },
   },
   pile: {
     /** Destination-pile receipt: one quick top-card pulse after a batch has
@@ -550,4 +562,5 @@ export const cardRest = board.stateChange.rest;
 export const cardActivate = board.stateChange.activate;
 export const refreshStandUp = board.stateChange.refreshStandUp;
 export const donReturnFlight = board.flight.donReturn;
+export const counterReveal = board.flight.counterReveal;
 export const mulliganMotion = board.mulligan;

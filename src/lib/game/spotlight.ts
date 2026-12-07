@@ -86,25 +86,6 @@ export function eventToSpotlight(
         source: event.type === "EVENT_ACTIVATED_FROM_HAND" ? "hand" : "trash",
       };
     }
-    case "COUNTER_USED": {
-      if (
-        event.payload.type !== "event" ||
-        !isPublicCardId(event.payload.cardId)
-      ) {
-        return null;
-      }
-      return {
-        ...base,
-        kind: "EVENT",
-        cards: [
-          {
-            cardId: event.payload.cardId,
-            instanceId: event.payload.cardInstanceId,
-          },
-        ],
-        source: "counter",
-      };
-    }
     case "TRIGGER_ACTIVATED": {
       if (
         event.payload.activated !== true ||
@@ -123,12 +104,47 @@ export function eventToSpotlight(
   }
 }
 
+/** Trash instance ids of the Counter Events played in `events`. */
+export function counterEventInstanceIds(
+  events: readonly GameEvent[]
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const event of events) {
+    if (
+      event.type === "COUNTER_USED" &&
+      event.payload.type === "event" &&
+      event.payload.cardInstanceId
+    ) {
+      ids.add(event.payload.cardInstanceId);
+    }
+  }
+  return ids;
+}
+
+/**
+ * The EVENT_ACTIVATED_FROM_HAND a Counter Event publishes after its
+ * COUNTER_USED. A Counter reveals on the trash (OPT-1103, PROMPT-SPEC §7.3),
+ * never at board center, so this activation has no visual of its own.
+ */
+export function isCounterEventActivation(
+  event: GameEvent,
+  counterIds: ReadonlySet<string>
+): boolean {
+  return (
+    event.type === "EVENT_ACTIVATED_FROM_HAND" &&
+    !!event.payload.cardInstanceId &&
+    counterIds.has(event.payload.cardInstanceId)
+  );
+}
+
 /** The newest presentable event wins when one accepted action emits a batch. */
 export function findLatestSpotlight(
   events: readonly GameEvent[]
 ): SpotlightPresentation | null {
+  const counterIds = counterEventInstanceIds(events);
   let latest: SpotlightPresentation | null = null;
   for (const event of events) {
+    if (isCounterEventActivation(event, counterIds)) continue;
     latest = eventToSpotlight(event) ?? latest;
   }
   return latest;
