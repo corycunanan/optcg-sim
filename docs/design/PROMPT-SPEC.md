@@ -256,9 +256,7 @@ The waiting modal has a red top border. Selections, drags and staged picks are n
 
 ## 12. Pending
 
-| Item | Waiting on |
-|---|---|
-| Whether the opponent's hand strip still hides while a modal is open under the new board layout (§2) | Cory |
+Nothing is pending. The opponent's hand strip stays hidden while a modal is open under the new board layout (Cory, 2026-12-06).
 
 ## What this replaces
 
