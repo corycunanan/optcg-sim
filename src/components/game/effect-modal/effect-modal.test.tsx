@@ -655,3 +655,88 @@ describe("BoardEffectModal for a cost choice (OPT-1094)", () => {
     expect(renderer.root.findAllByProps({ "data-action": "reset" })).toHaveLength(0);
   });
 });
+
+describe("BoardEffectModal for an \"Activate an effect?\" row (OPT-1096)", () => {
+  const effect = {
+    choiceId: "p0-leader:buff:0",
+    effectBlockId: "buff",
+    required: true,
+    hasCost: false,
+    resolved: false,
+    text: "+1000 power.",
+  };
+  const row = (requiredLeft: number, canSkip: boolean) => ({
+    eventLabel: "Your opponent attacked",
+    tiles: [
+      {
+        key: "p0-leader",
+        cardId: "OP01-016",
+        zone: "LEADER" as const,
+        pending: [effect],
+        required: requiredLeft > 0,
+        lines: [],
+      },
+    ],
+    requiredLeft,
+    canSkip,
+  });
+  const choice = (overrides: Record<string, unknown> = {}) => ({
+    row: row(1, false),
+    selectedChoiceId: null,
+    pinnedKey: null,
+    chooseEffect: vi.fn(),
+    pin: vi.fn(),
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    held: false,
+    ...overrides,
+  });
+  const props = {
+    cardDb,
+    myIndex: 0 as const,
+    me: null,
+    opp: null,
+    hidden: false,
+    onToggleHidden: vi.fn(),
+    onAction: vi.fn(),
+    prompt: {
+      promptType: "PLAYER_CHOICE" as const,
+      effectDescription: "Choose which effect to activate first",
+      choices: [{ id: "p0-leader:buff:0", label: "Nami: +1000 power." }],
+    },
+  };
+
+  it("heads the row with its event and counts the required effects", () => {
+    const renderer = render(<BoardEffectModal {...props} effectRow={choice()} />);
+    expect(text(renderer)).toContain("Activate an effect?");
+    expect(text(renderer)).toContain("Your opponent attacked");
+    expect(text(renderer)).toContain(
+      "Activate the required effects first: 1 left"
+    );
+    expect(renderer.root.findAllByProps({ "data-action": "skip" })).toHaveLength(0);
+    expect(
+      renderer.root.findByProps({ "data-action": "confirm" }).props.disabled
+    ).toBe(true);
+  });
+
+  it("offers Skip once nothing required is left, and Confirm with Reset after a pick", () => {
+    const picked = choice({
+      row: row(0, true),
+      selectedChoiceId: "p0-leader:buff:0",
+    });
+    const renderer = render(<BoardEffectModal {...props} effectRow={picked} />);
+    act(() => {
+      renderer.root.findByProps({ "data-action": "skip" }).props.onClick();
+    });
+    act(() => {
+      renderer.root.findByProps({ "data-action": "confirm" }).props.onClick();
+    });
+    act(() => {
+      renderer.root.findByProps({ "data-action": "reset" }).props.onClick();
+    });
+    expect(picked.skip).toHaveBeenCalled();
+    expect(picked.confirm).toHaveBeenCalled();
+    expect(picked.clear).toHaveBeenCalled();
+  });
+});

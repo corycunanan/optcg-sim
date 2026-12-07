@@ -12,6 +12,7 @@ import {
   type PlayerChoiceKind,
 } from "./player-choice";
 import { CHOOSE_COST_HEADLINE, CHOOSE_ONE_HEADLINE } from "./choice-options";
+import { triggerOrderOf } from "./trigger-order";
 
 /**
  * Presentation rules for the top-center effect modal
@@ -35,7 +36,11 @@ export function usesEffectModal(
 ): boolean {
   if (!prompt) return false;
   if (prompt.promptType === "PLAYER_CHOICE") {
-    return EFFECT_MODAL_CHOICE_KINDS.has(classifyPlayerChoice(prompt));
+    const kind = classifyPlayerChoice(prompt);
+    // The "Activate an effect?" row needs the worker's per-effect details
+    // (OPT-1108); without them the ordering keeps the old dialog.
+    if (kind === "trigger-order") return !!triggerOrderOf(prompt);
+    return EFFECT_MODAL_CHOICE_KINDS.has(kind);
   }
   return EFFECT_MODAL_PROMPT_TYPES.has(prompt.promptType);
 }
