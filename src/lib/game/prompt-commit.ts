@@ -194,3 +194,23 @@ export function enterConfirms(
   }
   return true;
 }
+
+/** Elements where the player is typing (chat): a prompt never takes focus
+ * from them (OPT-1114). */
+export const TEXT_ENTRY =
+  "input, textarea, select, [contenteditable=''], [contenteditable='true']";
+
+export function isTextEntry(element: Element | null | undefined): boolean {
+  return !!element && typeof element.closest === "function"
+    ? !!element.closest(TEXT_ENTRY)
+    : false;
+}
+
+/** What a screen reader hears once when a prompt opens: "Character effect,
+ * Cost: Choose up to 1 of your opponent's Characters". */
+export function promptAnnouncement(
+  origin: { label: string; cost: boolean },
+  headline: string
+): string {
+  return `${origin.label}${origin.cost ? ", Cost" : ""}: ${headline}`;
+}

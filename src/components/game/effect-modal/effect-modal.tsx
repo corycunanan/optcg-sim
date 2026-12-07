@@ -15,6 +15,8 @@ import { EffectText } from "@/components/cards/effect-text";
 import type { EffectModalOrigin } from "@/lib/game/effect-modal";
 import {
   enterConfirms,
+  isTextEntry,
+  promptAnnouncement,
   promptButtonId,
   type PromptButton,
 } from "@/lib/game/prompt-commit";
@@ -66,7 +68,15 @@ export interface EffectModalProps {
   /** Prompts that stage a selection pass this; Reset then sits under the
    * "Look at board" button and clears the staged selection only. */
   reset?: { onReset: () => void; disabled?: boolean };
+  /** Move keyboard focus into the modal when it opens (OPT-1114). Views
+   * that ask nothing of this player (the waiting view) pass false: they are
+   * announced without taking focus. */
+  takeFocus?: boolean;
 }
+
+/** Long enough for a live region added with the modal to be registered
+ * before its text arrives, so screen readers announce it. */
+const ANNOUNCE_DELAY_MS = 150;
 
 /**
  * The top-center effect modal every prompt answers through
@@ -93,8 +103,12 @@ export function EffectModal({
   hidden,
   onToggleHidden,
   reset,
+  takeFocus = true,
 }: EffectModalProps) {
   const headlineId = useId();
+  const originId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [announcement, setAnnouncement] = useState("");
   const effectId = useId();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -145,6 +159,25 @@ export function EffectModal({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [hidden]);
 
+  // Once per prompt (callers key the modal by prompt): take focus so the
+  // buttons are one Tab away, or, when focus must stay where it is (the
+  // player is typing, the modal is hidden, or it asks nothing of them),
+  // announce origin and headline through the live region instead. Focusing
+  // the dialog already reads its label, so the two never both fire.
+  const openingRef = useRef({ hidden, takeFocus, origin, headline });
+  useEffect(() => {
+    const opening = openingRef.current;
+    const active =
+      typeof document === "undefined" ? null : document.activeElement;
+    if (opening.takeFocus && !opening.hidden && !isTextEntry(active)) {
+      panelRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const text = promptAnnouncement(opening.origin, opening.headline);
+    const timer = setTimeout(() => setAnnouncement(text), ANNOUNCE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   const sourceData = source ? (cardDb[source.cardId] ?? null) : null;
   const sourceName = source ? (sourceData?.name ?? source.cardId) : null;
 
@@ -155,15 +188,24 @@ export function EffectModal({
       data-testid="effect-modal-frame"
     >
       <div
+        aria-live="polite"
+        className="sr-only"
+        data-testid="effect-modal-announcement"
+      >
+        {announcement}
+      </div>
+      <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="false"
-        aria-labelledby={headlineId}
+        aria-labelledby={`${originId} ${headlineId}`}
         aria-describedby={effectText ? effectId : undefined}
         data-testid="effect-modal"
         data-expanded={expanded ? "true" : "false"}
         data-hidden={hidden ? "true" : "false"}
         className={cn(
-          "border-gb-border-strong border-t-gb-accent-amber bg-gb-surface pointer-events-auto flex w-full items-start rounded-md border border-t-4 shadow-lg",
+          "border-gb-border-strong border-t-gb-accent-amber bg-gb-surface focus-visible:ring-gb-accent-blue pointer-events-auto flex w-full items-start rounded-md border border-t-4 shadow-lg outline-none focus-visible:ring-4",
           hidden ? "px-4 py-3" : "p-3"
         )}
         onPointerEnter={() => setHovered(true)}
@@ -214,6 +256,7 @@ export function EffectModal({
                 </>
               )}
               <span
+                id={originId}
                 className={cn(
                   origin.opponent
                     ? "text-gb-accent-red font-semibold"
