@@ -107,6 +107,20 @@ const board = {
     /** Attacker ring pulse (OPT-273). Sustained loop on the highlight ring
      *  while a card is the designated attacker — opacity + scale breathe
      *  together so the ring reads as a pulse rather than a blinking stroke. */
+    /** Eligible pick target (Prompt Spec §6.1, OPT-1091): a halo breathes
+     *  around the blue ring, 1.6s a cycle as in the consolidated mock. The
+     *  ring itself stays static, and reduced motion keeps only the ring. */
+    eligibleBreathe: {
+      opacity: [0, 1, 0] as number[],
+      transition: {
+        duration: 1.6,
+        ease: "easeInOut" as const,
+        repeat: Infinity,
+        repeatType: "loop" as const,
+      },
+    },
+    /** Eligible field cards lift toward the player while a pick is open. */
+    eligibleLift: { y: -6 },
     attackerPulse: {
       opacity: [0.6, 1, 0.6] as number[],
       scale: [1, 1.03, 1] as number[],
@@ -490,6 +504,10 @@ export const cardTapReduced = board.card.tapReduced;
 export const cardFlip = board.card.flip;
 export const cardFlipPose = board.card.flipPose;
 export const cardAttackerPulse = board.card.attackerPulse;
+export const cardEligibleBreathe = board.card.eligibleBreathe;
+export const cardEligibleLift = board.card.eligibleLift;
+/** Opacity of a card that cannot be picked while a pick is open (§6.1). */
+export const pickIneligibleOpacity = 0.32;
 export const cardBlockerHighlight = board.card.blockerHighlight;
 export const cardKO = board.card.ko;
 export const cardCounterPulse = board.card.counterPulse;

@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { CardDb, CardInstance, PlayerState, PromptOptions } from "@shared/game-types";
+import type {
+  CardDb,
+  CardInstance,
+  PlayerState,
+  PromptOptions,
+} from "@shared/game-types";
 import {
   effectModalHeadline,
   effectModalOrigin,
   effectModalSource,
   isOpponentCard,
+  pickCountText,
+  pickHelperLine,
   usesEffectModal,
 } from "./effect-modal";
 
@@ -44,7 +51,7 @@ describe("usesEffectModal", () => {
         promptType: "PLAYER_CHOICE",
         effectDescription: "",
         choices: [],
-      }),
+      })
     ).toBe(false);
     expect(usesEffectModal(null)).toBe(false);
   });
@@ -57,16 +64,18 @@ describe("effectModalSource", () => {
         optional({
           sourceCard: { cardId: "OP01-016", instanceId: "i-nami" },
           cards: [instance("i-zoro", "OP01-001", 0)],
-        } as Partial<PromptOptions>),
-      ),
+        } as Partial<PromptOptions>)
+      )
     ).toEqual({ cardId: "OP01-016", instanceId: "i-nami" });
   });
 
   it("falls back to the optional effect's card", () => {
     expect(
       effectModalSource(
-        optional({ cards: [instance("i-zoro", "OP01-001", 0)] } as Partial<PromptOptions>),
-      ),
+        optional({
+          cards: [instance("i-zoro", "OP01-001", 0)],
+        } as Partial<PromptOptions>)
+      )
     ).toEqual({ cardId: "OP01-001", instanceId: "i-zoro" });
   });
 
@@ -77,26 +86,46 @@ describe("effectModalSource", () => {
 
 describe("effectModalOrigin", () => {
   const withSource = (cardId: string) =>
-    optional({ sourceCard: { cardId, instanceId: "x" } } as Partial<PromptOptions>);
+    optional({
+      sourceCard: { cardId, instanceId: "x" },
+    } as Partial<PromptOptions>);
 
   it("names the source card's type", () => {
     expect(
-      effectModalOrigin({ prompt: withSource("OP01-001"), cardDb, opponentSource: false }),
+      effectModalOrigin({
+        prompt: withSource("OP01-001"),
+        cardDb,
+        opponentSource: false,
+      })
     ).toEqual({ label: "Leader effect", opponent: false, cost: false });
     expect(
-      effectModalOrigin({ prompt: withSource("OP01-016"), cardDb, opponentSource: false })
-        .label,
+      effectModalOrigin({
+        prompt: withSource("OP01-016"),
+        cardDb,
+        opponentSource: false,
+      }).label
     ).toBe("Character effect");
     expect(
-      effectModalOrigin({ prompt: withSource("OP01-086"), cardDb, opponentSource: false })
-        .label,
+      effectModalOrigin({
+        prompt: withSource("OP01-086"),
+        cardDb,
+        opponentSource: false,
+      }).label
     ).toBe("Event effect");
   });
 
   it("prefixes the opponent's cards and flags them", () => {
     expect(
-      effectModalOrigin({ prompt: withSource("OP01-001"), cardDb, opponentSource: true }),
-    ).toEqual({ label: "Opponent's Leader effect", opponent: true, cost: false });
+      effectModalOrigin({
+        prompt: withSource("OP01-001"),
+        cardDb,
+        opponentSource: true,
+      })
+    ).toEqual({
+      label: "Opponent's Leader effect",
+      opponent: true,
+      cost: false,
+    });
   });
 
   it("reads Trigger effect for a Life Trigger and Battle with no source", () => {
@@ -112,10 +141,11 @@ describe("effectModalOrigin", () => {
         },
         cardDb,
         opponentSource: false,
-      }).label,
+      }).label
     ).toBe("Trigger effect");
     expect(
-      effectModalOrigin({ prompt: optional(), cardDb, opponentSource: false }).label,
+      effectModalOrigin({ prompt: optional(), cardDb, opponentSource: false })
+        .label
     ).toBe("Battle");
   });
 
@@ -126,7 +156,7 @@ describe("effectModalOrigin", () => {
         cardDb,
         opponentSource: false,
         cost: true,
-      }).cost,
+      }).cost
     ).toBe(true);
   });
 });
@@ -150,5 +180,64 @@ describe("isOpponentCard", () => {
 describe("effectModalHeadline", () => {
   it("asks a single optional effect as a question", () => {
     expect(effectModalHeadline(optional())).toBe("Activate this effect?");
+  });
+});
+
+describe("on-board pick copy (OPT-1091)", () => {
+  const me = player({
+    leader: instance("my-leader", "OP01-001", 0),
+    characters: [instance("my-char", "OP01-016", 0)],
+    donCostArea: [{ instanceId: "my-don", state: "ACTIVE" }],
+  } as unknown as Partial<PlayerState>);
+  const opp = player({
+    leader: instance("opp-leader", "OP01-001", 1),
+    characters: [instance("opp-char", "OP01-016", 1), null],
+    donCostArea: [],
+  } as unknown as Partial<PlayerState>);
+  const pick = (validTargets: string[], countMin = 0, countMax = 1) => ({
+    validTargets,
+    countMin,
+    countMax,
+  });
+
+  it("names the count and the zone", () => {
+    expect(pickHelperLine(pick(["opp-char"]), me, opp)).toBe(
+      "Select up to 1 from your opponent's Characters"
+    );
+    expect(pickHelperLine(pick(["my-char"], 1, 1), me, opp)).toBe(
+      "Select 1 from your Characters"
+    );
+    expect(pickHelperLine(pick(["my-leader", "my-char"], 2, 2), me, opp)).toBe(
+      "Select 2 from your Leader or Characters"
+    );
+    expect(pickHelperLine(pick(["my-don"], 1, 3), me, opp)).toBe(
+      "Select 1 to 3 from your DON!! cards"
+    );
+  });
+
+  it("reads a pick across both sides as cards on the field", () => {
+    expect(pickHelperLine(pick(["my-char", "opp-char"]), me, opp)).toBe(
+      "Select up to 1 from Characters on the field"
+    );
+  });
+
+  it("heads the prompt with the worker's instruction, else the count", () => {
+    const base = {
+      promptType: "SELECT_TARGET" as const,
+      effectDescription: "",
+      cards: [],
+      validTargets: [],
+      countMin: 0,
+      countMax: 2,
+      ctaLabel: "Confirm",
+    };
+    expect(
+      effectModalHeadline({
+        ...base,
+        instruction: "KO up to 2 of your opponent's Characters.",
+      })
+    ).toBe("KO up to 2 of your opponent's Characters");
+    expect(effectModalHeadline(base)).toBe("Select up to 2");
+    expect(pickCountText(1, 3)).toBe("1 to 3");
   });
 });

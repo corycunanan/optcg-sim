@@ -16,6 +16,9 @@ export type ZonePreview =
 
 interface UseBoardModalRoutingOptions {
   activePrompt: PromptOptions | null;
+  /** Identifies the prompt instance, so hiding one prompt never hides the
+   * next prompt of the same type. */
+  activePromptId?: string | null;
   promptBlocked: boolean;
   me: PlayerState | null;
   opp: PlayerState | null;
@@ -34,6 +37,7 @@ export function resolveBoardPrompt(
  * route. Prompt rendering remains in BoardModals at the composition root. */
 export function useBoardModalRouting({
   activePrompt,
+  activePromptId = null,
   promptBlocked,
   me,
   opp,
@@ -41,14 +45,16 @@ export function useBoardModalRouting({
   onAction,
 }: UseBoardModalRoutingOptions) {
   const prompt = resolveBoardPrompt(activePrompt, promptBlocked);
-  const promptType = prompt?.promptType ?? null;
-  const [hiddenPromptType, setHiddenPromptType] = useState<string | null>(null);
+  const promptKey = prompt
+    ? (activePromptId ?? prompt.promptType)
+    : null;
+  const [hiddenPromptKey, setHiddenPromptKey] = useState<string | null>(null);
   const [zonePreview, setZonePreview] = useState<ZonePreview | null>(null);
   const hidePrompt = useCallback(
-    () => setHiddenPromptType(promptType),
-    [promptType],
+    () => setHiddenPromptKey(promptKey),
+    [promptKey],
   );
-  const showPrompt = useCallback(() => setHiddenPromptType(null), []);
+  const showPrompt = useCallback(() => setHiddenPromptKey(null), []);
   const closeZonePreview = useCallback(() => setZonePreview(null), []);
   const targetSelection = useInPlaceTargetSelection({
     prompt: prompt?.promptType === "SELECT_TARGET" ? prompt : null,
@@ -60,7 +66,9 @@ export function useBoardModalRouting({
 
   return {
     prompt,
-    isPromptHidden: hiddenPromptType === promptType,
+    /** "Look at board" is on for the current prompt. Overlays a prompt lays
+     * over the board center (fan, grid, option cards, effect row) hide too. */
+    isPromptHidden: promptKey !== null && hiddenPromptKey === promptKey,
     hidePrompt,
     showPrompt,
     zonePreview,
