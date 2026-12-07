@@ -520,6 +520,7 @@ export const StackFrameCore = z.strictObject({
   batchResumeMarker: z.unknown().optional(),
   costArrangeStage: z.boolean().optional(),
   namedPlayCostTargetId: z.string().optional(),
+  costDeclineAbandonsEffect: z.boolean().optional(),
 });
 
 export const PersistedGameStateV3 = z.strictObject({

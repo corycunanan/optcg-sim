@@ -8,6 +8,7 @@ import type {
 } from "../types.js";
 import { filterPromptOptionsForPlayer } from "../engine/visibility.js";
 import { withPromptSourceCard } from "../engine/prompt-source.js";
+import { withSkipDeclinesEffect } from "../engine/effect-resolver/cost-handler.js";
 import { getBlockerCandidateIds } from "../engine/blocker-candidates.js";
 import { log } from "../lib/log.js";
 import {
@@ -474,7 +475,8 @@ export class SessionTransport {
   sendEffectPrompt(prompt: PendingPromptState, state: GameState): void {
     const ws = this.playerSocket(prompt.respondingPlayer);
     if (!ws) return;
-    const attributed = withPromptSourceCard(state, prompt);
+    // OPT-1080: a cost prompt that opens an optional effect offers Skip.
+    const attributed = withSkipDeclinesEffect(state, withPromptSourceCard(state, prompt));
     this.send(ws, {
       type: "game:prompt",
       promptId: attributed.promptId,
