@@ -385,6 +385,40 @@ describe("BoardEffectModal for an on-board pick (OPT-1091)", () => {
     ).toEqual(["Confirm"]);
   });
 
+  it("shows Skip on an exact pick that opened an optional effect (OPT-1080)", () => {
+    const staged = pick(0);
+    const actions = effectModalActions(
+      { ...prompt, countMin: 1, skipDeclinesEffect: true },
+      vi.fn(),
+      staged
+    );
+    expect(actions.map((a) => a.word)).toEqual(["Skip", "Confirm"]);
+    actions[0].onSelect();
+    expect(staged.skip).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows Skip on a cost choice that opened an optional effect (OPT-1080)", () => {
+    const onAction = vi.fn<(action: GameAction) => void>();
+    const actions = effectModalActions(
+      {
+        promptType: "PLAYER_CHOICE",
+        effectDescription: "Rest any number of your DON!! cards",
+        choices: [
+          { id: "1", label: "1" },
+          { id: "2", label: "2" },
+        ],
+        skipDeclinesEffect: true,
+      },
+      onAction
+    );
+    expect(actions.map((a) => a.word)).toEqual(["Skip"]);
+    actions[0].onSelect();
+    expect(onAction).toHaveBeenCalledWith({
+      type: "PLAYER_CHOICE",
+      choiceId: "skip",
+    });
+  });
+
   it("offers Reset, disabled until something is staged", () => {
     const staged = pick(1);
     const renderer = render(
@@ -851,5 +885,60 @@ describe("BoardEffectModal for an \"Activate an effect?\" row (OPT-1096)", () =>
     expect(picked.skip).toHaveBeenCalled();
     expect(picked.confirm).toHaveBeenCalled();
     expect(picked.clear).toHaveBeenCalled();
+  });
+});
+
+describe("WaitingEffectModal (OPT-1092)", () => {
+  it("renders the waiting view read-only: red border, dots, no buttons but Look at board", async () => {
+    const { WaitingEffectModal } = await import("./waiting-effect-modal");
+    const onToggleHidden = vi.fn();
+    const renderer = render(
+      <WaitingEffectModal
+        view={{
+          respondingPlayer: 1,
+          kind: "EFFECT",
+          source: { cardId: "OP01-016", instanceId: "p1-nami", originLabel: "Character effect", controller: 1 },
+          effectText: "[On Play] Draw 1 card.",
+        }}
+        cardDb={cardDb}
+        myIndex={0}
+        hidden={false}
+        onToggleHidden={onToggleHidden}
+      />
+    );
+    const dialog = renderer.root.findByProps({ "data-testid": "effect-modal" });
+    expect(dialog.props["data-waiting"]).toBe("true");
+    expect(dialog.props.className).toContain("border-t-gb-accent-red");
+    expect(
+      renderer.root.findAllByProps({ "data-testid": "effect-modal-waiting-dots" })
+    ).toHaveLength(1);
+    expect(
+      renderer.root.findAllByProps({ "data-testid": "effect-modal-actions" })
+    ).toHaveLength(0);
+    expect(text(renderer)).toContain("Opponent is choosing");
+    expect(text(renderer)).toContain("Opponent's Character effect");
+    const buttons = renderer.root.findAllByType("button");
+    const look = buttons.find((b) => b.props["data-action"] === "look-at-board");
+    expect(look).toBeDefined();
+    act(() => look!.props.onClick());
+    expect(onToggleHidden).toHaveBeenCalledTimes(1);
+  });
+
+  it("a Life Trigger shows only Opponent is deciding", async () => {
+    const { WaitingEffectModal } = await import("./waiting-effect-modal");
+    const renderer = render(
+      <WaitingEffectModal
+        view={{ respondingPlayer: 1, kind: "LIFE_TRIGGER" }}
+        cardDb={cardDb}
+        myIndex={0}
+        hidden={false}
+        onToggleHidden={vi.fn()}
+      />
+    );
+    expect(
+      renderer.root.findAllByProps({ "data-testid": "effect-modal-source" })
+    ).toHaveLength(0);
+    expect(text(renderer)).toContain("Opponent is deciding");
+    expect(text(renderer)).not.toMatch(/Trigger/);
   });
 });

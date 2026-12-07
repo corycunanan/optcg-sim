@@ -36,8 +36,10 @@ vi.mock("../effect-modal/battle-step-modal", () => ({
     canConfirm,
     onConfirm,
     onPass,
+    battleLine,
   }: {
     view: { kind: string; role: string; headline: string; waiting: boolean };
+    battleLine: unknown;
     canConfirm: boolean;
     onConfirm: () => void;
     onPass?: () => void;
@@ -52,6 +54,7 @@ vi.mock("../effect-modal/battle-step-modal", () => ({
       "data-can-pass": String(!!onPass),
       onConfirm,
       onPass,
+      battleLine,
     }),
 }));
 
@@ -183,27 +186,22 @@ vi.mock("./board-navbar", () => ({
     }),
 }));
 vi.mock("./mid-zone", () => ({
+  turnSides: () => ({ bottomActive: true, labels: ["You", "Them"], whose: "Your turn" }),
   MidZone: ({
     activePrompt,
-    blockerMode,
     canEndPhase,
-    canPass,
     canUndo,
     onAction,
   }: {
     activePrompt: { promptType: string } | null;
-    blockerMode?: unknown;
     canEndPhase: boolean;
-    canPass: boolean;
     canUndo: boolean;
     onAction: (action: { type: "PASS" }) => void;
   }) =>
     React.createElement("button", {
       "data-testid": "mid-zone",
       "data-active-prompt": activePrompt?.promptType ?? "none",
-      "data-blocker-mode": String(!!blockerMode),
       "data-can-end-phase": String(canEndPhase),
-      "data-can-pass": String(canPass),
       "data-can-undo": String(canUndo),
       onClick: () => onAction({ type: "PASS" }),
     }),
@@ -414,9 +412,7 @@ describe("BoardLayout bottom-player perspective", () => {
       expect(
         renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
       ).toMatchObject({
-        "data-blocker-mode": "false",
         "data-can-end-phase": "false",
-        "data-can-pass": "false",
         "data-can-undo": "false",
       });
       expect(
@@ -520,10 +516,7 @@ describe("BoardLayout bottom-player perspective", () => {
     expect(
       renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
     ).toMatchObject({
-      "data-blocker-mode": "false",
       "data-can-end-phase": "true",
-      // The Counter Step's Pass moved into the effect modal (OPT-1099).
-      "data-can-pass": "false",
       "data-can-undo": "true",
     });
     expect(
@@ -684,7 +677,6 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
 
     const pending = blockStepProps();
     expect(pending.mid["data-active-prompt"]).toBe("SELECT_TARGET");
-    expect(pending.mid["data-blocker-mode"]).toBe("false");
     expect(pending.field["data-in-block-step"]).toBe("false");
     expect(
       renderer!.root.findAllByProps({ "data-testid": "battle-step-modal" }),
@@ -703,7 +695,6 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
 
     const resolved = blockStepProps();
     expect(resolved.mid["data-active-prompt"]).toBe("none");
-    expect(resolved.mid["data-blocker-mode"]).toBe("false");
     expect(resolved.field["data-in-block-step"]).toBe("true");
   });
 
@@ -868,12 +859,96 @@ describe("BoardLayout Counter Step in the effect modal (OPT-1099)", () => {
       "data-can-confirm": "false",
       "data-can-pass": "true",
     });
-    expect(
-      renderer!.root.findByProps({ "data-testid": "mid-zone" }).props[
-        "data-can-pass"
-      ],
-    ).toBe("false");
     act(() => modal.onPass());
     expect(onAction).toHaveBeenCalledWith({ type: "PASS" });
+  });
+});
+
+describe("BoardLayout battle line from the worker preview (OPT-1102)", () => {
+  const battle = {
+    battleId: "battle-3",
+    attackerInstanceId: "player-1-character",
+    targetInstanceId: "player-0-leader",
+    attackerPower: 6000,
+    defenderPower: 5000,
+    counterPowerAdded: 0,
+    blockerActivated: false,
+  };
+  const battlePreview = {
+    battleId: "battle-3",
+    step: "COUNTER_STEP" as const,
+    attacker: {
+      instanceId: "player-1-character",
+      cardId: "OP01-001",
+      controller: 1 as const,
+      basePower: 5000,
+      power: 6000,
+      powerChanges: [{ sourceCardId: null, kind: "DON" as const, amount: 1000 }],
+      powerChangeTotal: 1000,
+    },
+    target: {
+      instanceId: "player-0-leader",
+      cardId: "OP01-001",
+      controller: 0 as const,
+      basePower: 5000,
+      power: 5000,
+      powerChanges: [],
+      powerChangeTotal: 0,
+    },
+    outcome: { kind: "TAKE_DAMAGE" as const, damage: 1 as const },
+  };
+
+  it("gives the defender the worker's powers and outcome badge", () => {
+    battleStateOverride.current = {
+      battle,
+      battleInfo: {
+        attackerName: "?",
+        attackerPower: 6000,
+        defenderName: "?",
+        defenderPower: 5000,
+      },
+      inBattle: true,
+      isDefender: true,
+      inBlockStep: false,
+      canDragCounter: true,
+      canPass: true,
+    };
+    renderComposition(0, {
+      interactionMode: "full",
+      battlePhase: "COUNTER_STEP",
+      battlePreview,
+    });
+    const line = renderer!.root.findByProps({
+      "data-testid": "battle-step-modal",
+    }).props.battleLine;
+    expect(line.attacker).toMatchObject({ power: 6000, basePower: 5000, total: "Total: +1,000" });
+    expect(line.outcome).toEqual({ text: "You take 1 damage", tone: "harm" });
+  });
+
+  it("falls back to names and powers when the preview is for another battle", () => {
+    battleStateOverride.current = {
+      battle,
+      battleInfo: {
+        attackerName: "Attacker",
+        attackerPower: 6000,
+        defenderName: "Target",
+        defenderPower: 5000,
+      },
+      inBattle: true,
+      isDefender: true,
+      inBlockStep: false,
+      canDragCounter: true,
+      canPass: true,
+    };
+    renderComposition(0, {
+      interactionMode: "full",
+      battlePhase: "COUNTER_STEP",
+      battlePreview: { ...battlePreview, battleId: "old" },
+    });
+    const line = renderer!.root.findByProps({
+      "data-testid": "battle-step-modal",
+    }).props.battleLine;
+    expect(line.attacker).toMatchObject({ name: "Attacker", power: 6000 });
+    expect(line.outcome).toBeNull();
   });
 });

@@ -105,6 +105,8 @@ function ScriptedScenarioBody({ scenario }: { scenario: Scenario }) {
     eventLog: session.game.gameState.eventLog,
     activeEffects: session.game.gameState.activeEffects,
     prohibitions: session.game.gameState.prohibitions,
+    boardEffects: session.game.gameState.boardEffects,
+    battlePreview: session.game.gameState.battlePreview ?? null,
     ...sandboxBoardPrompt(session.game),
     matchClosed: session.game.matchClosed,
     canUndo: session.game.canUndo,
@@ -118,6 +120,7 @@ function ScriptedScenarioBody({ scenario }: { scenario: Scenario }) {
     promptRespondingPlayer:
       scenario.promptRespondingPlayer ??
       (runner.activePrompt ? session.game.myIndex : null),
+    waitingPrompt: scenario.waitingPrompt ?? null,
     interactionMode: gate.interactionMode,
   };
 
@@ -181,6 +184,8 @@ function PlaygroundScenarioBody({ scenario }: { scenario: Scenario }) {
     eventLog: session.game.gameState.eventLog,
     activeEffects: session.game.gameState.activeEffects,
     prohibitions: session.game.gameState.prohibitions,
+    boardEffects: session.game.gameState.boardEffects,
+    battlePreview: session.game.gameState.battlePreview ?? null,
     ...sandboxBoardPrompt(session.game),
     matchClosed: session.game.matchClosed,
     canUndo: session.game.canUndo,

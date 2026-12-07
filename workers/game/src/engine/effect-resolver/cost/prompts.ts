@@ -128,3 +128,23 @@ export function promptTypeToPhase(promptType: string): EffectStackFrame["phase"]
     default: return "AWAITING_TARGET_SELECTION";
   }
 }
+
+/**
+ * OPT-1080: mark a cost prompt as the step that opens an optional effect, so
+ * the client offers Skip beside Confirm and Skip declines the effect
+ * (rule 8-3-1-4). The mark is derived when the prompt is sent, from the cost
+ * frame that owns it, and is never stored in game state: the frame's
+ * `costDeclineAbandonsEffect` is the authority. Prompt types that cannot
+ * carry the mark are returned unchanged.
+ */
+export function withSkipDeclinesEffect(
+  state: GameState,
+  prompt: PendingPromptState,
+): PendingPromptState {
+  if (!state.effectStack.at(-1)?.costDeclineAbandonsEffect) return prompt;
+  const { options } = prompt;
+  if (options.promptType !== "SELECT_TARGET" && options.promptType !== "PLAYER_CHOICE") {
+    return prompt;
+  }
+  return { ...prompt, options: { ...options, skipDeclinesEffect: true } };
+}

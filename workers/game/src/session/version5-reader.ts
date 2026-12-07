@@ -98,6 +98,7 @@ const ownerFields = {
   batchResumeMarker: "absent",
   costArrangeStage: "absent",
   namedPlayCostTargetId: "absent",
+  costDeclineAbandonsEffect: "absent",
 } satisfies Record<
   keyof EffectStackFrame,
   "retain" | "block" | "phase" | "null" | "empty" | "zero" | "true" | "absent"

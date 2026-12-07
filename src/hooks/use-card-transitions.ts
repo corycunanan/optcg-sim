@@ -20,6 +20,7 @@ import {
   type FlightFlip,
 } from "@/lib/game/card-motion";
 import { cardStagger, cardTravel, counterReveal } from "@/lib/motion";
+import { isPickCardZoneKey } from "@/lib/game/hidden-zone-pick";
 import {
   EMPTY_DECK_LOOK_INDEX,
   lookReturnLeadMs,
@@ -704,7 +705,13 @@ function eventToTransition(
       const sourceInstanceId = p.cardInstanceId;
       cardInstanceId = p.newCardInstanceId ?? sourceInstanceId;
       if (p.source === "TRASH") {
-        from = `${prefix}-trash`;
+        // A card picked from a fan or grid leaves from where it was shown
+        // (OPT-1097); otherwise from the trash pile.
+        const pickZone =
+          sourceInstanceId && zoneRegistry
+            ? zoneRegistry.getCardZone(sourceInstanceId)
+            : null;
+        from = isPickCardZoneKey(pickZone) && pickZone ? pickZone : `${prefix}-trash`;
       } else {
         const resolvedZone =
           sourceInstanceId && zoneRegistry
