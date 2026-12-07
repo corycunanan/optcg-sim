@@ -22,7 +22,6 @@ import {
   BOARD_CONTENT_H,
   MID_ZONE_H,
   EFFECT_MODAL_FIELD_OFFSET_Y,
-  EFFECT_MODAL_W,
 } from "./constants";
 import {
   boardZoneKey,
@@ -215,6 +214,7 @@ function BoardLayoutInner({
   );
   const modalRouting = useBoardModalRouting({
     activePrompt,
+    activePromptId,
     promptBlocked:
       !interactiveBoardOverlaysEnabled || boardBlocked,
     me,
@@ -225,10 +225,27 @@ function BoardLayoutInner({
   const boardPrompt = modalRouting.prompt;
   // The top-center effect modal (Prompt Spec §2) takes the prompt types that
   // have moved into it; the opponent's hand strip is hidden while it is open.
+  // A SELECT_TARGET whose candidates all sit on the field is picked on the
+  // board, with the modal holding the copy and buttons (§6.1).
   const effectModalPrompt =
-    interactiveBoardOverlaysEnabled && usesEffectModal(boardPrompt)
+    interactiveBoardOverlaysEnabled &&
+    (usesEffectModal(boardPrompt) || modalRouting.targetSelectionActive)
       ? boardPrompt
       : null;
+  const targetPick = modalRouting.targetSelection.model
+    ? {
+        selectedCount: modalRouting.targetSelection.model.selectedCount,
+        canConfirm: modalRouting.targetSelection.model.canConfirm,
+        confirm: modalRouting.targetSelection.confirm,
+        skip: modalRouting.targetSelection.skip,
+        clear: modalRouting.targetSelection.clear,
+      }
+    : null;
+  // "Look at board" lifts the pick highlights so the board reads plainly;
+  // the staged pick is kept and comes back with the prompt.
+  const targetSelectionById = modalRouting.isPromptHidden
+    ? undefined
+    : modalRouting.targetSelection.model?.byId;
 
   const redistribution = useRedistributionState(boardPrompt);
 
@@ -558,7 +575,7 @@ function BoardLayoutInner({
             donCountAdjustments={mergedDonCountAdjustments}
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
-            targetSelectionById={modalRouting.targetSelection.model?.byId}
+            targetSelectionById={targetSelectionById}
             onTargetToggle={modalRouting.targetSelection.toggle}
           />
 
@@ -591,21 +608,11 @@ function BoardLayoutInner({
                 }
               },
             } : undefined}
-            targetSelectionMode={
-              modalRouting.targetSelection.prompt && modalRouting.targetSelection.model
-                ? {
-                    effectDescription: modalRouting.targetSelection.prompt.effectDescription,
-                    countLabel: modalRouting.targetSelection.model.countLabel,
-                    selectedCount: modalRouting.targetSelection.model.selectedCount,
-                    aggregateLabel: modalRouting.targetSelection.model.aggregateLabel,
-                    canConfirm: modalRouting.targetSelection.model.canConfirm,
-                    canSkip: modalRouting.targetSelection.prompt.countMin === 0,
-                    onConfirm: modalRouting.targetSelection.confirm,
-                    onSkip: modalRouting.targetSelection.skip,
-                  }
-                : undefined
-            }
-            isPromptHidden={modalRouting.isPromptHidden}
+            // On-board picks keep their Confirm and Skip in the effect
+            // modal (OPT-1091); the strip no longer shows them.
+            targetSelectionMode={undefined}
+            // The effect modal carries its own "Show prompt" button.
+            isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
             onShowPrompt={modalRouting.showPrompt}
             canUndo={
               boardInputEnabled && canUndo && !boardBlocked
@@ -673,7 +680,7 @@ function BoardLayoutInner({
             deckShuffleNonce={playerDeckShuffleNonce}
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
-            targetSelectionById={modalRouting.targetSelection.model?.byId}
+            targetSelectionById={targetSelectionById}
             onTargetToggle={modalRouting.targetSelection.toggle}
           />
         </div>
@@ -717,6 +724,10 @@ function BoardLayoutInner({
             inFlightInstanceIds={playerHandAnim.inFlightInstanceIds}
             departures={playerHandAnim.departures}
             sleeveUrl={bottomPlayer?.sleeveUrl}
+            targetSelectionById={
+              composition.bottomOwner === "me" ? targetSelectionById : undefined
+            }
+            onTargetToggle={modalRouting.targetSelection.toggle}
           />
         </div>
       </div>
@@ -737,8 +748,8 @@ function BoardLayoutInner({
                   className="absolute"
                   style={{
                     top: EFFECT_MODAL_FIELD_OFFSET_Y,
-                    left: (FIELD_W - EFFECT_MODAL_W) / 2,
-                    width: EFFECT_MODAL_W,
+                    left: FIELD_W / 2,
+                    transform: "translateX(-50%)",
                   }}
                 >
                   <BoardEffectModal
@@ -749,6 +760,13 @@ function BoardLayoutInner({
                     me={me}
                     opp={opp}
                     onAction={dispatchBoardAction}
+                    pick={targetPick}
+                    hidden={modalRouting.isPromptHidden}
+                    onToggleHidden={
+                      modalRouting.isPromptHidden
+                        ? modalRouting.showPrompt
+                        : modalRouting.hidePrompt
+                    }
                   />
                 </div>
               </div>

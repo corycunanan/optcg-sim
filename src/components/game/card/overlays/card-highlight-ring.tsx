@@ -2,8 +2,10 @@
 
 import React from "react";
 import { motion, useReducedMotion } from "motion/react";
+import { Check } from "lucide-react";
 import {
   cardAttackerPulse,
+  cardEligibleBreathe,
   cardCounterPulse,
   cardWinnerPulse,
   negatedRing,
@@ -23,8 +25,10 @@ import type { HighlightRingColor } from "../types";
  * of the card stack in `card.tsx` (SHAPE-LANGUAGE.md §The card radius).
  *
  * Ring → visual treatment map:
- *   selected → green static (blocker chosen, target-picker selection)
- *   eligible → blue static (eligible but not yet chosen)
+ *   selected → green static ring with a check badge (blocker chosen,
+ *              target-picker selection; Prompt Spec §6.1)
+ *   eligible → blue static ring with a breathing halo (eligible but not yet
+ *              chosen; the halo drops under reduced motion)
  *   attacker → amber pulse (OPT-273 attacker glow, sustained loop)
  *   defender → amber pulse (OPT-274 defender glow — same treatment as
  *              attacker so both participants in the active battle read as
@@ -184,12 +188,58 @@ export function CardHighlightRing({
     );
   }
 
+  if (color === "eligible") {
+    return (
+      <>
+        {!reducedMotion && (
+          <motion.div
+            aria-hidden
+            data-testid="card-eligible-halo"
+            className={cn(
+              "pointer-events-none absolute inset-0 z-10 rounded-card",
+              "shadow-[0_0_14px_3px_var(--gb-signal-eligible)]",
+              className,
+            )}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: cardEligibleBreathe.opacity }}
+            transition={cardEligibleBreathe.transition}
+          />
+        )}
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-0 z-10 rounded-card ring-4 ring-gb-signal-eligible",
+            className,
+          )}
+        />
+      </>
+    );
+  }
+
+  if (color === "selected") {
+    return (
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-0 z-10 rounded-card",
+          "ring-4 ring-gb-signal-selected shadow-[0_0_10px_var(--gb-signal-selected)]",
+          className,
+        )}
+      >
+        <span
+          data-testid="card-selected-check"
+          className="absolute -top-3 -right-3 flex size-6 items-center justify-center rounded-full bg-gb-signal-selected text-gb-bg"
+        >
+          <Check aria-hidden="true" className="size-4" strokeWidth={3} />
+        </span>
+      </div>
+    );
+  }
+
   const staticRingClass =
-    color === "selected"
-      ? "ring-4 ring-gb-signal-selected shadow-[0_0_10px_var(--gb-signal-selected)]"
-      : color === "usable-effect"
-        ? "ring-4 ring-gold-500"
-        : "ring-4 ring-gb-signal-eligible/60";
+    color === "usable-effect"
+      ? "ring-4 ring-gold-500"
+      : "ring-4 ring-gb-signal-eligible/60";
 
   return (
     <div

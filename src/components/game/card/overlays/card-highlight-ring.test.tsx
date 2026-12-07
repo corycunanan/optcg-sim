@@ -1,11 +1,7 @@
 import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  cardWinnerPulse,
-  negatedRing,
-  redirectedSweep,
-} from "@/lib/motion";
+import { cardWinnerPulse, negatedRing, redirectedSweep } from "@/lib/motion";
 import {
   CardHighlightRing,
   resolveCardHighlightRingColor,
@@ -142,12 +138,41 @@ describe("CardHighlightRing defender-selected (OPT-896)", () => {
         .map((node) => String(node.props.className));
 
       expect(classNames).toHaveLength(2);
-      const defender = classNames.find((name) => name.includes("ring-gb-signal-battle"));
-      const selected = classNames.find((name) => name.includes("ring-gb-signal-selected"));
+      const defender = classNames.find((name) =>
+        name.includes("ring-gb-signal-battle")
+      );
+      const selected = classNames.find((name) =>
+        name.includes("ring-gb-signal-selected")
+      );
       expect(defender).toContain("-inset-1");
       expect(defender).not.toMatch(/(^| )inset-0( |$)/);
       expect(selected).toMatch(/(^| )inset-0( |$)/);
       motionState.reduced = true;
     }
   );
+});
+
+describe("pick states (OPT-1091)", () => {
+  it("breathes a halo around the eligible ring, and drops it under reduced motion", () => {
+    motionState.reduced = false;
+    const ring = renderRing("eligible", false);
+    expect(
+      ring!.root.findAllByProps({ "data-testid": "card-eligible-halo" })
+    ).toHaveLength(1);
+    motionState.reduced = true;
+    const reduced = renderRing("eligible", false);
+    expect(
+      reduced!.root.findAllByProps({ "data-testid": "card-eligible-halo" })
+    ).toHaveLength(0);
+    expect(JSON.stringify(reduced!.toJSON())).toContain(
+      "ring-gb-signal-eligible"
+    );
+  });
+
+  it("marks a selected card with the green ring and a check badge", () => {
+    const ring = renderRing("selected", false);
+    expect(
+      ring!.root.findAllByProps({ "data-testid": "card-selected-check" })
+    ).toHaveLength(1);
+  });
 });

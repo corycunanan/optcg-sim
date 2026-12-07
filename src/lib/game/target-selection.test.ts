@@ -264,3 +264,16 @@ describe("mixed Character + DON!! pools (OPT-792)", () => {
     expect(charactersOnly.selectedIds).toEqual([]);
   });
 });
+
+describe("collectVisiblePickCards (OPT-1044)", () => {
+  it("adds the viewer's hand to both fields and skips redacted cards", async () => {
+    const { collectVisiblePickCards } = await import("./target-selection");
+    const leader = { instanceId: "L", cardId: "OP01-001" };
+    const handCard = { instanceId: "H", cardId: "OP01-016" };
+    const hidden = { instanceId: "X", cardId: "hidden" };
+    const me = { leader, characters: [], stage: null, hand: [handCard, hidden] };
+    const opp = { leader: { instanceId: "OL", cardId: "OP01-001" }, characters: [], stage: null, hand: [{ instanceId: "OH", cardId: "hidden" }] };
+    const ids = collectVisiblePickCards(me as never, opp as never).map((c) => c.instanceId);
+    expect(ids).toEqual(["L", "OL", "H"]);
+  });
+});
