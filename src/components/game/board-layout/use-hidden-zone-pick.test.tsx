@@ -263,6 +263,38 @@ describe("useHiddenZonePick: two zones (Prompt Spec §6.3)", () => {
       ["t2", "ineligible", "Same name"],
     ]);
   });
+
+  it("blocks a swap at the limit that would leave two picks with one name", () => {
+    const db = {
+      "OP01-010": { name: "Koala", color: ["Blue"] },
+      "OP01-011": { name: "Nami", color: ["Blue"] },
+    } as unknown as CardDb;
+    const nami = (id: string, zone: CardInstance["zone"]) => ({ ...card(id, zone), cardId: "OP01-011" });
+    const mixed = [card("h1", "HAND"), card("d1", "DECK"), nami("t1", "TRASH"), card("t2", "TRASH"), nami("t3", "TRASH")];
+    const unique: SelectTargetPrompt = {
+      ...prompt,
+      cards: mixed,
+      validTargets: ["h1", "d1", "t1", "t2", "t3"],
+      countMin: 0,
+      countMax: 2,
+      uniquenessConstraint: { field: "name" },
+    };
+    const { result, onAction, press } = renderPick(unique, [], new Set(["h1"]), db);
+    act(() => result.current?.toggle("t1")); // Nami
+    act(() => result.current?.toggle("d1")); // Koala, pick now full
+    const slot = (id: string) => result.current?.slots.find((s) => s.card.instanceId === id);
+    // Picking a Koala would drop Nami and keep Koala d1: refused.
+    expect(slot("t2")).toMatchObject({ state: "ineligible", label: "Same name" });
+    expect(result.current?.placeById?.get("h1")).toMatchObject({ eligible: false });
+    expect(result.current?.placeById?.get("h1")?.disabledReason).toMatch(/Koala/);
+    act(() => result.current?.toggle("t2"));
+    act(() => result.current?.toggle("h1"));
+    // Picking the other Nami drops the first Nami: allowed.
+    expect(slot("t3")?.state).toBe("eligible");
+    act(() => result.current?.toggle("t3"));
+    press("Confirm");
+    expect(onAction).toHaveBeenCalledWith({ type: "SELECT_TARGET", selectedInstanceIds: ["d1", "t3"] });
+  });
 });
 
 describe("useHiddenZonePick: blind opponent-hand pick (OPT-1098)", () => {
