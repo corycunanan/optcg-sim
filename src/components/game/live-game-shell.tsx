@@ -27,7 +27,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { GameButton } from "./game-button";
 import { GameErrorBoundary } from "./game-error-boundary";
-import { EventLog } from "./event-log";
+import { GameEventLog } from "./event-log";
 import { formatCountdown } from "./game-ui";
 import { GameOverlayGate } from "./pregame/game-overlay-gate";
 import type { GameAction, PromptOptions } from "@shared/game-types";
@@ -639,10 +639,13 @@ function GameSessionView({
         </div>
       )}
 
-      <EventLog
+      <GameEventLog
         events={game.gameState.eventLog}
         cardDb={game.cardDb}
         myIndex={game.myIndex}
+        currentUserId={game.me?.playerId ?? null}
+        opponentUserId={game.opp?.playerId ?? null}
+        enterReserved={Boolean(activePrompt)}
       />
     </GameErrorBoundary>
   );
