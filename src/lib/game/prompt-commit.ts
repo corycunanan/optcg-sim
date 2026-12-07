@@ -1,3 +1,5 @@
+import type { PromptOptions } from "@shared/game-types";
+
 /**
  * One set of button words and one commit rule for every prompt
  * (docs/design/PROMPT-SPEC.md §3 and §4). Every prompt type that moves into
@@ -193,4 +195,16 @@ export function enterConfirms(
     return false;
   }
   return true;
+}
+
+/** Prompt types the player answers by dragging on the board, so the drag
+ * layer stays on while they are open (OPT-1112). REDISTRIBUTE_DON moves
+ * given DON!! by drag. Other prompts lock every board drag. */
+const PROMPTS_ANSWERED_BY_DRAG: ReadonlySet<PromptOptions["promptType"]> =
+  new Set<PromptOptions["promptType"]>(["REDISTRIBUTE_DON"]);
+
+export function isPromptAnsweredByDrag(
+  prompt: PromptOptions | null | undefined
+): boolean {
+  return !!prompt && PROMPTS_ANSWERED_BY_DRAG.has(prompt.promptType);
 }
