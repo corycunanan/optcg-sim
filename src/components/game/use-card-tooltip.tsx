@@ -76,6 +76,7 @@ function CardTooltipRoot({
   const openFromHold = useCallback(() => setOpen(true), []);
   const hold = usePressAndHold(openFromHold);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [focusHost, setFocusHost] = useState<HTMLElement | null>(null);
 
   // Most cards are not focusable themselves: keyboard focus lands on the
   // field slot or hand slot around them. Follow that host's keyboard focus
@@ -85,9 +86,14 @@ function CardTooltipRoot({
     const host = trigger?.parentElement?.closest<HTMLElement>(FOCUS_HOST);
     if (!trigger || !host || trigger.matches(FOCUS_HOST)) return;
     const onFocus = () => {
-      if (host.matches(":focus-visible")) setOpen(true);
+      if (!host.matches(":focus-visible")) return;
+      setFocusHost(host);
+      setOpen(true);
     };
-    const onBlur = () => setOpen(false);
+    const onBlur = () => {
+      setFocusHost(null);
+      setOpen(false);
+    };
     host.addEventListener("focus", onFocus);
     host.addEventListener("blur", onBlur);
     return () => {
@@ -95,6 +101,24 @@ function CardTooltipRoot({
       host.removeEventListener("blur", onBlur);
     };
   }, []);
+
+  // Radix describes only its own trigger. When the tooltip was opened by
+  // focus on the slot around the card, describe that slot as well, so a
+  // screen reader on the focused element hears the tooltip text.
+  useEffect(() => {
+    const trigger = triggerRef.current;
+    if (!open || !focusHost || !trigger) return;
+    const contentId = trigger.getAttribute("aria-describedby");
+    if (!contentId) return;
+    const previous = focusHost.getAttribute("aria-describedby");
+    const ids = new Set((previous ?? "").split(/\s+/).filter(Boolean));
+    ids.add(contentId);
+    focusHost.setAttribute("aria-describedby", [...ids].join(" "));
+    return () => {
+      if (previous === null) focusHost.removeAttribute("aria-describedby");
+      else focusHost.setAttribute("aria-describedby", previous);
+    };
+  }, [open, focusHost]);
 
   return (
     <CardTooltipFrame
