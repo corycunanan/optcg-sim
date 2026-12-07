@@ -33,6 +33,11 @@ import {
   type EffectModalChoice,
 } from "./effect-modal";
 import { NumberChoiceInput, NumberChoiceRow } from "./number-choice";
+import type { EffectRowChoice } from "../board-layout/use-effect-row";
+import { effectRowHelper } from "@/lib/game/trigger-order";
+
+/** Headline of the "Activate an effect?" row (§6.5). */
+export const EFFECT_ROW_HEADLINE = "Activate an effect?";
 
 export interface BoardEffectModalProps {
   prompt: PromptOptions;
@@ -47,6 +52,19 @@ export interface BoardEffectModalProps {
   onToggleHidden: () => void;
   /** The staged on-board pick of a `SELECT_TARGET` prompt. */
   pick?: StagedPick | null;
+  /** The option cards of a "Choose one" prompt (OPT-1094). */
+  option?: StagedOption | null;
+  /** The "Activate an effect?" row (OPT-1096). */
+  effectRow?: EffectRowChoice | null;
+}
+
+/** What the modal needs from a "Choose one" prompt's option cards. */
+export interface StagedOption {
+  /** "select" (a cost choice) stages the pick for Confirm. */
+  mode: "click" | "select";
+  selectedId: string | null;
+  confirm: () => void;
+  clear: () => void;
 }
 
 /** What the modal needs from an on-board pick it does not own. */
@@ -160,17 +178,32 @@ export function BoardEffectModal({
   hidden,
   onToggleHidden,
   pick = null,
+  option = null,
+  effectRow = null,
 }: BoardEffectModalProps) {
+  const [typedValue, setTypedValue] = React.useState<number | null>(null);
+  if (effectRow && !effectRow.held) {
+    return (
+      <EffectRowModal
+        row={effectRow}
+        cardDb={cardDb}
+        hidden={hidden}
+        onToggleHidden={onToggleHidden}
+      />
+    );
+  }
   const source = effectModalSource(prompt);
   const origin = effectModalOrigin({
     prompt,
     cardDb,
     opponentSource: isOpponentCard(source?.instanceId, myIndex, me, opp),
-    cost: "actionLabel" in prompt && prompt.actionLabel === "Pay Cost",
+    cost:
+      ("actionLabel" in prompt && prompt.actionLabel === "Pay Cost") ||
+      option?.mode === "select",
   });
+  const costOption = option?.mode === "select" ? option : null;
   const isPick = prompt.promptType === "SELECT_TARGET" && !!pick;
   const numbers = numberOptions(prompt);
-  const [typedValue, setTypedValue] = React.useState<number | null>(null);
   const useInput = !!numbers && numbers.length > MAX_NUMBER_BUTTONS;
   const choose = (id: string) =>
     onAction({ type: "PLAYER_CHOICE", choiceId: id });
@@ -180,12 +213,29 @@ export function BoardEffectModal({
   const confirmTyped = () => {
     if (typedChoice) choose(typedChoice.id);
   };
-  const actions = useInput
-    ? bindPromptButtons(
-        [{ word: "Confirm", primary: true, disabled: !typedChoice }],
-        { Confirm: confirmTyped }
-      )
-    : effectModalActions(prompt, onAction, pick);
+  let actions: EffectModalAction[];
+  if (useInput) {
+    actions = bindPromptButtons(
+      [{ word: "Confirm", primary: true, disabled: !typedChoice }],
+      { Confirm: confirmTyped }
+    );
+  } else if (costOption) {
+    // "Choose a cost to pay": select an option card, then Confirm (§3).
+    // The engine has no way to decline a cost choice, so no Skip.
+    actions = bindPromptButtons(
+      [
+        {
+          word: "Confirm",
+          primary: true,
+          disabled: costOption.selectedId === null,
+        },
+      ],
+      { Confirm: costOption.confirm }
+    );
+  } else {
+    // "Choose one between effects" commits on the card itself.
+    actions = effectModalActions(prompt, onAction, pick);
+  }
 
   let body: React.ReactNode = null;
   if (numbers && useInput) {
@@ -234,6 +284,62 @@ export function BoardEffectModal({
       reset={
         isPick && pick
           ? { onReset: pick.clear, disabled: pick.selectedCount === 0 }
+          : costOption
+            ? {
+                onReset: costOption.clear,
+                disabled: costOption.selectedId === null,
+              }
+            : undefined
+      }
+    />
+  );
+}
+
+/**
+ * The modal over an "Activate an effect?" row (§6.5): no source preview, the
+ * eyebrow names the event, and the helper line counts the required effects
+ * left. Confirm commits an effect with a cost; Skip, offered once no required
+ * effect is left, declines everything left.
+ */
+function EffectRowModal({
+  row: choice,
+  cardDb,
+  hidden,
+  onToggleHidden,
+}: {
+  row: EffectRowChoice;
+  cardDb: CardDb;
+  hidden: boolean;
+  onToggleHidden: () => void;
+}) {
+  const { row } = choice;
+  const buttons: PromptButton[] = [];
+  if (row.canSkip) buttons.push({ word: "Skip", primary: false, disabled: false });
+  buttons.push({
+    word: "Confirm",
+    primary: true,
+    disabled: choice.selectedChoiceId === null,
+  });
+  return (
+    <EffectModal
+      cardDb={cardDb}
+      source={null}
+      origin={{
+        label: row.eventLabel ?? "Several effects",
+        opponent: false,
+        cost: false,
+      }}
+      headline={EFFECT_ROW_HEADLINE}
+      helper={effectRowHelper(row)}
+      actions={bindPromptButtons(buttons, {
+        Skip: choice.skip,
+        Confirm: choice.confirm,
+      })}
+      hidden={hidden}
+      onToggleHidden={onToggleHidden}
+      reset={
+        choice.selectedChoiceId !== null
+          ? { onReset: choice.clear }
           : undefined
       }
     />
