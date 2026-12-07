@@ -31,7 +31,18 @@ export interface TargetSelectionModel {
   selectedCount: number;
   countLabel: string;
   aggregateLabel: string | null;
+  /** Running total for a pick with a total limit (OPT-1113). */
+  aggregateTotal: AggregateTotal | null;
   canConfirm: boolean;
+}
+
+export interface AggregateTotal {
+  property: "power" | "cost";
+  operator: "<=" | ">=" | "==";
+  current: number;
+  limit: number;
+  /** The staged total satisfies the limit. */
+  met: boolean;
 }
 
 function canAssignDualTargets(
@@ -105,13 +116,23 @@ export function collectVisiblePickCards(
   return cards;
 }
 
-/** Cost-area DON!! of both players. DON!! given to a card is not a separate
- *  target and stays out of this list. */
+/** DON!! of both players a prompt can name by id: the cost area, and DON!!
+ *  given to a Leader or Character, which are picked where they sit under
+ *  their card (Prompt Spec §8). */
 export function collectBattlefieldDon(
   me: PlayerState | null,
   opp: PlayerState | null
 ): DonInstance[] {
-  return [me, opp].flatMap((player) => player?.donCostArea ?? []);
+  return [me, opp].flatMap((player) =>
+    player
+      ? [
+          ...player.donCostArea,
+          ...[player.leader, ...player.characters].flatMap(
+            (card) => card?.attachedDon ?? []
+          ),
+        ]
+      : []
+  );
 }
 
 /**
@@ -326,6 +347,15 @@ export function buildTargetSelectionModel(
     countLabel: countLabel(prompt),
     aggregateLabel: prompt.aggregateConstraint
       ? `Total ${prompt.aggregateConstraint.property}: ${aggregateSum} ${prompt.aggregateConstraint.operator} ${prompt.aggregateConstraint.value}`
+      : null,
+    aggregateTotal: prompt.aggregateConstraint
+      ? {
+          property: prompt.aggregateConstraint.property,
+          operator: prompt.aggregateConstraint.operator,
+          current: aggregateSum,
+          limit: prompt.aggregateConstraint.value,
+          met: aggregateOk,
+        }
       : null,
     canConfirm: selectionIsValid && withinCount && aggregateOk && dualTargetsOk,
   };

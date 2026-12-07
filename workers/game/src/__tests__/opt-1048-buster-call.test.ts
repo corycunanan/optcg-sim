@@ -69,6 +69,8 @@ describe("OPT-1048 — OP18-117 Buster Call", () => {
     const valid = options?.promptType === "SELECT_TARGET" ? options.validTargets : [];
     expect(valid).toEqual(expect.arrayContaining([fromDeck.instanceId, fromTrash.instanceId]));
     expect(valid).not.toContain(notVice.instanceId);
+    // OPT-1100: the unique-names rule reaches the client so it can dim same-name cards.
+    expect(options?.promptType === "SELECT_TARGET" ? options.uniquenessConstraint : undefined).toEqual({ field: "name" });
     f.r.select([fromDeck.instanceId, fromTrash.instanceId]);
 
     expect(f.r.state.pendingPrompt).toBeNull();
