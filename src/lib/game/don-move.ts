@@ -183,3 +183,45 @@ export function donMoveKey(prompt: RedistributeDonPrompt): string {
     prompt.maxTransfers,
   ].join("|");
 }
+
+/**
+ * Drag is the second path (Prompt Spec §8, OPT-1107): it moves exactly one
+ * DON!! and commits on drop, so it is offered only when one DON!! and one
+ * recipient fully answer the prompt. A move of up to 2 or more is staged by
+ * clicking instead, so a drop never cuts it short.
+ */
+export function donMoveDragAllowed(
+  prompt: RedistributeDonPrompt | null,
+  state: DonMoveState,
+): boolean {
+  return !!prompt && prompt.maxTransfers === 1 && state.step === "pick-don";
+}
+
+/** The cards a dragged DON!! may drop on: every valid recipient but its own
+ * card. */
+export function donMoveDropTargets(
+  prompt: RedistributeDonPrompt,
+  me: PlayerState | null,
+  donId: string,
+): Set<string> {
+  const host = movableDon(prompt, me).get(donId);
+  if (!host) return new Set();
+  return new Set(prompt.validTargetCardIds.filter((id) => id !== host));
+}
+
+/** The answer a drop commits, or null when the drop is not a legal move. */
+export function donMoveDropAction(
+  prompt: RedistributeDonPrompt,
+  me: PlayerState | null,
+  donId: string,
+  toCardId: string,
+): Extract<GameAction, { type: "REDISTRIBUTE_DON" }> | null {
+  const host = movableDon(prompt, me).get(donId);
+  if (!host || !donMoveDropTargets(prompt, me, donId).has(toCardId)) return null;
+  return {
+    type: "REDISTRIBUTE_DON",
+    transfers: [
+      { fromCardInstanceId: host, donInstanceId: donId, toCardInstanceId: toCardId },
+    ],
+  };
+}

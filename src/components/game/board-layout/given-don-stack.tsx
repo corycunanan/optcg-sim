@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useState } from "react";
+import { useDndContext, useDraggable } from "@dnd-kit/core";
 import { motion, useReducedMotion } from "motion/react";
 import type { DonInstance } from "@shared/game-types";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,7 @@ import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 import { givenDonLayout } from "@/lib/game/given-don-layout";
 import { Card } from "../card";
 import { CARD_TOOLTIP_DELAY_MS } from "../use-card-tooltip";
-import { DEFAULT_DON_IMG } from "./constants";
+import { DEFAULT_DON_IMG, type RedistributeDonDrag } from "./constants";
 
 const FILL = { width: "100%", height: "100%" } as const;
 
@@ -38,6 +39,7 @@ export const GivenDonStack = React.memo(function GivenDonStack({
   selectionById,
   onToggle,
   previewCount = 0,
+  dragHostId,
 }: {
   /** The DON!! shown, in order. */
   don: readonly DonInstance[];
@@ -52,8 +54,16 @@ export const GivenDonStack = React.memo(function GivenDonStack({
   /** The last `previewCount` DON!! are a preview of a move not yet
    * confirmed (OPT-1106), drawn translucent. */
   previewCount?: number;
+  /** Set when each DON!! can be dragged onto a recipient (OPT-1107): the
+   * card they sit under. */
+  dragHostId?: string;
 }) {
   const reducedMotion = useReducedMotion();
+  // The held DON!! leaves its place: the one under the pointer is the card
+  // itself, not a copy beside a stand-in.
+  const { active } = useDndContext();
+  const heldData = active?.data.current as Partial<RedistributeDonDrag> | undefined;
+  const heldDonId = heldData?.type === "redistribute-don" ? heldData.don?.instanceId : undefined;
   const [open, setOpen] = useState(false);
   const openFromHold = useCallback(() => setOpen(true), []);
   const hold = usePressAndHold(openFromHold);
@@ -91,6 +101,7 @@ export const GivenDonStack = React.memo(function GivenDonStack({
               "absolute transition-opacity duration-150",
               selection?.disabledReason && "opacity-30 saturate-30",
               i >= count - previewCount && "opacity-60",
+              d.instanceId === heldDonId && "opacity-0",
             )}
             style={{
               left: box.left,
@@ -151,6 +162,7 @@ export const GivenDonStack = React.memo(function GivenDonStack({
                     peekWidth={layout.peek.width}
                     selection={selection}
                     onToggle={onToggle}
+                    dragHostId={dragHostId}
                   />
                 );
               })}
@@ -187,6 +199,7 @@ function GivenDonHit({
   peekWidth,
   selection,
   onToggle,
+  dragHostId,
 }: {
   don: DonInstance;
   index: number;
@@ -196,11 +209,27 @@ function GivenDonHit({
   peekWidth: number;
   selection: TargetCardSelectionState;
   onToggle?: (donInstanceId: string) => void;
+  dragHostId?: string;
 }) {
   const disabledReason = selection.disabledReason;
   const toggle = disabledReason ? undefined : () => onToggle?.(don.instanceId);
+  // Drag is the second path (Prompt Spec §8): one DON!! onto one recipient,
+  // committed on drop. A click still stages it.
+  const { setNodeRef, listeners, isDragging } = useDraggable({
+    id: `given-don-${don.instanceId}`,
+    data: dragHostId
+      ? ({
+          type: "redistribute-don",
+          don,
+          fromCardInstanceId: dragHostId,
+        } satisfies RedistributeDonDrag)
+      : undefined,
+    disabled: !dragHostId,
+  });
   return (
     <div
+      ref={setNodeRef}
+      data-given-don-draggable={dragHostId ? "" : undefined}
       role="button"
       tabIndex={disabledReason ? -1 : 0}
       data-target-selection=""
@@ -218,7 +247,10 @@ function GivenDonHit({
         .join(". ")}
       aria-pressed={selection.selected}
       aria-disabled={disabledReason ? true : undefined}
-      onPointerDown={(event) => event.stopPropagation()}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        listeners?.onPointerDown?.(event);
+      }}
       onClick={(event) => {
         event.stopPropagation();
         toggle?.();
@@ -231,7 +263,8 @@ function GivenDonHit({
       }}
       className={cn(
         "absolute rounded-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gb-signal-eligible",
-        toggle ? "cursor-pointer" : "cursor-default",
+        dragHostId ? "touch-none cursor-grab" : toggle ? "cursor-pointer" : "cursor-default",
+        isDragging && "cursor-grabbing",
       )}
       style={{
         left: 0,

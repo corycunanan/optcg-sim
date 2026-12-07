@@ -80,7 +80,6 @@ import { SpotlightOverlay } from "../spotlight-overlay";
 import { useBoardDragState } from "./use-board-drag-state";
 import { BoardDragOverlay } from "./board-drag-overlay";
 import { useBoardModalRouting } from "./use-board-modal-routing";
-import { useRedistributionState } from "./use-redistribution-state";
 import { mergeDonCountAdjustments } from "./don-count-adjustments";
 import { BoardEffectModal } from "../effect-modal/board-effect-modal";
 import { usesEffectModal } from "@/lib/game/effect-modal";
@@ -300,7 +299,17 @@ function BoardLayoutInner({
     ? undefined
     : donMove.model?.previewByCard;
 
-  const redistribution = useRedistributionState(boardPrompt);
+  // Drag a single given DON!! onto a recipient (OPT-1107): offered only
+  // while one DON!! and one recipient answer the move.
+  const { drop: dropDonMove, dragAllowed: donMoveDragAllowed } = donMove;
+  // `donMoveDragEnabled` is the prompt-answering drag: any board-input lock
+  // taken while a prompt is open must leave it on (see `isPromptAnswerDrag`).
+  const donMoveDragEnabled =
+    !spectatorMode && donMoveActive && donMoveDragAllowed && !modalRouting.isPromptHidden;
+  const onRedistributeDrop = useCallback(
+    (_fromCardId: string, donId: string, toCardId: string) => dropDonMove(donId, toCardId),
+    [dropDonMove],
+  );
 
   /* ── Derived state from extracted hooks ───────────────────────────── */
 
@@ -324,17 +333,30 @@ function BoardLayoutInner({
     cardDb,
     battle: bs.battle,
     onAction: dispatchBoardAction,
-    onRedistributeDrop: redistribution.handleDrop,
+    onRedistributeDrop,
     onHandReorder: reorderPlayerHand,
+    // A prompt response by drag (OPT-1107) is still a response, so it works
+    // where only responses are accepted.
     disabled:
-      dndDisabled ||
+      (dndDisabled && !donMoveDragEnabled) ||
       modalRouting.targetSelectionActive ||
       modalRouting.donPickActive ||
-      donMoveActive ||
+      (donMoveActive && !donMoveDragEnabled) ||
       boardBlocked,
     boardScale,
     outerScale,
   });
+
+  // While a given DON!! is held, only its valid recipients light up.
+  const { dropTargetsFor: donMoveDropTargetsFor } = donMove;
+  const heldDonId =
+    donMoveDragEnabled && drag.activeDrag?.type === "redistribute-don"
+      ? drag.activeDrag.don.instanceId
+      : null;
+  const donDropTargetIds = useMemo(
+    () => (heldDonId ? donMoveDropTargetsFor(heldDonId) : null),
+    [donMoveDropTargetsFor, heldDonId],
+  );
 
   const reducedMotion = useReducedMotion();
 
@@ -489,16 +511,11 @@ function BoardLayoutInner({
   );
 
   const mergedDonCountAdjustments = useMemo(() => {
-    const inFlight = mergeDonCountAdjustments(
+    return mergeDonCountAdjustments(
       inFlightDonAdjustByCard,
       refreshWave.donCountAdjustments,
     );
-    return mergeDonCountAdjustments(
-      redistribution.donCountAdjustments,
-      inFlight,
-    );
   }, [
-    redistribution.donCountAdjustments,
     inFlightDonAdjustByCard,
     refreshWave.donCountAdjustments,
   ]);
@@ -718,6 +735,8 @@ function BoardLayoutInner({
             onAction={dispatchBoardAction}
             onPreviewZone={modalRouting.openZonePreview}
             previewDonCountByCard={previewDonCountByCard}
+            givenDonDraggable={donMoveDragEnabled}
+            donDropTargetIds={donDropTargetIds}
             donCountAdjustments={mergedDonCountAdjustments}
             attackerInstanceId={attackerInstanceId}
             attackerCard={attackerCard}

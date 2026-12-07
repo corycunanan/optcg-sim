@@ -111,8 +111,7 @@ export function givenDonGroupShift(
 }
 
 /**
- * The DON!! drawn under a card right now. DON!! staged to move away
- * (`pendingIds`) are left out; a negative `adjust` holds back DON!! still
+ * The DON!! drawn under a card right now. A negative `adjust` holds back DON!! still
  * flying in, and a positive one keeps DON!! the state has already returned
  * (a Refresh Phase return still under way) as stand-ins with stable ids.
  */
@@ -120,10 +119,10 @@ export function displayedGivenDon<T extends { instanceId: string }>(
   hostInstanceId: string,
   attached: readonly T[],
   adjust = 0,
-  pendingIds?: ReadonlySet<string>,
 ): Array<T | { instanceId: string; state: "ACTIVE"; attachedTo: string }> {
-  const shown: Array<T | { instanceId: string; state: "ACTIVE"; attachedTo: string }> =
-    pendingIds ? attached.filter((d) => !pendingIds.has(d.instanceId)) : [...attached];
+  const shown: Array<T | { instanceId: string; state: "ACTIVE"; attachedTo: string }> = [
+    ...attached,
+  ];
   if (adjust < 0) return shown.slice(0, Math.max(0, shown.length + adjust));
   for (let i = 0; i < adjust; i++) {
     shown.push({

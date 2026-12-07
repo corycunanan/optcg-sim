@@ -60,10 +60,6 @@ describe("group rotation and shift", () => {
 describe("displayedGivenDon", () => {
   const attached = [don("a"), don("b"), don("c")];
 
-  it("leaves out DON!! staged to move away", () => {
-    expect(displayedGivenDon("host", attached, 0, new Set(["b"])).map((d) => d.instanceId)).toEqual(["a", "c"]);
-  });
-
   it("holds back DON!! still flying in", () => {
     expect(displayedGivenDon("host", attached, -2).map((d) => d.instanceId)).toEqual(["a"]);
   });

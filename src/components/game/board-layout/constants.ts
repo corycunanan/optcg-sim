@@ -76,6 +76,15 @@ export interface RedistributeDonDrag {
 
 export type DragPayload = HandCardDrag | ActiveDonDrag | AttackerDrag | RedistributeDonDrag;
 
+/**
+ * Drags that answer the open prompt rather than start a new action: a given
+ * DON!! dropped on a recipient answers REDISTRIBUTE_DON (OPT-1107). A lock on
+ * board input while a prompt is open must exempt these.
+ */
+export function isPromptAnswerDrag(type: DragPayload["type"] | null | undefined): boolean {
+  return type === "redistribute-don";
+}
+
 /* ─── Top-center effect modal (docs/design/PROMPT-SPEC.md §2) ─────── */
 
 /** Board px values from the consolidated prompt mock, whose board frame puts

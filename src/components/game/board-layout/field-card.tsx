@@ -17,10 +17,9 @@ import {
   pickIneligibleOpacity,
 } from "@/lib/motion";
 import { Card } from "../card";
-import { SQUARE, type AttackerDrag, type RedistributeDonDrag } from "./constants";
+import { SQUARE, type AttackerDrag } from "./constants";
 import { CardActionMenuContent } from "../card-action-menu";
 import { DropOverlay } from "./drop-zones";
-import { DonCard } from "./don-zone";
 import { GivenDonStack } from "./given-don-stack";
 import { stateToMotionConfig } from "../card/state-presets";
 import {
@@ -68,7 +67,7 @@ function GivenDonGroup({
   cardState,
   mirrored,
   donAdjust,
-  pendingDonIds,
+  draggable,
   donArtUrl,
   selectionById,
   onToggle,
@@ -81,7 +80,8 @@ function GivenDonGroup({
   cardState: Parameters<typeof stateToMotionConfig>[0];
   mirrored: boolean;
   donAdjust?: number;
-  pendingDonIds?: ReadonlySet<string>;
+  /** Each given DON!! can be dragged onto a recipient (OPT-1107). */
+  draggable?: boolean;
   donArtUrl?: string | null;
   selectionById?: ReadonlyMap<string, TargetCardSelectionState>;
   onToggle?: (donInstanceId: string) => void;
@@ -95,7 +95,6 @@ function GivenDonGroup({
     card.instanceId,
     card.attachedDon,
     donAdjust,
-    pendingDonIds,
   );
   const preview = Array.from({ length: previewCount }, (_, i) => ({
     instanceId: `${card.instanceId}:preview-don:${i}`,
@@ -123,6 +122,7 @@ function GivenDonGroup({
         selectionById={selectionById}
         onToggle={onToggle}
         previewCount={previewCount}
+        dragHostId={draggable ? card.instanceId : undefined}
       />
       {children}
     </motion.div>
@@ -165,9 +165,9 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   boardFull,
   style,
   animationDelay,
-  redistributeSource,
+  donDropTarget,
   donArtUrl,
-  pendingTransferDonIds,
+  givenDonDraggable,
   donCountAdjust,
   entering,
   arrivalPending,
@@ -216,9 +216,11 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   boardFull?: boolean;
   style: React.CSSProperties;
   animationDelay?: number;
-  redistributeSource?: boolean;
+  /** A held given DON!! may drop on this card (OPT-1107). */
+  donDropTarget?: boolean;
   donArtUrl?: string | null;
-  pendingTransferDonIds?: Set<string>;
+  /** This card's given DON!! can be dragged one at a time (OPT-1107). */
+  givenDonDraggable?: boolean;
   donCountAdjust?: number;
   /** If true, plays a one-shot summon-entry pop on mount (OPT-274). Parent
    *  (PlayerField) only sets this for instanceIds that weren't in the
@@ -272,28 +274,12 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
     disabled: !canAttack || inputSuppressed || !!targetSelection,
   });
 
-  const acceptsDon = activeDragType === "active-don" || activeDragType === "redistribute-don";
+  // A cost-area DON!! may be given to any of the player's cards; a held
+  // given DON!! lights only the recipients its move allows (OPT-1107).
+  const acceptsDon =
+    activeDragType === "active-don" ||
+    (activeDragType === "redistribute-don" && !!donDropTarget);
 
-  const firstDon = pendingTransferDonIds
-    ? card.attachedDon.find((d) => !pendingTransferDonIds.has(d.instanceId))
-    : card.attachedDon[0];
-  const canRedistribute = !!redistributeSource && !!firstDon;
-  const {
-    attributes: donAttributes,
-    listeners: donListeners,
-    setNodeRef: setDonDragRef,
-    isDragging: isDonDragging,
-  } = useDraggable({
-    id: `redistribute-don-${card.instanceId}`,
-    data: firstDon
-      ? ({
-          type: "redistribute-don",
-          don: firstDon,
-          fromCardInstanceId: card.instanceId,
-        } satisfies RedistributeDonDrag)
-      : undefined,
-    disabled: !canRedistribute,
-  });
   const acceptsCounter = !!counterTarget && activeDragType === "hand-card";
   const acceptsEvent = !!eventDropTarget && activeDragType === "hand-card";
   const acceptsHandCard =
@@ -613,7 +599,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
             cardState={cardState}
             mirrored={false}
             donAdjust={donCountAdjust}
-            pendingDonIds={pendingTransferDonIds}
+            draggable={givenDonDraggable}
             donArtUrl={donArtUrl}
             selectionById={givenDonSelectionById}
             onToggle={onGivenDonToggle}
@@ -643,27 +629,6 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
               )}
             />
           </GivenDonGroup>
-          {canRedistribute && (
-            <div
-              ref={setDonDragRef}
-              {...donAttributes}
-              {...donListeners}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                donListeners?.onPointerDown?.(e);
-              }}
-              className={cn(
-                // Absolutely positioned and shrink-wrapping a DON `<Card>`, so
-                // its drag ring traces that card. `scale-75` is a transform and
-                // scales the ratio corner with the card, which is the point.
-                "absolute bottom-0 right-0 z-20 origin-bottom-right scale-75 touch-none cursor-grab rounded-card animate-pulse focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gb-signal-eligible",
-                isDonDragging ? "opacity-30" : "opacity-100",
-              )}
-              aria-label="Drag attached DON"
-            >
-              <DonCard donArtUrl={donArtUrl} />
-            </div>
-          )}
           {disabledReason && (
             <span id={descriptionId} className="sr-only">
               {disabledReason}

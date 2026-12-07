@@ -224,7 +224,7 @@ function DraggableDonCard({
       role="button"
       aria-label={isDragging ? "Active DON!!, dragging" : "Active DON!!, draggable"}
       data-don-instance-id={don.instanceId}
-      {...tokenMotion({ entering, flying, entryIndex, opacity: isDragging ? 0.3 : 1 })}
+      {...tokenMotion({ entering, flying, entryIndex, opacity: isDragging ? 0 : 1 })}
       style={{
         marginLeft: index > 0 ? step - DON_CARD_W : 0,
         zIndex: index,

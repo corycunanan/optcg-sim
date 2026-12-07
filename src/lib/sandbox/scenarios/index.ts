@@ -34,7 +34,10 @@ import { attachThreeDonStaggeredScenario } from "./movement/attach-3-don-stagger
 import { opponentPlayCharacterScenario } from "./movement/opponent-play-character";
 import { opponentPlayThenDrawScenario } from "./movement/opponent-play-then-draw";
 import { playCharacterSummonScenario } from "./movement/play-character-summon";
-import { redistributeDonScenario } from "./movement/redistribute-don";
+import {
+  redistributeDonDragScenario,
+  redistributeDonScenario,
+} from "./movement/redistribute-don";
 import { refreshPhaseWaveScenario } from "./movement/refresh-phase-wave";
 import { donPhaseFromDonDeckScenario } from "./movement/don-phase-from-don-deck";
 import { donReturnToDonDeckScenario } from "./movement/don-return-to-don-deck";
@@ -67,6 +70,7 @@ export const scenarios: Scenario[] = [
   attachThreeDonStaggeredScenario,
   refreshPhaseWaveScenario,
   redistributeDonScenario,
+  redistributeDonDragScenario,
   donPhaseFromDonDeckScenario,
   donReturnToDonDeckScenario,
   givenDonLayoutScenario,

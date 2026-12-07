@@ -6,6 +6,9 @@ import {
   INITIAL_DON_MOVE,
   buildDonMoveModel,
   donMoveAction,
+  donMoveDragAllowed,
+  donMoveDropAction,
+  donMoveDropTargets,
   donMoveKey,
   toggleDonMove,
   type DonMoveState,
@@ -86,7 +89,36 @@ export function useDonMove({
     if (prompt) onAction({ type: "REDISTRIBUTE_DON", transfers: [] });
   }, [onAction, prompt]);
 
-  return { prompt, state, model, toggle, clear, confirm, back, skip };
+  // One DON!! dragged onto one recipient answers a move of up to 1 on drop
+  // (OPT-1107).
+  const dragAllowed = donMoveDragAllowed(prompt, state);
+  const dropTargetsFor = useCallback(
+    (donId: string) =>
+      prompt && dragAllowed ? donMoveDropTargets(prompt, me, donId) : new Set<string>(),
+    [dragAllowed, me, prompt],
+  );
+  const drop = useCallback(
+    (donId: string, toCardId: string) => {
+      if (!prompt || !dragAllowed) return;
+      const action = donMoveDropAction(prompt, me, donId, toCardId);
+      if (action) onAction(action);
+    },
+    [dragAllowed, me, onAction, prompt],
+  );
+
+  return {
+    prompt,
+    state,
+    model,
+    toggle,
+    clear,
+    confirm,
+    back,
+    skip,
+    dragAllowed,
+    dropTargetsFor,
+    drop,
+  };
 }
 
 export type DonMove = ReturnType<typeof useDonMove>;

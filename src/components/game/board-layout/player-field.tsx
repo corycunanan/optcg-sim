@@ -74,8 +74,10 @@ interface PlayerFieldProps {
   setSelectedBlockerId: (id: string | null) => void;
   onAction: (action: GameAction) => void;
   onPreviewZone: (preview: { type: "deck" | "trash" | "life"; owner: "me" | "opp" }) => void;
-  redistributeSourceIds?: Set<string>;
-  pendingTransferDonIdsByCard?: Map<string, Set<string>>;
+  /** Given DON!! may be dragged one at a time onto a recipient (OPT-1107). */
+  givenDonDraggable?: boolean;
+  /** The cards the held given DON!! may drop on (OPT-1107). */
+  donDropTargetIds?: ReadonlySet<string> | null;
   donCountAdjustments?: Map<string, number>;
   /** DON!! previewed under a card before a move is confirmed (OPT-1106). */
   previewDonCountByCard?: ReadonlyMap<string, number>;
@@ -122,8 +124,8 @@ function PlayerFieldComponent({
   setSelectedBlockerId,
   onAction,
   onPreviewZone,
-  redistributeSourceIds,
-  pendingTransferDonIdsByCard,
+  givenDonDraggable,
+  donDropTargetIds,
   donCountAdjustments,
   previewDonCountByCard,
   attackerInstanceId,
@@ -314,9 +316,9 @@ function PlayerFieldComponent({
             slotIndex={i}
             boardFull={(me?.characters.filter(Boolean).length ?? 0) >= 5}
             animationDelay={refreshDelays?.get(char.instanceId)}
-            redistributeSource={redistributeSourceIds?.has(char.instanceId)}
+            donDropTarget={donDropTargetIds?.has(char.instanceId)}
             donArtUrl={me?.donArtUrl}
-            pendingTransferDonIds={pendingTransferDonIdsByCard?.get(char.instanceId)}
+            givenDonDraggable={givenDonDraggable}
             givenDonSelectionById={targetSelectionById}
             onGivenDonToggle={onTargetToggle}
             donCountAdjust={donCountAdjustments?.get(char.instanceId)}
@@ -378,9 +380,9 @@ function PlayerFieldComponent({
           zoneKey={zoneKey("leader")}
           style={{ position: "absolute", left: leaderLeft, top: playerLeaderTop }}
           animationDelay={refreshDelays?.get(me.leader.instanceId)}
-          redistributeSource={redistributeSourceIds?.has(me.leader.instanceId)}
+          donDropTarget={donDropTargetIds?.has(me.leader.instanceId)}
           donArtUrl={me?.donArtUrl}
-          pendingTransferDonIds={pendingTransferDonIdsByCard?.get(me.leader.instanceId)}
+          givenDonDraggable={givenDonDraggable}
           givenDonSelectionById={targetSelectionById}
           onGivenDonToggle={onTargetToggle}
           donCountAdjust={donCountAdjustments?.get(me.leader.instanceId)}

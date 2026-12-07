@@ -22,6 +22,7 @@ vi.mock("motion/react", () => ({
 
 vi.mock("@dnd-kit/core", () => ({
   useDndMonitor: vi.fn(),
+  useDndContext: () => ({ active: null }),
   useDraggable: () => ({
     attributes: {},
     listeners: undefined,
@@ -344,35 +345,6 @@ describe("field vs stage ring silhouette", () => {
     expect(wrapper.props.className).not.toContain("rounded-card");
     expect(wrapper.props.style).toMatchObject({ width: SQUARE, height: SQUARE });
   });
-
-  // The attached-DON drag handle shrink-wraps a DON `<Card>`, so its ring
-  // traces that card even though it sits inside the square wrapper above.
-  it("draws the attached-DON drag ring on the card silhouette", () => {
-    act(() => {
-      renderer = create(
-        <PlayerFieldCard
-          card={{
-            ...card,
-            attachedDon: [
-              { instanceId: "don-1", state: "ACTIVE", attachedTo: card.instanceId },
-            ],
-          }}
-          cardDb={{}}
-          activeDragType={null}
-          canAttack={false}
-          redistributeSource
-          style={{ position: "absolute", left: 0, top: 0 }}
-        />,
-      );
-    });
-
-    const handle = renderer!.root.findByProps({
-      "aria-label": "Drag attached DON",
-    });
-
-    expect(handle.props.className).toContain("rounded-card");
-    expect(handle.props.className).not.toMatch(CHROME_RADIUS);
-  });
 });
 
 describe("target-selection response-only keyboard contract", () => {
@@ -635,5 +607,22 @@ describe("given DON!! under a card (OPT-1084)", () => {
     const slot = root.findAll((n) => n.props.role === "button" && typeof n.props.onClick === "function" && n.props["aria-label"]?.includes("pick one of its DON!!"))[0];
     act(() => slot.props.onClick());
     expect(onGivenDonToggle).toHaveBeenLastCalledWith("d1");
+  });
+
+  it("lets each given DON!! be dragged only when the move allows it", () => {
+    const byId = new Map<string, TargetCardSelectionState>(
+      ["d1", "d2", "d3"].map((id) => [
+        id,
+        { selected: false, eligible: true, disabledReason: null },
+      ]),
+    );
+    const still = renderHost({ givenDonSelectionById: byId, onGivenDonToggle: vi.fn() });
+    expect(still.findAllByProps({ "data-given-don-draggable": "" })).toHaveLength(0);
+    const drag = renderHost({
+      givenDonSelectionById: byId,
+      onGivenDonToggle: vi.fn(),
+      givenDonDraggable: true,
+    });
+    expect(drag.findAllByProps({ "data-given-don-draggable": "" })).toHaveLength(3);
   });
 });

@@ -5,6 +5,9 @@ import {
   buildDonMoveModel,
   donMoveAction,
   donMoveCopy,
+  donMoveDragAllowed,
+  donMoveDropAction,
+  donMoveDropTargets,
   movableDon,
   toggleDonMove,
   type RedistributeDonPrompt,
@@ -93,5 +96,26 @@ describe("moving given DON!!", () => {
     expect(donMoveCopy(prompt, "pick-character", "Select 1 from your Characters").helper).toBe(
       "Select 1 from your Characters",
     );
+  });
+
+  it("offers a drag only when one DON!! and one recipient answer the move", () => {
+    const one = { ...prompt, maxTransfers: 1 };
+    expect(donMoveDragAllowed(prompt, INITIAL_DON_MOVE)).toBe(false);
+    expect(donMoveDragAllowed(one, INITIAL_DON_MOVE)).toBe(true);
+    expect(
+      donMoveDragAllowed(one, { step: "pick-character", donIds: ["l1"], targetId: null }),
+    ).toBe(false);
+  });
+
+  it("commits one transfer on a drop onto a recipient other than its own card", () => {
+    const one = { ...prompt, maxTransfers: 1 };
+    expect([...donMoveDropTargets(one, me, "z1")]).toEqual(["nami"]);
+    expect(donMoveDropAction(one, me, "z1", "nami")).toEqual({
+      type: "REDISTRIBUTE_DON",
+      transfers: [{ fromCardInstanceId: "zoro", donInstanceId: "z1", toCardInstanceId: "nami" }],
+    });
+    expect(donMoveDropAction(one, me, "z1", "zoro")).toBeNull();
+    expect(donMoveDropAction(one, me, "z1", "leader")).toBeNull();
+    expect(donMoveDropAction(one, me, "nope", "nami")).toBeNull();
   });
 });
