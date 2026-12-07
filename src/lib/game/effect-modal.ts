@@ -11,6 +11,8 @@ import {
   classifyPlayerChoice,
   type PlayerChoiceKind,
 } from "./player-choice";
+import { CHOOSE_COST_HEADLINE, CHOOSE_ONE_HEADLINE } from "./choice-options";
+import { triggerOrderOf } from "./trigger-order";
 
 /**
  * Presentation rules for the top-center effect modal
@@ -27,14 +29,18 @@ const EFFECT_MODAL_PROMPT_TYPES: ReadonlySet<PromptOptions["promptType"]> =
 /** `PLAYER_CHOICE` kinds answered in the modal (OPT-777). */
 const EFFECT_MODAL_CHOICE_KINDS: ReadonlySet<PlayerChoiceKind> = new Set<
   PlayerChoiceKind
->(["binary", "number"]);
+>(["binary", "number", "choose-effect", "choose-cost"]);
 
 export function usesEffectModal(
   prompt: PromptOptions | null | undefined
 ): boolean {
   if (!prompt) return false;
   if (prompt.promptType === "PLAYER_CHOICE") {
-    return EFFECT_MODAL_CHOICE_KINDS.has(classifyPlayerChoice(prompt));
+    const kind = classifyPlayerChoice(prompt);
+    // The "Activate an effect?" row needs the worker's per-effect details
+    // (OPT-1108); without them the ordering keeps the old dialog.
+    if (kind === "trigger-order") return !!triggerOrderOf(prompt);
+    return EFFECT_MODAL_CHOICE_KINDS.has(kind);
   }
   return EFFECT_MODAL_PROMPT_TYPES.has(prompt.promptType);
 }
@@ -154,6 +160,8 @@ export function effectModalHeadline(
       if (kind === "binary" || kind === "number") {
         return buttonChoiceCopy(prompt, kind).headline;
       }
+      if (kind === "choose-effect") return CHOOSE_ONE_HEADLINE;
+      if (kind === "choose-cost") return CHOOSE_COST_HEADLINE;
       return "Choose an option";
     }
     case "SELECT_TARGET": {
@@ -254,6 +262,8 @@ export function effectModalEffectText(
     if (kind === "binary" || kind === "number") {
       return buttonChoiceCopy(prompt, kind).effectText;
     }
+    // A cost choice's sentence is the headline itself.
+    if (kind === "choose-cost") return undefined;
   }
   const text =
     "effectDescription" in prompt ? prompt.effectDescription : undefined;

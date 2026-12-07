@@ -40,6 +40,7 @@ import { donPhaseFromDonDeckScenario } from "./movement/don-phase-from-don-deck"
 import { donReturnToDonDeckScenario } from "./movement/don-return-to-don-deck";
 import { playCharacterRestedScenario } from "./playground/play-character-rested";
 import { playCharacterScenario } from "./playground/play-character";
+import { playCharacterFullAreaScenario } from "./playground/play-character-full-area";
 import { playEventTransformScenario } from "./playground/play-event-transform";
 import { arrangeTopFourScenario } from "./prompts/arrange-top-4";
 import { donIdentityFixedScenario, donIdentityVariableScenario, donIdentityLongLabelsScenario, donIdentityDuplicateHostsScenario, donIdentityDuplicateFallbackScenario } from "./prompts/don-identity-return";
@@ -50,11 +51,17 @@ import {
   playerChoiceNumberScenario,
   playerChoiceTopBottomScenario,
 } from "./prompts/player-choice-buttons";
+import {
+  playerChoiceChooseCostScenario,
+  playerChoiceChooseOneScenario,
+} from "./prompts/player-choice-options";
+import { activateEffectRowScenario } from "./prompts/activate-effect-row";
 import { selectTargetScenario } from "./prompts/select-target";
 
 export const scenarios: Scenario[] = [
   playCharacterScenario,
   playCharacterRestedScenario,
+  playCharacterFullAreaScenario,
   playEventTransformScenario,
   drawOneScenario,
   drawTwoScenario,
@@ -94,6 +101,9 @@ export const scenarios: Scenario[] = [
   playerChoiceThreeOptionsScenario,
   playerChoiceTopBottomScenario,
   playerChoiceNumberScenario,
+  playerChoiceChooseOneScenario,
+  playerChoiceChooseCostScenario,
+  activateEffectRowScenario,
   donIdentityFixedScenario,
   donIdentityVariableScenario,
   donIdentityLongLabelsScenario,
