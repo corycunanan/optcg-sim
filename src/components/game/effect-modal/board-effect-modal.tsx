@@ -33,6 +33,7 @@ import {
   type EffectModalChoice,
 } from "./effect-modal";
 import { NumberChoiceInput, NumberChoiceRow } from "./number-choice";
+import { donMoveCopy } from "@/lib/game/don-move";
 import type { EffectRowChoice } from "../board-layout/use-effect-row";
 import { effectRowHelper } from "@/lib/game/trigger-order";
 
@@ -52,6 +53,11 @@ export interface BoardEffectModalProps {
   onToggleHidden: () => void;
   /** The staged on-board pick of a `SELECT_TARGET` prompt. */
   pick?: StagedPick | null;
+  /** The staged on-board DON!! pick of a DON!! `PLAYER_CHOICE` prompt
+   * (Prompt Spec §8). */
+  donPick?: StagedDonPick | null;
+  /** The two-step "move given DON!!" prompt (Prompt Spec §8, OPT-1106). */
+  donMove?: StagedDonMove | null;
   /** The option cards of a "Choose one" prompt (OPT-1094). */
   option?: StagedOption | null;
   /** The "Activate an effect?" row (OPT-1096). */
@@ -65,6 +71,23 @@ export interface StagedOption {
   selectedId: string | null;
   confirm: () => void;
   clear: () => void;
+}
+
+/** A staged DON!! move: step 1 stages given DON!!, step 2 the recipient. */
+export interface StagedDonMove extends StagedPick {
+  step: "pick-don" | "pick-character";
+  back: () => void;
+}
+
+/** A staged DON!! pick: the copy and count rules come with it, because the
+ * prompt itself is a list of named choices. */
+export interface StagedDonPick extends StagedPick {
+  headline: string;
+  helper: string;
+  countMin: number;
+  countMax: number;
+  /** The prompt accepts Skip. */
+  skippable: boolean;
 }
 
 /** What the modal needs from an on-board pick it does not own. */
@@ -98,9 +121,46 @@ export function bindPromptButtons(
 export function effectModalActions(
   prompt: PromptOptions,
   onAction: (action: GameAction) => void,
-  pick?: StagedPick | null
+  pick?: StagedPick | null,
+  donPick?: StagedDonPick | null,
+  donMove?: StagedDonMove | null
 ): EffectModalAction[] {
   switch (prompt.promptType) {
+    case "REDISTRIBUTE_DON":
+      if (!donMove) return [];
+      return bindPromptButtons(
+        donMove.step === "pick-don"
+          ? promptButtons({
+              kind: "pick",
+              countMin: 0,
+              countMax: prompt.maxTransfers,
+              selectedCount: donMove.selectedCount,
+              selectionLegal: donMove.canConfirm,
+            })
+          : promptButtons({
+              kind: "pick",
+              countMin: 1,
+              countMax: 1,
+              selectedCount: donMove.selectedCount,
+              selectionLegal: donMove.canConfirm,
+              canGoBack: true,
+            }),
+        { Confirm: donMove.confirm, Skip: donMove.skip, Back: donMove.back }
+      );
+    case "PLAYER_CHOICE":
+      if (!donPick) return [];
+      return bindPromptButtons(
+        promptButtons({
+          kind: "pick",
+          // Choosing no DON!! is Skip, never an empty Confirm (§4).
+          countMin: Math.max(1, donPick.countMin),
+          countMax: donPick.countMax,
+          selectedCount: donPick.selectedCount,
+          selectionLegal: donPick.canConfirm,
+          optional: donPick.skippable,
+        }),
+        { Confirm: donPick.confirm, Skip: donPick.skip }
+      );
     case "SELECT_TARGET":
       if (!pick) return [];
       return bindPromptButtons(
@@ -178,6 +238,8 @@ export function BoardEffectModal({
   hidden,
   onToggleHidden,
   pick = null,
+  donPick = null,
+  donMove = null,
   option = null,
   effectRow = null,
 }: BoardEffectModalProps) {
@@ -203,6 +265,21 @@ export function BoardEffectModal({
   });
   const costOption = option?.mode === "select" ? option : null;
   const isPick = prompt.promptType === "SELECT_TARGET" && !!pick;
+  const isDonPick = prompt.promptType === "PLAYER_CHOICE" && !!donPick;
+  const isDonMove = prompt.promptType === "REDISTRIBUTE_DON" && !!donMove;
+  const staged = isPick ? pick : isDonPick ? donPick : isDonMove ? donMove : null;
+  const moveCopy =
+    isDonMove && donMove && prompt.promptType === "REDISTRIBUTE_DON"
+      ? donMoveCopy(
+          prompt,
+          donMove.step,
+          pickHelperLine(
+            { countMin: 1, countMax: 1, validTargets: prompt.validTargetCardIds },
+            me,
+            opp
+          )
+        )
+      : null;
   const numbers = numberOptions(prompt);
   const useInput = !!numbers && numbers.length > MAX_NUMBER_BUTTONS;
   const choose = (id: string) =>
@@ -234,7 +311,7 @@ export function BoardEffectModal({
     );
   } else {
     // "Choose one between effects" commits on the card itself.
-    actions = effectModalActions(prompt, onAction, pick);
+    actions = effectModalActions(prompt, onAction, pick, donPick, donMove);
   }
 
   let body: React.ReactNode = null;
@@ -261,12 +338,22 @@ export function BoardEffectModal({
       cardDb={cardDb}
       source={source}
       origin={origin}
-      headline={effectModalHeadline(prompt, cardDb)}
+      headline={
+        moveCopy
+          ? moveCopy.headline
+          : isDonPick && donPick
+            ? donPick.headline
+            : effectModalHeadline(prompt, cardDb)
+      }
       effectText={effectModalEffectText(prompt)}
       helper={
         isPick && prompt.promptType === "SELECT_TARGET"
           ? pickHelperLine(prompt, me, opp)
-          : undefined
+          : isDonPick && donPick
+            ? donPick.helper
+            : moveCopy
+              ? moveCopy.helper
+              : undefined
       }
       helperTotal={
         isPick && pick?.aggregateTotal
@@ -277,13 +364,13 @@ export function BoardEffectModal({
           : undefined
       }
       actions={actions}
-      choices={effectModalChoices(prompt, onAction)}
+      choices={isDonPick ? [] : effectModalChoices(prompt, onAction)}
       body={body}
       hidden={hidden}
       onToggleHidden={onToggleHidden}
       reset={
-        isPick && pick
-          ? { onReset: pick.clear, disabled: pick.selectedCount === 0 }
+        staged
+          ? { onReset: staged.clear, disabled: staged.selectedCount === 0 }
           : costOption
             ? {
                 onReset: costOption.clear,
