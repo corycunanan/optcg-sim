@@ -657,6 +657,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
           cardDb={cardDb}
           onAction={onAction}
           onClose={() => setMenuOpen(false)}
+          canActivate={!!canActivateMain && !inputSuppressed}
         />
       )}
     </DropdownMenu>
