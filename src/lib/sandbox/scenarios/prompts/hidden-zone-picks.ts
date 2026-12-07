@@ -412,7 +412,7 @@ export const blindHandPickScenario: Scenario = {
   title: "Pick face-down from the opponent's hand",
   category: "prompts",
   description:
-    "Modelled on X.Drake (OP17-075) [On Play]: trash 1 card from your opponent's hand. The 9 cards open face down in two rows of the fan, in an order the server shuffled. An exact pick is mandatory: Confirm only, no Skip.",
+    "Modelled on X.Drake (OP17-075) [On Play]: trash 1 card from your opponent's hand. X.Drake is not in the sandbox card set, so the sandbox Leader stands in as the prompt's source card. The 9 cards open face down in two rows of the fan, in an order the server shuffled. An exact pick is mandatory: Confirm only, no Skip.",
   inputMode: "interactive",
   cardsUsed: ["OP01-001", "OP01-060", "OP01-010", "OP11-003", "ST01-006"],
   initialState: baseState([], { oppHand: BLIND_OPP_HAND }),
@@ -425,6 +425,7 @@ export const blindHandPickScenario: Scenario = {
         validTargets: BLIND_TOKENS.map((card) => card.instanceId),
         blindSelection: true,
         sourceCard: { cardId: "OP01-001", instanceId: "p0-leader" },
+        // Stand-in source: the effect text below is X.Drake's, not this card's.
         effectDescription: "[On Play] DON!! −2: Trash 1 card from your opponent's hand.",
         instruction: "Trash 1 card from your opponent's hand.",
         countMin: 1,
