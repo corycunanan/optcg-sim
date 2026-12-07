@@ -69,6 +69,7 @@ import {
   cardFootprint,
   clipOutside,
   revealOverPile,
+  givenDonPlace,
 } from "./card-animation-layer";
 
 function rect(left: number, top: number, width = 0, height = 0): DOMRect {
@@ -210,12 +211,13 @@ describe("TravelGhost (OPT-1054)", () => {
       }),
     );
     const { options } = animateCalls[0];
-    expect(options.duration).toBeCloseTo(cardTransitions.donAttach.durationMs / 1000);
+    // A give takes about 350ms with no overshoot (Prompt Spec §8, OPT-1069).
+    expect(options.duration).toBeCloseTo(cardTransitions.donGive.durationMs / 1000);
     act(() => options.onUpdate(0));
     const from = ghostPosition();
     act(() => options.onUpdate(0.5));
     const peak = ghostPosition();
-    expect(from.y - peak.y).toBeCloseTo(cardTransitions.donAttach.arcMaxPx);
+    expect(from.y - peak.y).toBeCloseTo(cardTransitions.donGive.arcMaxPx);
   });
 });
 
@@ -386,5 +388,38 @@ describe("revealOverPile", () => {
     const edge = revealOverPile({ x: 0, y: 0, w: 100, h: 140 }, 1.8, viewport);
     expect(edge.x).toBeGreaterThanOrEqual(8);
     expect(edge.y).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe("a given DON!!'s own place (OPT-1069)", () => {
+  function stubStack(rotation: number, places: DOMRect[]) {
+    const elements = places.map((r) => ({ getBoundingClientRect: () => r }));
+    const stack = {
+      getAttribute: () => String(rotation),
+      querySelectorAll: () => elements,
+    };
+    vi.stubGlobal("CSS", { escape: (v: string) => v });
+    vi.stubGlobal("document", {
+      querySelector: (sel: string) => (sel.includes("host-1") ? stack : null),
+    });
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("centers the portrait DON!! on its landscape place, turned a quarter", () => {
+    stubStack(0, [rect(100, 200, 62, 44), rect(100, 216, 62, 44)]);
+    const place = givenDonPlace("host-1", 1, 1)!;
+    expect(place.rotate).toBe(90);
+    // The last place, centered: 44 wide and 62 tall before the turn.
+    expect(place.box).toEqual({ x: 131 - 22, y: 238 - 31, w: 44, h: 62 });
+    expect(givenDonPlace("host-1", 2, 1)!.box.y).toBe(222 - 31);
+  });
+
+  it("turns with a rested or mirrored card, and finds nothing without a stack", () => {
+    stubStack(90, [rect(0, 0, 44, 62)]);
+    expect(givenDonPlace("host-1", 1, 1)!.rotate).toBe(180);
+    stubStack(180, [rect(0, 0, 62, 44)]);
+    expect(givenDonPlace("host-1", 1, 1)!.rotate).toBe(-90);
+    expect(givenDonPlace("other", 1, 1)).toBeNull();
+    expect(givenDonPlace("host-1", 3, 1)).toBeNull();
   });
 });
