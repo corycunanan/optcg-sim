@@ -61,7 +61,10 @@ import {
   playerChoiceChooseOneScenario,
 } from "./prompts/player-choice-options";
 import { activateEffectRowScenario } from "./prompts/activate-effect-row";
-import { selectTargetScenario } from "./prompts/select-target";
+import {
+  selectTargetScenario,
+  selectTargetTotalScenario,
+} from "./prompts/select-target";
 
 export const scenarios: Scenario[] = [
   playCharacterScenario,
@@ -105,6 +108,7 @@ export const scenarios: Scenario[] = [
   publicRevealSpotlightScenario,
   waitingRevealSpotlightScenario,
   selectTargetScenario,
+  selectTargetTotalScenario,
   arrangeTopFourScenario,
   playerChoiceThreeOptionsScenario,
   playerChoiceTopBottomScenario,

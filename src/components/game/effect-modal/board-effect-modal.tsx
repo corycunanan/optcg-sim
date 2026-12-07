@@ -7,7 +7,9 @@ import type {
   PlayerState,
   PromptOptions,
 } from "@shared/game-types";
+import type { AggregateTotal } from "@/lib/game/target-selection";
 import {
+  aggregateTotalText,
   effectModalEffectText,
   effectModalHeadline,
   effectModalOrigin,
@@ -96,6 +98,8 @@ export interface StagedPick {
   confirm: () => void;
   skip: () => void;
   clear: () => void;
+  /** Running total on a pick with a total limit (OPT-1113). */
+  aggregateTotal?: AggregateTotal | null;
 }
 
 /** Wires each button word of a prompt to the action it sends. */
@@ -350,6 +354,14 @@ export function BoardEffectModal({
             : moveCopy
               ? moveCopy.helper
               : undefined
+      }
+      helperTotal={
+        isPick && pick?.aggregateTotal
+          ? {
+              text: aggregateTotalText(pick.aggregateTotal),
+              met: pick.aggregateTotal.met,
+            }
+          : undefined
       }
       actions={actions}
       choices={isDonPick ? [] : effectModalChoices(prompt, onAction)}

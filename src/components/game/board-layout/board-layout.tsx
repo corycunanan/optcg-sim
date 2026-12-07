@@ -87,6 +87,7 @@ import { BoardDragOverlay } from "./board-drag-overlay";
 import { useBoardModalRouting } from "./use-board-modal-routing";
 import { mergeDonCountAdjustments } from "./don-count-adjustments";
 import { BoardEffectModal } from "../effect-modal/board-effect-modal";
+import { isPromptAnsweredByDrag } from "@/lib/game/prompt-commit";
 import { usesEffectModal } from "@/lib/game/effect-modal";
 import { BattleStepModal } from "../effect-modal/battle-step-modal";
 import {
@@ -315,6 +316,7 @@ function BoardLayoutInner({
         confirm: modalRouting.targetSelection.confirm,
         skip: modalRouting.targetSelection.skip,
         clear: modalRouting.targetSelection.clear,
+        aggregateTotal: modalRouting.targetSelection.model.aggregateTotal,
       }
     : null;
   const { donPick } = modalRouting;
@@ -513,6 +515,13 @@ function BoardLayoutInner({
   );
   const { orderedHand: opponentOrderedHand } = useHandOrder(opp?.hand ?? []);
 
+  // While a prompt is open for this player, the board takes only that
+  // prompt's answer (OPT-1112): no hand plays, attacks, DON!! gives or
+  // Counter drags. "Look at board" keeps the lock. Prompts answered by a drag
+  // keep the drag layer on; their own gates decide which drags they offer.
+  const promptLocksBoard = !!activePrompt;
+  const promptLocksDrag =
+    promptLocksBoard && !isPromptAnsweredByDrag(activePrompt);
   const drag = useBoardDragState({
     cardDb,
     battle: bs.battle,
@@ -524,6 +533,7 @@ function BoardLayoutInner({
     disabled:
       (dndDisabled && !donMoveDragEnabled) ||
       modalRouting.targetSelectionActive ||
+      promptLocksDrag ||
       modalRouting.donPickActive ||
       (donMoveActive && !donMoveDragEnabled) ||
       boardBlocked ||
@@ -923,7 +933,7 @@ function BoardLayoutInner({
             canInteract={
               boardInputEnabled &&
               bs.canInteract &&
-              !modalRouting.targetSelectionActive &&
+              !promptLocksBoard &&
               !boardBlocked
             }
             canActivateMain={
@@ -936,7 +946,7 @@ function BoardLayoutInner({
             canDragCounter={
               boardInputEnabled &&
               bs.canDragCounter &&
-              !modalRouting.targetSelectionActive &&
+              !promptLocksBoard &&
               !boardBlocked
             }
             inBlockStep={blockStepInputEnabled}
@@ -988,13 +998,13 @@ function BoardLayoutInner({
             enableDrag={
               !dndDisabled &&
               !boardBlocked &&
-              !modalRouting.targetSelectionActive &&
+              !promptLocksBoard &&
               (bs.canInteract || bs.canDragCounter)
             }
             counterMode={
               !dndDisabled &&
               !boardBlocked &&
-              !modalRouting.targetSelectionActive &&
+              !promptLocksBoard &&
               bs.canDragCounter
             }
             stageCounterGranted={grantsStageCounter(bottomPlayer, cardDb)}
