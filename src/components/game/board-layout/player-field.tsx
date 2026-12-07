@@ -77,6 +77,8 @@ interface PlayerFieldProps {
   redistributeSourceIds?: Set<string>;
   pendingTransferDonIdsByCard?: Map<string, Set<string>>;
   donCountAdjustments?: Map<string, number>;
+  /** DON!! previewed under a card before a move is confirmed (OPT-1106). */
+  previewDonCountByCard?: ReadonlyMap<string, number>;
   attackerInstanceId?: string | null;
   attackerCard?: CardInstance | null;
   blockerAlreadyDeclared?: boolean;
@@ -123,6 +125,7 @@ function PlayerFieldComponent({
   redistributeSourceIds,
   pendingTransferDonIdsByCard,
   donCountAdjustments,
+  previewDonCountByCard,
   attackerInstanceId,
   attackerCard,
   blockerAlreadyDeclared = false,
@@ -317,6 +320,7 @@ function PlayerFieldComponent({
             givenDonSelectionById={targetSelectionById}
             onGivenDonToggle={onTargetToggle}
             donCountAdjust={donCountAdjustments?.get(char.instanceId)}
+            previewDonCount={previewDonCountByCard?.get(char.instanceId)}
             entering={arrivals.has(char.instanceId)}
             arrivalPending={arrivingInstanceIds?.has(char.instanceId)}
             style={{ position: "absolute", left: pos.left, top: playerCharTop }}
@@ -380,6 +384,7 @@ function PlayerFieldComponent({
           givenDonSelectionById={targetSelectionById}
           onGivenDonToggle={onTargetToggle}
           donCountAdjust={donCountAdjustments?.get(me.leader.instanceId)}
+          previewDonCount={previewDonCountByCard?.get(me.leader.instanceId)}
           entering={arrivals.has(me.leader.instanceId)}
           arrivalPending={arrivingInstanceIds?.has(me.leader.instanceId)}
         />

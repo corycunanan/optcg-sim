@@ -72,6 +72,7 @@ function GivenDonGroup({
   donArtUrl,
   selectionById,
   onToggle,
+  previewCount = 0,
   motionDelay,
   children,
 }: {
@@ -84,16 +85,24 @@ function GivenDonGroup({
   donArtUrl?: string | null;
   selectionById?: ReadonlyMap<string, TargetCardSelectionState>;
   onToggle?: (donInstanceId: string) => void;
+  /** Previewed DON!! drawn after the real ones (OPT-1106). */
+  previewCount?: number;
   motionDelay?: number;
   children: React.ReactNode;
 }) {
   const reducedMotion = !!useReducedMotion();
-  const don = displayedGivenDon(
+  const shown = displayedGivenDon(
     card.instanceId,
     card.attachedDon,
     donAdjust,
     pendingDonIds,
   );
+  const preview = Array.from({ length: previewCount }, (_, i) => ({
+    instanceId: `${card.instanceId}:preview-don:${i}`,
+    state: "ACTIVE" as const,
+    attachedTo: card.instanceId,
+  }));
+  const don = preview.length > 0 ? [...shown, ...preview] : shown;
   const motionConfig = stateToMotionConfig(cardState, "field", reducedMotion, motionDelay);
   const rotated = motionConfig.animate.rotate === 90;
   const rotation = givenDonGroupRotation({ rotated, mirrored });
@@ -113,6 +122,7 @@ function GivenDonGroup({
         donArtUrl={donArtUrl}
         selectionById={selectionById}
         onToggle={onToggle}
+        previewCount={previewCount}
       />
       {children}
     </motion.div>
@@ -163,6 +173,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   arrivalPending,
   givenDonSelectionById,
   onGivenDonToggle,
+  previewDonCount,
 }: {
   card: CardInstance;
   cardDb: CardDb;
@@ -220,6 +231,8 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   /** DON!! prompt state for this card's given DON!!, by DON!! id. */
   givenDonSelectionById?: ReadonlyMap<string, TargetCardSelectionState>;
   onGivenDonToggle?: (donInstanceId: string) => void;
+  /** DON!! shown under the card as a preview before a move is confirmed. */
+  previewDonCount?: number;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const descriptionId = useId();
@@ -604,6 +617,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
             donArtUrl={donArtUrl}
             selectionById={givenDonSelectionById}
             onToggle={onGivenDonToggle}
+            previewCount={previewDonCount}
             motionDelay={animationDelay}
           >
             <Card

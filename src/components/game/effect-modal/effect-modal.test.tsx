@@ -444,3 +444,44 @@ describe("DON!! pick in the modal (Prompt Spec §8, OPT-1045)", () => {
     expect(actions.map((a) => a.word)).toEqual(["Skip", "Confirm"]);
   });
 });
+
+describe("moving given DON!! in the modal (Prompt Spec §8, OPT-1106)", () => {
+  const prompt = {
+    promptType: "REDISTRIBUTE_DON" as const,
+    effectDescription: "Move up to 2 given DON!!",
+    validSourceCardIds: ["leader"],
+    validTargetCardIds: ["zoro"],
+    maxTransfers: 2,
+  };
+  const donMove = (overrides: Partial<Parameters<typeof effectModalActions>[4] & object> = {}) => ({
+    step: "pick-don" as const,
+    selectedCount: 0,
+    canConfirm: false,
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    back: vi.fn(),
+    ...overrides,
+  });
+
+  it("offers Skip and Confirm while DON!! are staged", () => {
+    const actions = effectModalActions(prompt, vi.fn(), null, null, donMove());
+    expect(actions.map((a) => [a.word, a.disabled])).toEqual([
+      ["Skip", false],
+      ["Confirm", true],
+    ]);
+  });
+
+  it("offers Back and Confirm while the recipient is picked", () => {
+    const move = donMove({ step: "pick-character", selectedCount: 1, canConfirm: true });
+    const actions = effectModalActions(prompt, vi.fn(), null, null, move);
+    expect(actions.map((a) => [a.word, a.disabled])).toEqual([
+      ["Back", false],
+      ["Confirm", false],
+    ]);
+    actions[0].onSelect();
+    expect(move.back).toHaveBeenCalled();
+    actions[1].onSelect();
+    expect(move.confirm).toHaveBeenCalled();
+  });
+});

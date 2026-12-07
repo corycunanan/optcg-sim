@@ -20,6 +20,7 @@ import {
   type PromptButtonWord,
 } from "@/lib/game/prompt-commit";
 import { EffectModal, type EffectModalAction } from "./effect-modal";
+import { donMoveCopy } from "@/lib/game/don-move";
 
 export interface BoardEffectModalProps {
   prompt: PromptOptions;
@@ -37,6 +38,14 @@ export interface BoardEffectModalProps {
   /** The staged on-board DON!! pick of a DON!! `PLAYER_CHOICE` prompt
    * (Prompt Spec §8). */
   donPick?: StagedDonPick | null;
+  /** The two-step "move given DON!!" prompt (Prompt Spec §8, OPT-1106). */
+  donMove?: StagedDonMove | null;
+}
+
+/** A staged DON!! move: step 1 stages given DON!!, step 2 the recipient. */
+export interface StagedDonMove extends StagedPick {
+  step: "pick-don" | "pick-character";
+  back: () => void;
 }
 
 /** A staged DON!! pick: the copy and count rules come with it, because the
@@ -80,9 +89,31 @@ export function effectModalActions(
   prompt: PromptOptions,
   onAction: (action: GameAction) => void,
   pick?: StagedPick | null,
-  donPick?: StagedDonPick | null
+  donPick?: StagedDonPick | null,
+  donMove?: StagedDonMove | null
 ): EffectModalAction[] {
   switch (prompt.promptType) {
+    case "REDISTRIBUTE_DON":
+      if (!donMove) return [];
+      return bindPromptButtons(
+        donMove.step === "pick-don"
+          ? promptButtons({
+              kind: "pick",
+              countMin: 0,
+              countMax: prompt.maxTransfers,
+              selectedCount: donMove.selectedCount,
+              selectionLegal: donMove.canConfirm,
+            })
+          : promptButtons({
+              kind: "pick",
+              countMin: 1,
+              countMax: 1,
+              selectedCount: donMove.selectedCount,
+              selectionLegal: donMove.canConfirm,
+              canGoBack: true,
+            }),
+        { Confirm: donMove.confirm, Skip: donMove.skip, Back: donMove.back }
+      );
     case "PLAYER_CHOICE":
       if (!donPick) return [];
       return bindPromptButtons(
@@ -133,6 +164,7 @@ export function BoardEffectModal({
   onToggleHidden,
   pick = null,
   donPick = null,
+  donMove = null,
 }: BoardEffectModalProps) {
   const source = effectModalSource(prompt);
   const origin = effectModalOrigin({
@@ -143,7 +175,20 @@ export function BoardEffectModal({
   });
   const isPick = prompt.promptType === "SELECT_TARGET" && !!pick;
   const isDonPick = prompt.promptType === "PLAYER_CHOICE" && !!donPick;
-  const staged = isPick ? pick : isDonPick ? donPick : null;
+  const isDonMove = prompt.promptType === "REDISTRIBUTE_DON" && !!donMove;
+  const staged = isPick ? pick : isDonPick ? donPick : isDonMove ? donMove : null;
+  const moveCopy =
+    isDonMove && donMove && prompt.promptType === "REDISTRIBUTE_DON"
+      ? donMoveCopy(
+          prompt,
+          donMove.step,
+          pickHelperLine(
+            { countMin: 1, countMax: 1, validTargets: prompt.validTargetCardIds },
+            me,
+            opp
+          )
+        )
+      : null;
   const effectText =
     "effectDescription" in prompt ? prompt.effectDescription : undefined;
 
@@ -152,16 +197,24 @@ export function BoardEffectModal({
       cardDb={cardDb}
       source={source}
       origin={origin}
-      headline={isDonPick && donPick ? donPick.headline : effectModalHeadline(prompt)}
+      headline={
+        moveCopy
+          ? moveCopy.headline
+          : isDonPick && donPick
+            ? donPick.headline
+            : effectModalHeadline(prompt)
+      }
       effectText={effectText || undefined}
       helper={
         isPick && prompt.promptType === "SELECT_TARGET"
           ? pickHelperLine(prompt, me, opp)
           : isDonPick && donPick
             ? donPick.helper
-            : undefined
+            : moveCopy
+              ? moveCopy.helper
+              : undefined
       }
-      actions={effectModalActions(prompt, onAction, pick, donPick)}
+      actions={effectModalActions(prompt, onAction, pick, donPick, donMove)}
       hidden={hidden}
       onToggleHidden={onToggleHidden}
       reset={

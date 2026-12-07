@@ -37,6 +37,7 @@ export const GivenDonStack = React.memo(function GivenDonStack({
   donArtUrl,
   selectionById,
   onToggle,
+  previewCount = 0,
 }: {
   /** The DON!! shown, in order. */
   don: readonly DonInstance[];
@@ -48,6 +49,9 @@ export const GivenDonStack = React.memo(function GivenDonStack({
   /** DON!! prompt state by DON!! id. A DON!! with an entry is a target. */
   selectionById?: ReadonlyMap<string, TargetCardSelectionState>;
   onToggle?: (donInstanceId: string) => void;
+  /** The last `previewCount` DON!! are a preview of a move not yet
+   * confirmed (OPT-1106), drawn translucent. */
+  previewCount?: number;
 }) {
   const reducedMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
@@ -82,9 +86,11 @@ export const GivenDonStack = React.memo(function GivenDonStack({
           <div
             key={d.instanceId}
             data-given-don-id={d.instanceId}
+            data-given-don-preview={i >= count - previewCount ? "" : undefined}
             className={cn(
               "absolute transition-opacity duration-150",
               selection?.disabledReason && "opacity-30 saturate-30",
+              i >= count - previewCount && "opacity-60",
             )}
             style={{
               left: box.left,

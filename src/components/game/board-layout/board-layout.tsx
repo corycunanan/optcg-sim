@@ -231,7 +231,8 @@ function BoardLayoutInner({
     interactiveBoardOverlaysEnabled &&
     (usesEffectModal(boardPrompt) ||
       modalRouting.targetSelectionActive ||
-      modalRouting.donPickActive)
+      modalRouting.donPickActive ||
+      modalRouting.donMoveActive)
       ? boardPrompt
       : null;
   const targetPick = modalRouting.targetSelection.model
@@ -262,17 +263,42 @@ function BoardLayoutInner({
   // "Look at board" lifts the pick highlights so the board reads plainly;
   // the staged pick is kept and comes back with the prompt. A DON!! pick
   // shares the map: DON!! ids never collide with card ids.
+  const { donMove } = modalRouting;
+  const donMoveActive = modalRouting.donMoveActive;
+  const stagedDonMove =
+    donMoveActive && donMove.prompt && donMove.model
+      ? {
+          step: donMove.state.step,
+          selectedCount: donMove.model.selectedCount,
+          canConfirm: donMove.model.canConfirm,
+          confirm: donMove.confirm,
+          skip: donMove.skip,
+          back: donMove.back,
+          clear: donMove.clear,
+        }
+      : null;
   const targetSelectionById = modalRouting.isPromptHidden
     ? undefined
-    : (donPick.model?.byId ?? modalRouting.targetSelection.model?.byId);
+    : donMoveActive
+      ? donMove.model?.byId
+      : (donPick.model?.byId ?? modalRouting.targetSelection.model?.byId);
   const { toggle: toggleTarget } = modalRouting.targetSelection;
   const { toggle: toggleDon } = donPick;
+  const { toggle: toggleDonMove } = donMove;
   const donPickActive = modalRouting.donPickActive;
   const onTargetToggle = useCallback(
     (instanceId: string) =>
-      donPickActive ? toggleDon(instanceId) : toggleTarget(instanceId),
-    [donPickActive, toggleDon, toggleTarget],
+      donMoveActive
+        ? toggleDonMove(instanceId)
+        : donPickActive
+          ? toggleDon(instanceId)
+          : toggleTarget(instanceId),
+    [donMoveActive, donPickActive, toggleDon, toggleDonMove, toggleTarget],
   );
+  // Step 2 of a move previews the staged DON!! under the chosen Character.
+  const previewDonCountByCard = modalRouting.isPromptHidden
+    ? undefined
+    : donMove.model?.previewByCard;
 
   const redistribution = useRedistributionState(boardPrompt);
 
@@ -304,6 +330,7 @@ function BoardLayoutInner({
       dndDisabled ||
       modalRouting.targetSelectionActive ||
       modalRouting.donPickActive ||
+      donMoveActive ||
       boardBlocked,
     boardScale,
     outerScale,
@@ -690,8 +717,7 @@ function BoardLayoutInner({
             setSelectedBlockerId={bs.setSelectedBlockerId}
             onAction={dispatchBoardAction}
             onPreviewZone={modalRouting.openZonePreview}
-            redistributeSourceIds={redistribution.sourceIds}
-            pendingTransferDonIdsByCard={redistribution.pendingDonIdsByCard}
+            previewDonCountByCard={previewDonCountByCard}
             donCountAdjustments={mergedDonCountAdjustments}
             attackerInstanceId={attackerInstanceId}
             attackerCard={attackerCard}
@@ -790,6 +816,7 @@ function BoardLayoutInner({
                     onAction={dispatchBoardAction}
                     pick={targetPick}
                     donPick={stagedDonPick}
+                    donMove={stagedDonMove}
                     hidden={modalRouting.isPromptHidden}
                     onToggleHidden={
                       modalRouting.isPromptHidden
@@ -823,8 +850,6 @@ function BoardLayoutInner({
             onCloseZonePreview={modalRouting.closeZonePreview}
             me={me}
             opp={opp}
-            redistributeTransfers={redistribution.transfers}
-            onRedistributeUndo={redistribution.undo}
             selectTargetInPlace={modalRouting.targetSelectionActive}
             donPickInPlace={modalRouting.donPickActive}
           />
