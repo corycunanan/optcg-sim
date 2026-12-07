@@ -1,15 +1,30 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { damagedPlayerOf, type CardDb, type GameEvent } from "@shared/game-types";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui";
+import type { ChatMessage } from "@/components/social/apply-message-event";
+import {
+  GAME_CHAT_MAX_LENGTH,
+  useGameChat,
+  type GameChat,
+} from "@/hooks/use-game-chat";
 
 interface EventLogProps {
   events: GameEvent[];
   cardDb: CardDb;
   myIndex: 0 | 1 | null;
+  /** In-game chat; null for spectators and solitaire (log only). */
+  chat?: GameChat | null;
+  /**
+   * True while something else owns the Enter key, such as a prompt whose
+   * Confirm answers to Enter (Prompt Spec §3). Enter then never opens chat.
+   */
+  enterReserved?: boolean;
 }
+
+/** Lines kept in the log; older ones are dropped, not scrolled to. */
+const MAX_LOG_LINES = 100;
 
 /** Human-readable label for a game event */
 export function formatEvent(
@@ -159,93 +174,242 @@ export function formatEvent(
   }
 }
 
-export function EventLog({ events, cardDb, myIndex }: EventLogProps) {
-  const [collapsed, setCollapsed] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const prevCountRef = useRef(0);
-
-  // Auto-scroll to bottom on new events
-  useEffect(() => {
-    if (events.length > prevCountRef.current && scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+export type LogEntry =
+  | {
+      kind: "event";
+      key: string;
+      icon: string;
+      text: string;
+      accent?: string;
     }
-    prevCountRef.current = events.length;
-  }, [events.length]);
+  | {
+      kind: "chat";
+      key: string;
+      fromSelf: boolean;
+      body: string;
+    };
 
-  // Format only the displayable events
-  const displayEvents = events
-    .map((e, i) => ({ key: i, ...formatEvent(e, cardDb, myIndex) }))
-    .filter((e): e is { key: number; icon: string; text: string; accent?: string } => e.icon !== undefined);
+/**
+ * Game events and chat messages in one list, oldest first. Events keep
+ * their log order; each chat message goes after every event stamped at or
+ * before it.
+ */
+export function buildLogEntries(
+  events: GameEvent[],
+  cardDb: CardDb,
+  myIndex: 0 | 1 | null,
+  messages: ChatMessage[] = [],
+  currentUserId = "",
+): LogEntry[] {
+  const entries: LogEntry[] = [];
+  let m = 0;
+  const pushChatUpTo = (limitMs: number) => {
+    while (m < messages.length && Date.parse(messages[m].createdAt) < limitMs) {
+      const message = messages[m];
+      entries.push({
+        kind: "chat",
+        key: `chat-${message.id}`,
+        fromSelf: message.fromUserId === currentUserId,
+        body: message.body,
+      });
+      m += 1;
+    }
+  };
+  events.forEach((event, index) => {
+    pushChatUpTo(event.timestamp);
+    const formatted = formatEvent(event, cardDb, myIndex);
+    if (formatted) entries.push({ kind: "event", key: `event-${index}`, ...formatted });
+  });
+  pushChatUpTo(Number.POSITIVE_INFINITY);
+  return entries.slice(-MAX_LOG_LINES);
+}
 
-  // Show last 100 max
-  const visibleEvents = displayEvents.slice(-100);
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return Boolean(
+    target.closest(
+      "input, textarea, select, button, a[href], [role='button'], [role='menuitem'], [role='option'], [role='dialog']",
+    ),
+  );
+}
+
+/**
+ * OPT-1072: the event log and player chat share the bottom-left corner
+ * (Board Layout Spec §9). No background until the player goes to type;
+ * the newest line is at the bottom and older lines clip off the top.
+ */
+export function EventLog({
+  events,
+  cardDb,
+  myIndex,
+  chat = null,
+  enterReserved = false,
+}: EventLogProps) {
+  const [chatting, setChatting] = useState(false);
+  const [draft, setDraft] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const entries = useMemo(
+    () =>
+      buildLogEntries(
+        events,
+        cardDb,
+        myIndex,
+        chat?.messages,
+        chat?.currentUserId,
+      ),
+    [events, cardDb, myIndex, chat?.messages, chat?.currentUserId],
+  );
+
+  // Keep the newest line in view whenever lines arrive or the panel opens.
+  // Keyed on the newest line, not the count: once the log is at its cap a
+  // new line replaces an old one and the count stays the same.
+  const newestKey = entries[entries.length - 1]?.key;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [newestKey, chatting]);
+
+  // Enter anywhere opens chat, unless something else owns the key.
+  const hasChat = chat !== null;
+  useEffect(() => {
+    if (!hasChat) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || event.repeat || event.isComposing) return;
+      if (event.defaultPrevented || enterReserved) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hasChat, enterReserved]);
+
+  const submit = useCallback(async () => {
+    if (!chat) return;
+    const body = draft.trim();
+    if (!body) {
+      inputRef.current?.blur();
+      return;
+    }
+    if (await chat.send(body)) setDraft("");
+  }, [chat, draft]);
 
   return (
     <div
+      data-chatting={chatting || undefined}
       className={cn(
-        "fixed bottom-3 left-3 z-[100] flex flex-col rounded-lg border border-gb-border-strong bg-gb-surface/95 backdrop-blur-sm shadow-lg transition-all duration-200",
-        collapsed ? "w-[180px]" : "w-[280px]",
+        "pointer-events-none fixed top-1/2 bottom-3 left-3 z-[100] flex w-[280px] flex-col gap-3 rounded-lg border border-transparent p-4 transition-colors duration-200",
+        chatting && "pointer-events-auto border-gb-border-strong bg-gb-chat-panel",
       )}
     >
-      {/* Header */}
-      <button
-        onClick={() => setCollapsed((v) => !v)}
-        className="flex items-center justify-between px-3 py-2 cursor-pointer border-b border-gb-border-subtle hover:bg-gb-surface-raised transition-colors rounded-t-lg"
+      <div
+        ref={scrollRef}
+        role="log"
+        aria-live="polite"
+        aria-label={hasChat ? "Game log and chat" : "Game log"}
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          chatting ? "overflow-y-auto scrollbar-thin" : "overflow-hidden",
+        )}
       >
-        <span className="text-sm font-semibold uppercase tracking-widest text-gb-text-dim">
-          Event Log
-        </span>
-        <div className="flex items-center gap-2">
-          {collapsed && displayEvents.length > 0 && (
-            <Badge variant="secondary" className="px-1 py-0 h-auto bg-gb-surface-raised text-gb-text-muted border-gb-border-strong">
-              {displayEvents.length}
-            </Badge>
-          )}
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 12 12"
-            fill="currentColor"
-            className={cn(
-              "text-gb-text-dim transition-transform duration-200",
-              collapsed && "rotate-180",
-            )}
-          >
-            <path d="M2 4.5L6 8.5L10 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </div>
-      </button>
-
-      {/* Event list */}
-      {!collapsed && (
-        <div
-          ref={scrollRef}
-          className="overflow-y-auto max-h-[200px] px-1 py-1 scrollbar-thin"
-        >
-          {visibleEvents.length === 0 ? (
-            <p className="text-sm text-gb-text-dim px-2 py-3 text-center italic">
-              No events yet
-            </p>
-          ) : (
-            visibleEvents.map((entry) => (
-              <div
+        <ol className="mt-auto flex flex-col gap-2">
+          {entries.map((entry) =>
+            entry.kind === "chat" ? (
+              <li
                 key={entry.key}
-                className="flex items-start gap-1 px-2 py-1 rounded-md hover:bg-gb-surface-raised/50 transition-colors"
+                data-chat-line
+                className={cn(
+                  "text-gb-text-bright text-base leading-6 break-words",
+                  !chatting && "text-shadow-felt",
+                )}
               >
-                <span className="text-sm leading-5 shrink-0">{entry.icon}</span>
                 <span
                   className={cn(
-                    "text-sm leading-5",
-                    entry.accent ?? "text-gb-text",
+                    "mr-2 font-semibold",
+                    entry.fromSelf ? "text-gb-chat-self" : "text-gb-chat-opponent",
                   )}
                 >
-                  {entry.text}
+                  {entry.fromSelf ? "You" : "Opponent"}
                 </span>
-              </div>
-            ))
+                {entry.body}
+              </li>
+            ) : (
+              <li
+                key={entry.key}
+                className={cn(
+                  "flex items-start gap-1 text-base leading-6",
+                  !chatting && "text-shadow-felt",
+                )}
+              >
+                <span className="shrink-0" aria-hidden="true">
+                  {entry.icon}
+                </span>
+                <span className={entry.accent ?? "text-gb-text"}>{entry.text}</span>
+              </li>
+            ),
           )}
-        </div>
+        </ol>
+      </div>
+
+      {chat && (
+        <input
+          ref={inputRef}
+          type="text"
+          value={draft}
+          maxLength={GAME_CHAT_MAX_LENGTH}
+          aria-label="Chat with your opponent"
+          placeholder="Click or press Enter to chat"
+          onChange={(event) => setDraft(event.target.value)}
+          onFocus={() => setChatting(true)}
+          onBlur={() => setChatting(false)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              void submit();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+          className={cn(
+            "pointer-events-auto h-11 w-full shrink-0 rounded-md border border-gb-border-strong bg-transparent px-3 text-base text-gb-text-bright outline-none transition-colors duration-200 placeholder:text-gb-text-muted",
+            "focus:border-gb-accent-amber focus:bg-gb-surface-inset",
+          )}
+        />
       )}
     </div>
   );
+}
+
+interface GameEventLogProps extends Omit<EventLogProps, "chat"> {
+  /** The signed-in player's user id; null for spectators. */
+  currentUserId: string | null;
+  /** The other player's user id; null for spectators. */
+  opponentUserId: string | null;
+  /** When the game started (epoch ms), from the game's status record. */
+  gameStartedAtMs?: number | null;
+}
+
+/** The live game's log, with chat when the viewer is one of two players. */
+export function GameEventLog({
+  currentUserId,
+  opponentUserId,
+  gameStartedAtMs = null,
+  ...logProps
+}: GameEventLogProps) {
+  // Fallback start: the first event seen, kept fixed so a compacted log
+  // (older events dropped mid-game) never moves the chat window forward.
+  const firstEventMs = logProps.events[0]?.timestamp ?? null;
+  const [firstSeenMs, setFirstSeenMs] = useState(firstEventMs);
+  if (firstSeenMs === null && firstEventMs !== null) setFirstSeenMs(firstEventMs);
+  const chat = useGameChat({
+    currentUserId: currentUserId ?? "",
+    opponentUserId,
+    sinceMs: gameStartedAtMs ?? firstSeenMs,
+  });
+  return <EventLog {...logProps} chat={chat} />;
 }
