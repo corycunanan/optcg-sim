@@ -5,6 +5,7 @@ import { Minus, Plus } from "lucide-react";
 import type { GameAction, PlayerChoicePrompt } from "@shared/game-types";
 import { GameButton } from "./game-button";
 import { EffectPromptDialog, type EffectPromptDialogProps } from "./effect-prompt-dialog";
+import { matchingDonIdentityChoice } from "@/lib/game/don-pick";
 
 type Picker = NonNullable<PlayerChoicePrompt["donIdentityReturn"]>;
 interface Props extends Omit<EffectPromptDialogProps, "onConfirm" | "children" | "status" | "confirmDisabled"> {
@@ -13,21 +14,8 @@ interface Props extends Omit<EffectPromptDialogProps, "onConfirm" | "children" |
   onAction: (action: GameAction) => void;
 }
 
-/** Only a server-offered enabled choice can be submitted. Order in a choice ID
- * follows the server's canonical donor order, not the UI's grouping order. */
-export function matchingDonIdentityChoice(choices: PlayerChoicePrompt["choices"], ids: readonly string[]): string | null {
-  const selected = new Set(ids);
-  if (ids.length === 0 || selected.size !== ids.length) return null;
-  for (const choice of choices) {
-    if (choice.disabled || !choice.id.startsWith("don-return-ids:")) continue;
-    try {
-      const offered: unknown = JSON.parse(choice.id.slice("don-return-ids:".length));
-      if (Array.isArray(offered) && offered.length === selected.size && new Set(offered).size === offered.length &&
-          offered.every(id => typeof id === "string" && selected.has(id))) return choice.id;
-    } catch { /* Malformed/stale options are never submitted. */ }
-  }
-  return null;
-}
+/** Re-exported for the stepper fallback; the board pick uses it too. */
+export { matchingDonIdentityChoice };
 
 export function DonIdentityReturnPicker({ picker, choices, onAction, ...dialog }: Props) {
   const [counts, setCounts] = React.useState<number[]>(() => picker.groups.map(() => 0));
