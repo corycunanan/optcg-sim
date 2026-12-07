@@ -45,9 +45,9 @@ interface Consent {
  * effect with a cost, the pinned tooltip, and the hand-off while a picked
  * effect resolves.
  *
- * The worker still asks "Activate this effect?" after an optional effect is
- * picked from the row (OPT-1108 leaves that to OPT-1080, which is held). The
- * row pick is the player's consent, so that follow-up is answered here, once,
+ * The worker still asks "Activate this effect?" after an optional effect with
+ * no cost is picked from the row (OPT-1080 only folds that ask into a cost
+ * pick, which the player still answers). The row pick is the player's consent, so that follow-up is answered here, once,
  * when it names the same card, and its modal is never shown (`suppressPrompt`).
  * While the picked effect resolves, the last row stays up without the picked
  * effect so the other tiles do not fly home and back.

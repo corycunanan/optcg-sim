@@ -62,6 +62,17 @@ describe("triggerOrderOf (OPT-1096)", () => {
     ).toBeNull();
     expect(triggerOrderOf(null)).toBeNull();
   });
+
+  it("keeps the list dialog when a choice has no entry (a hidden source)", () => {
+    expect(
+      triggerOrderOf(
+        prompt([...allChoices, { id: "p1-hand-3:x:0", label: "Hidden" }])
+      )
+    ).toBeNull();
+    expect(
+      triggerOrderOf(prompt([...allChoices, { id: "done", label: "Done" }]))
+    ).toBe(view);
+  });
 });
 
 describe("buildEffectRow (OPT-1096)", () => {
