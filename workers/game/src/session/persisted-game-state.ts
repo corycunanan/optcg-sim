@@ -81,6 +81,7 @@ const BattleContext = z.strictObject({
   attackerPower: FiniteNumber,
   defenderPower: FiniteNumber,
   counterPowerAdded: FiniteNumber,
+  counterPowerByInstance: z.record(z.string(), FiniteNumber).optional(),
   blockerActivated: z.boolean(),
   damagesRemaining: NonNegativeInteger.optional(),
 });
