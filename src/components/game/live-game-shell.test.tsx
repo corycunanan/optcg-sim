@@ -135,7 +135,7 @@ vi.mock("@/components/ui", () => ({
   DialogTitle: ({ children }: { children: ReactNode }) => children,
 }));
 
-vi.mock("./event-log", () => ({ EventLog: () => null }));
+vi.mock("./event-log", () => ({ GameEventLog: () => null }));
 vi.mock("./game-button", () => ({ GameButton: () => null }));
 vi.mock("./pregame/pregame-overlay", () => ({ PregameOverlay: () => null }));
 
