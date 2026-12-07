@@ -88,12 +88,14 @@ import { BattleStepModal } from "../effect-modal/battle-step-modal";
 import {
   battleStepView,
   isBattleStepKind,
+  isBattleStepPrompt,
   type BattleStepView,
 } from "@/lib/game/battle-step";
 import {
   answersCounterEventPick,
   counterEventTargetsOwnCard,
   counterUsability,
+  counterNeedsTarget,
   ownCounterTargets,
   type CounterEventTarget,
 } from "@/lib/game/counter-step";
@@ -309,13 +311,17 @@ function BoardLayoutInner({
   // §7). The defender gets Pass + Confirm; the attacker gets the waiting
   // view (§10). An effect prompt raised inside a battle step takes the modal.
   const battleKind = isBattleStepKind(battlePhase) ? battlePhase : null;
+  // The worker sends the defender a SELECT_BLOCKER prompt for the Block Step.
+  // The Block Step modal answers it (DECLARE_BLOCKER or Pass), so it must not
+  // count as an effect prompt that takes the modal's place.
+  const effectPrompt = isBattleStepPrompt(boardPrompt) ? null : boardPrompt;
   const battleStep: BattleStepView | null =
     interactiveBoardOverlaysEnabled &&
     battleKind &&
     bs.battle &&
     myIndex !== null &&
     !matchClosed &&
-    !boardPrompt &&
+    !effectPrompt &&
     !boardBlocked
       ? bs.isDefender
         ? battleStepView(battleKind, "defender")
@@ -403,6 +409,7 @@ function BoardLayoutInner({
     (PendingDrop & { place: HeldCardPlace | null }) | null
   >(null);
   const boardRootRef = useRef<HTMLDivElement>(null);
+  const dropQuestionsOpen = boardInputEnabled && !boardBlocked && !boardPrompt;
   const handleDropAction = useCallback(
     (action: GameAction) => {
       const pending = interruptDrop(action, me, cardDb, bs.battle);
@@ -410,6 +417,9 @@ function BoardLayoutInner({
         playCounterOrDispatch(action);
         return;
       }
+      // Nothing to ask while a prompt holds the board: the server would
+      // refuse the play anyway, and a stored drop would pop up later.
+      if (!dropQuestionsOpen) return;
       const zone = zoneRegistry.getCardZone(pending.targetInstanceId);
       const place = placeHeldCard(
         zone ? zoneRegistry.getRect(zone) : null,
@@ -419,15 +429,22 @@ function BoardLayoutInner({
       );
       setPendingDrop({ ...pending, place });
     },
-    [me, cardDb, bs.battle, playCounterOrDispatch, zoneRegistry, outerScale, viewport],
+    [
+      me,
+      cardDb,
+      bs.battle,
+      playCounterOrDispatch,
+      zoneRegistry,
+      outerScale,
+      viewport,
+      dropQuestionsOpen,
+    ],
   );
   // The board moved on under the dialog (the card left the hand, the target
   // left the field, a prompt or the opponent took over): drop the question.
   const pendingDrop =
     heldDrop &&
-    boardInputEnabled &&
-    !boardBlocked &&
-    !boardPrompt &&
+    dropQuestionsOpen &&
     interruptDrop(heldDrop.action, me, cardDb, bs.battle)?.targetInstanceId ===
       heldDrop.targetInstanceId
       ? heldDrop
@@ -438,6 +455,9 @@ function BoardLayoutInner({
     playCounterOrDispatch(pendingDrop.action);
   }, [pendingDrop, playCounterOrDispatch]);
   const cancelPendingDrop = useCallback(() => setPendingDrop(null), []);
+  // Once the board moves on, the held drop is gone for good: it must not
+  // come back when the prompt that hid it closes.
+  if (heldDrop && !pendingDrop) setPendingDrop(null);
   const pendingDropCard = pendingDrop
     ? (me?.hand.find((card) => card.instanceId === pendingDrop.cardInstanceId) ?? null)
     : null;
@@ -471,9 +491,14 @@ function BoardLayoutInner({
     }).usable;
     if (!usable) return null;
     // Every Counter drops on one of your own cards (a card that is not
-    // being attacked is confirmed first, OPT-1101).
+    // being attacked is confirmed first, OPT-1101). A Counter Event that
+    // names its target takes only that kind (a Leader-only Event lights the
+    // Leader alone).
     const droppable = new Set(
-      ownCounterTargets(me).map((card) => card.instanceId),
+      ownCounterTargets(
+        me,
+        counterNeedsTarget(data) ? data : undefined,
+      ).map((card) => card.instanceId),
     );
     const byId = new Map<string, TargetCardSelectionState>();
     for (const player of [me, opp]) {
@@ -1069,6 +1094,9 @@ function BoardLayoutInner({
                         : blockStepInputEnabled)
                         ? () => {
                             counterStep.reset();
+                            // A Blocker staged before Pass must not carry
+                            // into the next Block Step.
+                            bs.setSelectedBlockerId(null);
                             dispatchBoardAction({ type: "PASS" });
                           }
                         : undefined

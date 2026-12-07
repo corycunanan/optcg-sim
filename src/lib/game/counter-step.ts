@@ -38,10 +38,53 @@ function counterClause(text: string): string {
 export function counterEventTargetsOwnCard(
   data: Pick<CardData, "type" | "effectText"> | undefined
 ): boolean {
-  if (!isCounterEvent(data)) return false;
-  return /\bof your (Leader or Character|Leader|Character) cards?\b/i.test(
-    counterClause(data!.effectText)
-  );
+  return counterEventTargetKinds(data) !== null;
+}
+
+/** "up to 1 of your Leader or Character cards", "... your Leader cards". */
+const OWN_CARD_TARGET =
+  /\bof your (Leader or Character|Leader|Character) cards?\b/i;
+/** The shorter wording some sets print: "Up to 1 of your Leader gains",
+ * "Up to 1 of your Leader or Characters gains". Only when it opens the
+ * [Counter] text, follows its cost (":") or follows a leading "If ..."
+ * condition, so a second, own-side pick after "Then," is never read as the
+ * card the Event is dropped on. */
+const OWN_POWER_TARGET =
+  /(?:^\s*|:\s*|^\s*If [^,.]*,\s*)up to 1 of your (Leader or Charact\w*|Leader|Characters?) gains?\b/i;
+
+/** Which of the defender's own cards a Counter Event's [Counter] text can
+ * target: "your Leader" only, "your Character" only, or both. Null when the
+ * Event has no own-side target. */
+function counterEventTargetKinds(
+  data: Pick<CardData, "type" | "effectText"> | undefined
+): { leader: boolean; character: boolean } | null {
+  if (!isCounterEvent(data)) return null;
+  const clause = counterClause(data!.effectText);
+  const match = OWN_CARD_TARGET.exec(clause) ?? OWN_POWER_TARGET.exec(clause);
+  if (!match) return null;
+  const words = match[1].toLowerCase();
+  return {
+    leader: words.includes("leader"),
+    character: words.includes("character"),
+  };
+}
+
+export type CounterTargetKind = "leader" | "character";
+
+/**
+ * Whether a Counter card can be given to one of the defender's own cards of
+ * this kind. Character and Stage Counters take any of them (rule
+ * 7-1-3-1-1); a Counter Event takes only what its own text names, so a
+ * Leader-only Event (OP10-019) never lights a Character.
+ */
+export function counterTakesTarget(
+  data: Pick<CardData, "type" | "effectText"> | undefined,
+  kind: CounterTargetKind
+): boolean {
+  if (!data) return false;
+  if (data.type === "Character" || data.type === "Stage") return true;
+  const kinds = counterEventTargetKinds(data);
+  return !!kinds && kinds[kind];
 }
 
 /**
@@ -83,9 +126,16 @@ export function counterUsability(
 
 /** The defender's Leader and Characters: every legal Counter target
  * (rule 7-1-3-1-1). */
-export function ownCounterTargets(me: PlayerState | null): CardInstance[] {
+export function ownCounterTargets(
+  me: PlayerState | null,
+  data?: Pick<CardData, "type" | "effectText">
+): CardInstance[] {
   if (!me) return [];
-  return [me.leader, ...me.characters].filter(
+  const leader =
+    me.leader && (!data || counterTakesTarget(data, "leader")) ? [me.leader] : [];
+  const characters =
+    !data || counterTakesTarget(data, "character") ? me.characters : [];
+  return [...leader, ...characters].filter(
     (card): card is CardInstance => !!card
   );
 }
