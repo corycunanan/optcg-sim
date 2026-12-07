@@ -23,7 +23,7 @@ import { isCounterEvent } from "@/lib/game/counter-eligibility";
 import { EmptySlot } from "./empty-slot";
 import {
   SQUARE,
-  DON_DECK_CLEARANCE,
+  DON_DECK_CARD_H,
   FIELD_W,
   FIELD_H,
   CHAR_ROW_W,
@@ -237,19 +237,19 @@ function PlayerFieldComponent({
         damagePulseNonce={lifeDamagePulseNonce}
         scryPulseNonce={lifeScriedPulseNonce}
         onInspect={me ? handlePreviewLife : undefined}
-        maxStackSpread={DON_DECK_CLEARANCE}
-        style={{ position: "absolute", left: sideCardOffsetX, top: playerTop }}
+        style={{ position: "absolute", left: 0, top: playerTop }}
       />
 
-      {/* Zone 1 (left), under Life: DON!! deck */}
+      {/* Zone 1 (left), under Life: DON!! deck fan, bottom-aligned with the
+          cost area beside it (OPT-1085) */}
       <DonDeckPile
         count={me?.donDeck.length ?? 0}
         arrivingCount={pileArrivingCounts?.get(zoneKey("don-deck"))}
         zoneKey={zoneKey("don-deck")}
         style={{
           position: "absolute",
-          left: sideCardOffsetX,
-          top: playerLeaderTop,
+          left: 0,
+          top: playerLeaderTop + SQUARE - DON_DECK_CARD_H,
         }}
       />
 
