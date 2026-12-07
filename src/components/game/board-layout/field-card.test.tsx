@@ -7,7 +7,7 @@ import type { CardOverlays } from "../card";
 import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 import { SQUARE } from "./constants";
 import { DroppableStageZone } from "./drop-zones";
-import { OpponentFieldCard, PlayerFieldCard } from "./field-card";
+import { OpponentFieldCard, PlayerFieldCard, cardClickDonPick } from "./field-card";
 import {
   InteractionModeProvider,
   type InteractionMode,
@@ -44,6 +44,14 @@ vi.mock("@/components/ui", () => ({
   DropdownMenu: ({ children }: { children: React.ReactNode }) => children,
   DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) =>
     children,
+}));
+
+vi.mock("@/components/ui/tooltip", () => ({
+  TooltipRoot: ({ children }: { children: React.ReactNode }) => children,
+  TooltipTrigger: ({ children }: { children: React.ReactNode }) => children,
+  TooltipContent: ({ children }: { children: React.ReactNode }) => (
+    <span data-tooltip-content="">{children}</span>
+  ),
 }));
 
 vi.mock("../card", () => ({
@@ -539,4 +547,93 @@ describe("arrival pending (OPT-1054)", () => {
       expect(cardClass()).not.toContain("invisible");
     },
   );
+});
+
+describe("cardClickDonPick (Prompt Spec §8)", () => {
+  const don = [{ instanceId: "d1" }, { instanceId: "d2" }];
+  const state = (s: Partial<TargetCardSelectionState>): TargetCardSelectionState => ({
+    selected: false,
+    eligible: false,
+    disabledReason: null,
+    ...s,
+  });
+
+  it("picks the first eligible DON!!", () => {
+    const byId = new Map([
+      ["d1", state({ selected: true })],
+      ["d2", state({ eligible: true })],
+    ]);
+    expect(cardClickDonPick(don, byId)).toBe("d2");
+  });
+
+  it("puts back the last selected DON!! once none is eligible", () => {
+    const byId = new Map([
+      ["d1", state({ selected: true })],
+      ["d2", state({ selected: true })],
+    ]);
+    expect(cardClickDonPick(don, byId)).toBe("d2");
+  });
+
+  it("does nothing outside a DON!! prompt", () => {
+    expect(cardClickDonPick(don, undefined)).toBeNull();
+  });
+});
+
+describe("given DON!! under a card (OPT-1084)", () => {
+  const host: CardInstance = {
+    ...card,
+    instanceId: "host-1",
+    attachedDon: ["d1", "d2", "d3"].map((id) => ({
+      instanceId: id,
+      state: "ACTIVE" as const,
+      attachedTo: "host-1",
+    })),
+  };
+
+  function renderHost(props: Partial<React.ComponentProps<typeof PlayerFieldCard>> = {}) {
+    act(() => {
+      renderer = create(
+        <InteractionModeProvider value="full">
+          <PlayerFieldCard
+            card={host}
+            cardDb={{}}
+            activeDragType={null}
+            canAttack={false}
+            style={{ position: "absolute", left: 0, top: 0 }}
+            {...props}
+          />
+        </InteractionModeProvider>,
+      );
+    });
+    if (!renderer) throw new Error("did not mount");
+    return renderer.root;
+  }
+
+  it("draws each given DON!! with an always-visible ×N count and a tooltip", () => {
+    const root = renderHost();
+    expect(root.findAllByProps({ "data-given-don-id": "d1" })).toHaveLength(1);
+    expect(root.findAll((n) => n.props["data-given-don-id"] !== undefined && n.type === "div")).toHaveLength(3);
+    const count = root.findByProps({ "data-given-don-count-label": "" });
+    expect(count.children.join("")).toBe("×3");
+    const tooltip = root.findByProps({ "data-tooltip-content": "" });
+    expect(tooltip.children.join("")).toBe("3 DON!! given to OP01-001");
+  });
+
+  it("in a DON!! prompt, clicking a DON!! or the card itself toggles one", () => {
+    const onGivenDonToggle = vi.fn();
+    const byId = new Map<string, TargetCardSelectionState>(
+      ["d1", "d2", "d3"].map((id) => [
+        id,
+        { selected: false, eligible: true, disabledReason: null },
+      ]),
+    );
+    const root = renderHost({ givenDonSelectionById: byId, onGivenDonToggle });
+    const hit = root.findByProps({ "data-target-instance-id": "d2" });
+    act(() => hit.props.onClick({ stopPropagation: vi.fn() }));
+    expect(onGivenDonToggle).toHaveBeenLastCalledWith("d2");
+
+    const slot = root.findAll((n) => n.props.role === "button" && typeof n.props.onClick === "function" && n.props["aria-label"]?.includes("pick one of its DON!!"))[0];
+    act(() => slot.props.onClick());
+    expect(onGivenDonToggle).toHaveBeenLastCalledWith("d1");
+  });
 });

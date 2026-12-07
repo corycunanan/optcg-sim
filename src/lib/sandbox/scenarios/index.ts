@@ -38,6 +38,7 @@ import { redistributeDonScenario } from "./movement/redistribute-don";
 import { refreshPhaseWaveScenario } from "./movement/refresh-phase-wave";
 import { donPhaseFromDonDeckScenario } from "./movement/don-phase-from-don-deck";
 import { donReturnToDonDeckScenario } from "./movement/don-return-to-don-deck";
+import { givenDonLayoutScenario } from "./movement/given-don-layout";
 import { playCharacterRestedScenario } from "./playground/play-character-rested";
 import { playCharacterScenario } from "./playground/play-character";
 import { playEventTransformScenario } from "./playground/play-event-transform";
@@ -68,6 +69,7 @@ export const scenarios: Scenario[] = [
   redistributeDonScenario,
   donPhaseFromDonDeckScenario,
   donReturnToDonDeckScenario,
+  givenDonLayoutScenario,
   attackNoBlockerScenario,
   blockerInterceptsScenario,
   counterFromHandScenario,

@@ -310,7 +310,9 @@ export const Card = React.memo(function Card({
           so new 90°-rotated states (e.g. `attacking` from OPT-273) inherit
           the offset without a switch update. */}
       <AnimatePresence initial={false}>
-        {overlays?.donCount != null && overlays.donCount > 0 && (
+        {overlays?.donBadge !== false &&
+          overlays?.donCount != null &&
+          overlays.donCount > 0 && (
           <motion.div
             key="don-badge"
             className="absolute z-10"

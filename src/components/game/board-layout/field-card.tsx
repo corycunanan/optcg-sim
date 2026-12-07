@@ -21,6 +21,13 @@ import { SQUARE, type AttackerDrag, type RedistributeDonDrag } from "./constants
 import { CardActionMenuContent } from "../card-action-menu";
 import { DropOverlay } from "./drop-zones";
 import { DonCard } from "./don-zone";
+import { GivenDonStack } from "./given-don-stack";
+import { stateToMotionConfig } from "../card/state-presets";
+import {
+  displayedGivenDon,
+  givenDonGroupRotation,
+  givenDonGroupShift,
+} from "@/lib/game/given-don-layout";
 import { isReadOnlyViewer, useInteractionMode } from "./interaction-mode";
 import { useCardRejection } from "./action-feedback";
 import {
@@ -38,6 +45,79 @@ import type { PowerModPulse } from "@/hooks/use-power-modified-pulse";
  *  so the card just appears. */
 const ENTRY_INITIAL = { scale: 0.9, opacity: 0 } as const;
 const ENTRY_ANIMATE = { scale: 1, opacity: 1 } as const;
+
+/** The DON!! a click on the card itself picks in a DON!! prompt (Prompt Spec
+ *  §8): its given DON!! are interchangeable, so the first eligible one, or,
+ *  once none is left, the last selected one is put back. */
+export function cardClickDonPick(
+  don: readonly { instanceId: string }[],
+  selectionById: ReadonlyMap<string, TargetCardSelectionState> | undefined,
+): string | null {
+  if (!selectionById) return null;
+  const eligible = don.find((d) => selectionById.get(d.instanceId)?.eligible);
+  if (eligible) return eligible.instanceId;
+  const selected = don.findLast((d) => selectionById.get(d.instanceId)?.selected);
+  return selected?.instanceId ?? null;
+}
+
+/** Card + given DON!! group (Prompt Spec §8): the card moves half the peek so
+ *  the group is centered in the slot, and the DON!! turn with the card. */
+function GivenDonGroup({
+  card,
+  cardName,
+  cardState,
+  mirrored,
+  donAdjust,
+  pendingDonIds,
+  donArtUrl,
+  selectionById,
+  onToggle,
+  motionDelay,
+  children,
+}: {
+  card: CardInstance;
+  cardName: string;
+  cardState: Parameters<typeof stateToMotionConfig>[0];
+  mirrored: boolean;
+  donAdjust?: number;
+  pendingDonIds?: ReadonlySet<string>;
+  donArtUrl?: string | null;
+  selectionById?: ReadonlyMap<string, TargetCardSelectionState>;
+  onToggle?: (donInstanceId: string) => void;
+  motionDelay?: number;
+  children: React.ReactNode;
+}) {
+  const reducedMotion = !!useReducedMotion();
+  const don = displayedGivenDon(
+    card.instanceId,
+    card.attachedDon,
+    donAdjust,
+    pendingDonIds,
+  );
+  const motionConfig = stateToMotionConfig(cardState, "field", reducedMotion, motionDelay);
+  const rotated = motionConfig.animate.rotate === 90;
+  const rotation = givenDonGroupRotation({ rotated, mirrored });
+  const shift = givenDonGroupShift(don.length, rotation);
+  return (
+    <motion.div
+      className="absolute inset-0 flex items-center justify-center"
+      initial={false}
+      animate={shift}
+      transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }}
+    >
+      <GivenDonStack
+        don={don}
+        hostName={cardName}
+        rotation={rotation}
+        rotateTransition={motionConfig.transition}
+        donArtUrl={donArtUrl}
+        selectionById={selectionById}
+        onToggle={onToggle}
+      />
+      {children}
+    </motion.div>
+  );
+}
 
 // Pilot migration onto `<Card>` primitive (OPT-267). The primitive owns the
 // 3D face stack, rest/active rotation, hover/tap springs, DON corner badge,
@@ -81,6 +161,8 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   donCountAdjust,
   entering,
   arrivalPending,
+  givenDonSelectionById,
+  onGivenDonToggle,
 }: {
   card: CardInstance;
   cardDb: CardDb;
@@ -135,6 +217,9 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
    *  the air (OPT-1054). The card stays hidden in its slot until the ghost
    *  lands on it, so it is never seen twice. */
   arrivalPending?: boolean;
+  /** DON!! prompt state for this card's given DON!!, by DON!! id. */
+  givenDonSelectionById?: ReadonlyMap<string, TargetCardSelectionState>;
+  onGivenDonToggle?: (donInstanceId: string) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const descriptionId = useId();
@@ -301,6 +386,17 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
     !readOnlyViewer && (!!blockerSelectable || !!targetSelection);
   const disabledReason = targetSelection?.disabledReason ?? null;
   const cardName = cardDb[card.cardId]?.name ?? card.cardId;
+  // In a DON!! prompt that offers this card's given DON!! (and not the card
+  // itself), clicking the card picks one of them (Prompt Spec §8).
+  const donPickControl =
+    !readOnlyViewer &&
+    !targetSelection &&
+    !!onGivenDonToggle &&
+    card.attachedDon.some((d) => givenDonSelectionById?.has(d.instanceId));
+  const pickGivenDon = useCallback(() => {
+    const id = cardClickDonPick(card.attachedDon, givenDonSelectionById);
+    if (id) onGivenDonToggle?.(id);
+  }, [card.attachedDon, givenDonSelectionById, onGivenDonToggle]);
   const activeHighlightRing = winnerPulse
     ? ("winner" as const)
     : attackRedirectedPulseNonce !== undefined
@@ -377,6 +473,11 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
           onSelect?.();
           return;
         }
+        if (donPickControl) {
+          event.preventDefault();
+          pickGivenDon();
+          return;
+        }
         // On a card that can both attack and open an effect menu, Enter owns
         // the menu verb while Space remains the keyboard drag verb. Radix
         // receives Enter; dnd-kit receives Space.
@@ -386,9 +487,11 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
     },
     [
       blockerSelectable,
+      donPickControl,
       listeners,
       menuTriggerEnabled,
       onSelect,
+      pickGivenDon,
       onTargetToggle,
       selectionControl,
       targetSelection,
@@ -411,6 +514,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
         ? "eligible for selection"
         : null,
     selectionControl ? disabledReason : null,
+    donPickControl ? "click to pick one of its DON!!" : null,
     canAttack ? "draggable attacker" : null,
     menuTriggerEnabled ? "actions available" : null,
   ]
@@ -425,7 +529,11 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
           ref={mergedRef}
           {...attributes}
           {...listeners}
-          role={canAttack || selectionControl || menuTriggerEnabled ? "button" : "img"}
+          role={
+            canAttack || selectionControl || donPickControl || menuTriggerEnabled
+              ? "button"
+              : "img"
+          }
           tabIndex={0}
           aria-label={ariaLabel}
           aria-pressed={
@@ -445,7 +553,9 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
                 : targetSelection
                   ? undefined
                   : onSelect
-              : undefined
+              : donPickControl
+                ? pickGivenDon
+                : undefined
           }
           data-blocker-selection={blockerSelectable ? "" : undefined}
           data-effect-menu-trigger={activation ? card.instanceId : undefined}
@@ -469,7 +579,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
                 : "cursor-pointer"
               : canAttack
                 ? "cursor-grab"
-                : blockerSelectable || menuTriggerEnabled
+                : blockerSelectable || donPickControl || menuTriggerEnabled
                   ? "cursor-pointer"
                   : "cursor-default",
           )}
@@ -484,27 +594,41 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
             }
             color={acceptsHandCard ? "red" : "amber"}
           />
-          <Card
-            data={{ card, cardDb }}
-            variant="field"
-            state={cardState}
-            overlays={{
-              donCount,
-              highlightRing,
-              highlightRingNonce,
-              powerMod,
-              effectAction,
-            }}
-            interaction={{
-              tooltipNotice: targetSelection?.disabledReason ?? undefined,
-            }}
+          <GivenDonGroup
+            card={card}
+            cardName={cardName}
+            cardState={cardState}
+            mirrored={false}
+            donAdjust={donCountAdjust}
+            pendingDonIds={pendingTransferDonIds}
+            donArtUrl={donArtUrl}
+            selectionById={givenDonSelectionById}
+            onToggle={onGivenDonToggle}
             motionDelay={animationDelay}
-            className={cn(
-              "relative z-[1] transition-[filter] duration-200",
-              arrivalPending && "invisible",
-              targetSelection?.disabledReason && "saturate-30",
-            )}
-          />
+          >
+            <Card
+              data={{ card, cardDb }}
+              variant="field"
+              state={cardState}
+              overlays={{
+                donCount,
+                donBadge: false,
+                highlightRing,
+                highlightRingNonce,
+                powerMod,
+                effectAction,
+              }}
+              interaction={{
+                tooltipNotice: targetSelection?.disabledReason ?? undefined,
+              }}
+              motionDelay={animationDelay}
+              className={cn(
+                "relative z-[1] transition-[filter] duration-200",
+                arrivalPending && "invisible",
+                targetSelection?.disabledReason && "saturate-30",
+              )}
+            />
+          </GivenDonGroup>
           {canRedistribute && (
             <div
               ref={setDonDragRef}
@@ -566,6 +690,7 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
   donCountAdjust,
   entering,
   arrivalPending,
+  donArtUrl,
 }: {
   card: CardInstance;
   cardDb: CardDb;
@@ -592,6 +717,8 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
   entering?: boolean;
   /** Hidden until its flight lands (OPT-1054). See PlayerFieldCard. */
   arrivalPending?: boolean;
+  /** Art for the DON!! given to this card. */
+  donArtUrl?: string | null;
 }) {
   const zonePos = useZonePosition();
   const descriptionId = useId();
@@ -730,21 +857,37 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
       )}
     >
       <DropOverlay active={accepts} hovered={isOver && accepts} color="red" />
-      <Card
-        data={{ card, cardDb }}
-        variant="field"
-        state={cardState}
-        overlays={{ donCount, highlightRing, highlightRingNonce, powerMod }}
-        interaction={{
-          tooltipNotice: targetSelection?.disabledReason ?? undefined,
-        }}
+      <GivenDonGroup
+        card={card}
+        cardName={cardName}
+        cardState={cardState}
+        mirrored
+        donAdjust={donCountAdjust}
+        donArtUrl={donArtUrl}
         motionDelay={animationDelay}
-        className={cn(
-          "relative z-[1] transition-[filter] duration-200",
-          arrivalPending && "invisible",
-          targetSelection?.disabledReason && "saturate-30",
-        )}
-      />
+      >
+        <Card
+          data={{ card, cardDb }}
+          variant="field"
+          state={cardState}
+          overlays={{
+            donCount,
+            donBadge: false,
+            highlightRing,
+            highlightRingNonce,
+            powerMod,
+          }}
+          interaction={{
+            tooltipNotice: targetSelection?.disabledReason ?? undefined,
+          }}
+          motionDelay={animationDelay}
+          className={cn(
+            "relative z-[1] transition-[filter] duration-200",
+            arrivalPending && "invisible",
+            targetSelection?.disabledReason && "saturate-30",
+          )}
+        />
+      </GivenDonGroup>
       {disabledReason && (
         <span id={descriptionId} className="sr-only">
           {disabledReason}
