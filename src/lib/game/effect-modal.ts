@@ -2,6 +2,7 @@ import type {
   CardDb,
   CardInstance,
   PlayerState,
+  PromptCopy,
   PromptOptions,
   PromptSourceCard,
   SelectTargetPrompt,
@@ -107,13 +108,23 @@ export function effectModalOrigin({
   opponentSource: boolean;
   cost?: boolean;
 }): EffectModalOrigin {
+  // The worker's label (OPT-1075) wins; a prompt from a state saved before it
+  // falls back to the card type.
+  const sent = promptCopyOf(prompt).originLabel;
+  const sentCost = !!sent?.endsWith(" · Cost");
+  const sentBase = sent?.replace(/ · Cost$/, "");
+  if (sentBase === "Battle") {
+    return { label: "Battle", opponent: false, cost: cost || sentCost };
+  }
   const source = effectModalSource(prompt);
   if (!source) return { label: "Battle", opponent: false, cost };
+  if (sentCost) cost = true;
   const base =
-    prompt.promptType === "REVEAL_TRIGGER"
+    sentBase ??
+    (prompt.promptType === "REVEAL_TRIGGER"
       ? "Trigger effect"
       : (ORIGIN_BY_CARD_TYPE[cardDb[source.cardId]?.type ?? ""] ??
-        "Card effect");
+        "Card effect"));
   if (!opponentSource) {
     return { label: base, opponent: false, cost };
   }
@@ -139,15 +150,29 @@ export function effectModalSource(
   return null;
 }
 
+/** The worker-written copy a prompt carries (OPT-1075), if any. */
+export function promptCopyOf(prompt: PromptOptions): PromptCopy {
+  return "headline" in prompt || "originLabel" in prompt || "helperLine" in prompt
+    ? (prompt as PromptCopy)
+    : {};
+}
+
 /**
  * One-line headline (§5): what the player is choosing, sentence case. The
- * worker does not send headline copy yet, so each prompt type has a plain
- * fallback here; the copy ticket replaces these with worker-provided lines.
+ * worker writes it (OPT-1075); the per-type lines below cover a prompt from a
+ * state saved before that. Two-button and number choices keep their own
+ * button copy, which words the buttons and the headline together.
  */
 export function effectModalHeadline(
   prompt: PromptOptions,
   cardDb?: CardDb
 ): string {
+  const sent = promptCopyOf(prompt).headline?.trim();
+  if (sent) {
+    const kind =
+      prompt.promptType === "PLAYER_CHOICE" ? classifyPlayerChoice(prompt) : null;
+    if (kind !== "binary" && kind !== "number") return sent;
+  }
   switch (prompt.promptType) {
     case "OPTIONAL_EFFECT":
       return "Activate this effect?";

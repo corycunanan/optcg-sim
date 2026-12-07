@@ -376,7 +376,7 @@ export function BoardEffectModal({
         centerStep
           ? centerStep.helper
           : isPick && prompt.promptType === "SELECT_TARGET"
-            ? pickHelperLine(prompt, me, opp)
+            ? (prompt.helperLine ?? pickHelperLine(prompt, me, opp))
             : isDonPick && donPick
               ? donPick.helper
               : moveCopy
