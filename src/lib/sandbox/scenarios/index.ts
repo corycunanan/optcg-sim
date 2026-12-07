@@ -65,6 +65,7 @@ import {
   selectTargetScenario,
   selectTargetTotalScenario,
 } from "./prompts/select-target";
+import { lookTopFivePickScenario, trashPickScenario } from "./prompts/hidden-zone-picks";
 
 export const scenarios: Scenario[] = [
   playCharacterScenario,
@@ -108,6 +109,8 @@ export const scenarios: Scenario[] = [
   publicRevealSpotlightScenario,
   waitingRevealSpotlightScenario,
   selectTargetScenario,
+  lookTopFivePickScenario,
+  trashPickScenario,
   selectTargetTotalScenario,
   arrangeTopFourScenario,
   playerChoiceThreeOptionsScenario,

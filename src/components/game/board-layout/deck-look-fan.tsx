@@ -17,8 +17,9 @@ import { FIELD_W } from "./constants";
 
 /** Fan cards use the modal size token (about 1.5× a board card). */
 const FAN_CARD = CARD_SIZES.modal;
-/** Widest the fan may spread, in design px. */
-const FAN_MAX_W = FIELD_W - 2 * FAN_CARD.width;
+/** Widest the fan may spread, in design px: the field's width, so seven
+ *  face-up cards sit side by side (a hidden-zone pick holds up to 7). */
+const FAN_MAX_W = FIELD_W;
 /** The fan closing up behind a pick (`LOOK_REFLOW_MS` long). */
 const FAN_REFLOW = {
   duration: LOOK_REFLOW_MS / 1000,
@@ -46,11 +47,15 @@ function FanSlot({
   pose,
   cardDb,
   sleeveUrl,
+  suppressed,
 }: {
   slot: DeckLookSlotView;
   pose: FanSlotPose;
   cardDb: CardDb;
   sleeveUrl?: string | null;
+  /** A hidden-zone pick fan holds these cards right now (OPT-1093). The
+   *  slot keeps its registered box, so flights still find it. */
+  suppressed?: boolean;
 }) {
   const zonePos = useZonePosition();
   const { zoneKey } = slot;
@@ -77,7 +82,7 @@ function FanSlot({
       data-look-slot={zoneKey}
       data-look-rotate={rotate}
       data-slot-hidden={slot.hidden ? "true" : undefined}
-      className={slot.hidden ? "invisible absolute" : "absolute"}
+      className={slot.hidden || suppressed ? "invisible absolute" : "absolute"}
       style={{
         width: FAN_CARD.width,
         height: FAN_CARD.height,
@@ -118,12 +123,18 @@ export function DeckLookFan({
   cardDb,
   top,
   sleeveUrls,
+  suppressedLookIds,
+  slotOrders,
 }: {
   looks: readonly DeckLookView[];
   cardDb: CardDb;
   /** Board-center y in design px. */
   top: number;
   sleeveUrls?: [string | null, string | null];
+  /** Looks whose cards a hidden-zone pick fan holds right now (OPT-1093). */
+  suppressedLookIds?: ReadonlySet<string>;
+  /** Slot indexes left to right, where a pick's order step set the row. */
+  slotOrders?: ReadonlyMap<string, readonly number[]>;
 }) {
   return (
     <div
@@ -141,12 +152,21 @@ export function DeckLookFan({
           };
           // The fan closes up behind a pick: the cards still in it spread
           // over the room the whole fan had.
-          const open = view.slots.filter((slot) => !slot.collapsed);
+          const order = slotOrders?.get(view.look.id);
+          const ordered = order
+            ? [
+                ...order.flatMap((index) => view.slots[index] ?? []),
+                ...view.slots.filter((slot) => !order.includes(slot.index)),
+              ]
+            : view.slots;
+          const open = ordered.filter((slot) => !slot.collapsed);
           const openPoses = fanSlotPoses(open.length, layout);
           const fullPoses = fanSlotPoses(view.slots.length, layout);
           const poseOf = (slot: DeckLookSlotView) => {
             const at = open.indexOf(slot);
-            return at === -1 ? fullPoses[slot.index] : openPoses[at];
+            return at === -1
+              ? fullPoses[ordered.indexOf(slot)]
+              : openPoses[at];
           };
           return (
             <motion.div
@@ -163,6 +183,7 @@ export function DeckLookFan({
                   pose={poseOf(slot)}
                   cardDb={cardDb}
                   sleeveUrl={sleeveUrls?.[view.look.playerIndex] ?? null}
+                  suppressed={suppressedLookIds?.has(view.look.id)}
                 />
               ))}
             </motion.div>
