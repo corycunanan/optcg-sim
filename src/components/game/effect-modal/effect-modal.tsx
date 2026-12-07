@@ -34,6 +34,15 @@ export interface EffectModalAction extends PromptButton {
   onSelect: () => void;
 }
 
+/** A choice answered by one click on its own button (Top, Bottom, a number).
+ * Its label is the choice itself, so it is not one of the button words. */
+export interface EffectModalChoice {
+  id: string;
+  label: string;
+  disabled?: boolean;
+  onSelect: () => void;
+}
+
 export interface EffectModalProps {
   cardDb: CardDb;
   /** Card whose effect is asking. Omitted on prompts with no source card. */
@@ -42,10 +51,21 @@ export interface EffectModalProps {
   headline: string;
   /** Full effect text: hidden at rest, opened on hover or focus. */
   effectText?: string;
+  /** Battle prompts only (§7.4): the battle line, under the headline. */
+  battleLine?: React.ReactNode;
   /** Card picks only: "Select 1 from your hand". */
   helper?: string;
+  /** Picks with a total limit: the running total after the helper line,
+   * marked when it does not yet meet the limit (OPT-1113). */
+  helperTotal?: { text: string; met: boolean };
   /** Rendered left to right, primary last (see `promptButtons`). */
   actions: EffectModalAction[];
+  /** Button choices (Top or Bottom, Active or Rested): rendered in the
+   * button row, before the actions. A click commits (§6.6). */
+  choices?: EffectModalChoice[];
+  /** Prompt content under the headline: the number row of "Choose a
+   * number". Hidden with the rest of the modal on "Look at board". */
+  body?: React.ReactNode;
   /** "Look at board": the modal shrinks to its headline (Prompt Spec §2). */
   hidden: boolean;
   onToggleHidden: () => void;
@@ -75,8 +95,12 @@ export function EffectModal({
   origin,
   headline,
   effectText,
+  battleLine,
   helper,
+  helperTotal,
   actions,
+  choices = [],
+  body,
   hidden,
   onToggleHidden,
   reset,
@@ -114,7 +138,7 @@ export function EffectModal({
     const observer = new ResizeObserver(measure);
     observer.observe(text);
     return () => observer.disconnect();
-  }, [measure, headline, helper, origin.label]);
+  }, [measure, headline, helper, helperTotal?.text, origin.label, battleLine]);
 
   // Enter is the shortcut for Confirm while Confirm is enabled (§4).
   const actionsRef = useRef(actions);
@@ -126,11 +150,14 @@ export function EffectModal({
     const onKeyDown = (event: KeyboardEvent) => {
       const current = actionsRef.current;
       if (!enterConfirms(event, current)) return;
+      // Capture phase, before the focused pick card's own Enter handler
+      // would toggle it (OPT-1111).
       event.preventDefault();
+      event.stopPropagation();
       current.find((action) => action.word === "Confirm")?.onSelect();
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [hidden]);
 
   const sourceData = source ? (cardDb[source.cardId] ?? null) : null;
@@ -255,20 +282,62 @@ export function EffectModal({
               </div>
             )}
 
+            {battleLine && !hidden && (
+              <div className="mt-2" data-testid="effect-modal-battle-line">
+                {battleLine}
+              </div>
+            )}
+
+            {body && !hidden && (
+              <div className="mt-2" data-testid="effect-modal-body">
+                {body}
+              </div>
+            )}
+
             {helper && !hidden && (
               <p className="text-gb-accent-blue mt-2 text-base leading-tight font-semibold">
                 {helper}
+                {helperTotal && (
+                  <>
+                    <span aria-hidden="true">{" · "}</span>
+                    <span
+                      data-testid="effect-modal-total"
+                      data-met={helperTotal.met ? "true" : "false"}
+                      className={cn(
+                        !helperTotal.met && "text-gb-accent-amber"
+                      )}
+                    >
+                      {helperTotal.text}
+                      {!helperTotal.met && (
+                        <span className="sr-only"> (not yet met)</span>
+                      )}
+                    </span>
+                  </>
+                )}
               </p>
             )}
           </div>
         </div>
 
-        {actions.length > 0 && !hidden && !waiting && (
+        {actions.length + choices.length > 0 && !hidden && !waiting && (
           <div
             className="flex shrink-0 items-start gap-2"
             style={{ marginLeft: EFFECT_MODAL_BUTTON_GAP }}
             data-testid="effect-modal-actions"
           >
+            {choices.map((choice) => (
+              <GameButton
+                key={choice.id}
+                data-action={`choice-${choice.id}`}
+                variant="secondary"
+                disabled={choice.disabled}
+                onClick={choice.onSelect}
+                className="w-28 text-base font-bold focus-visible:ring-4"
+                style={{ height: compactHeight }}
+              >
+                {choice.label}
+              </GameButton>
+            ))}
             {actions.map((action) => (
               <GameButton
                 key={action.word}

@@ -16,7 +16,7 @@ import type {
   PromptOptions,
   TurnState,
 } from "@shared/game-types";
-import type { WaitingPromptView } from "@/lib/game/waiting-prompt";
+import type { WaitingPromptView } from "@shared/game-types";
 
 export type ScenarioCategory =
   | "playground"

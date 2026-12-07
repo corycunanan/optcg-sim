@@ -1,30 +1,19 @@
-import type { CardDb, PlayerState } from "@shared/game-types";
-import { isOpponentCard, type EffectModalOrigin } from "./effect-modal";
+import type {
+  EffectOriginLabel,
+  WaitingPromptView,
+} from "@shared/game-types";
+import type { EffectModalOrigin } from "./effect-modal";
 
 /**
  * What the waiting player may see of the prompt the opponent is answering
- * (docs/design/PROMPT-SPEC.md §10). The worker builds this view and sends it
- * only to the waiting player (OPT-1076); the client renders it as sent and
- * never derives it from its own state.
- *
- * Mirrors `WaitingPromptView` in `shared/game-types.ts` (OPT-1076, track 3).
+ * (docs/design/PROMPT-SPEC.md §10). The worker builds `WaitingPromptView`
+ * and sends it only to the waiting player (OPT-1076); the client renders it
+ * as sent and never derives it from its own state.
  */
-export interface WaitingPromptSource {
-  cardId: string;
-  instanceId?: string;
-  zone: string;
-}
-
-export interface WaitingPromptView {
-  respondingPlayer: 0 | 1;
-  kind: "EFFECT" | "LIFE_TRIGGER" | "BATTLE" | "DECISION";
-  /** Only for publicly visible sources (Leader, Character, Stage, trash). */
-  source?: WaitingPromptSource;
-  /** The source card's printed effect text. */
-  effectText?: string;
-  /** Face-down cards the picker is looking at, for a hidden-zone pick. */
-  faceDownCount?: number;
-}
+export type {
+  WaitingPromptSource,
+  WaitingPromptView,
+} from "@shared/game-types";
 
 export interface WaitingModalView {
   source: { cardId: string } | null;
@@ -32,13 +21,6 @@ export interface WaitingModalView {
   headline: string;
   effectText?: string;
 }
-
-const ORIGIN_BY_CARD_TYPE: Record<string, string> = {
-  Leader: "Leader effect",
-  Character: "Character effect",
-  Event: "Event effect",
-  Stage: "Stage effect",
-};
 
 export const WAITING_CHOOSING = "Opponent is choosing";
 export const WAITING_DECIDING = "Opponent is deciding";
@@ -56,16 +38,10 @@ export const WAITING_DECIDING = "Opponent is deciding";
  */
 export function waitingModalView({
   view,
-  cardDb,
   myIndex,
-  me,
-  opp,
 }: {
   view: WaitingPromptView;
-  cardDb: CardDb;
   myIndex: 0 | 1 | null;
-  me: PlayerState | null;
-  opp: PlayerState | null;
 }): WaitingModalView {
   if (view.kind === "LIFE_TRIGGER") {
     return {
@@ -91,16 +67,10 @@ export function waitingModalView({
     };
   }
 
-  // The card's controller decides whose label it gets. A source the viewer
-  // cannot find on either side is read as the responding player's own.
-  const instanceId = source.instanceId;
-  const known =
-    !!instanceId && [me, opp].some((player) => playerHas(player, instanceId));
-  const opponentSource = known
-    ? isOpponentCard(source.instanceId, myIndex, me, opp)
-    : view.respondingPlayer !== myIndex;
-  const base =
-    ORIGIN_BY_CARD_TYPE[cardDb[source.cardId]?.type ?? ""] ?? "Card effect";
+  // The card's controller decides whose label it gets: the viewer's own
+  // card keeps the plain label, the opponent's reads "Opponent's …".
+  const opponentSource = source.controller !== myIndex;
+  const base = originBase(source.originLabel);
   return {
     source: { cardId: source.cardId },
     origin: opponentSource
@@ -115,14 +85,8 @@ export function waitingModalView({
   };
 }
 
-function playerHas(player: PlayerState | null, instanceId: string): boolean {
-  if (!player) return false;
-  return [
-    player.leader,
-    ...player.characters,
-    player.stage,
-    ...player.trash,
-  ].some((card) => card?.instanceId === instanceId);
+function originBase(label: EffectOriginLabel): string {
+  return label === "Effect" ? "Card effect" : label;
 }
 
 /** Stable key for one waiting view: "Look at board" resets when it changes. */

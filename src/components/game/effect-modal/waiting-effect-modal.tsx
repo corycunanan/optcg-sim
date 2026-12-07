@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import type { CardDb, PlayerState } from "@shared/game-types";
+import type { CardDb } from "@shared/game-types";
 import {
   waitingModalView,
   type WaitingPromptView,
@@ -12,8 +12,6 @@ export interface WaitingEffectModalProps {
   view: WaitingPromptView;
   cardDb: CardDb;
   myIndex: 0 | 1 | null;
-  me: PlayerState | null;
-  opp: PlayerState | null;
   hidden: boolean;
   onToggleHidden: () => void;
 }
@@ -28,12 +26,10 @@ export function WaitingEffectModal({
   view,
   cardDb,
   myIndex,
-  me,
-  opp,
   hidden,
   onToggleHidden,
 }: WaitingEffectModalProps) {
-  const modal = waitingModalView({ view, cardDb, myIndex, me, opp });
+  const modal = waitingModalView({ view, myIndex });
   return (
     <EffectModal
       cardDb={cardDb}
@@ -45,6 +41,7 @@ export function WaitingEffectModal({
       hidden={hidden}
       onToggleHidden={onToggleHidden}
       waiting
+      takeFocus={false}
     />
   );
 }

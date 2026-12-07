@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
 import { SQUARE } from "./constants";
 
 /**
- * Bordered square placeholder for a zone that currently has no card
- * (empty leader / opponent character / etc). Mirrors the visual language of
- * `DroppableCharSlot` without the dnd-kit droppable wiring.
+ * Invisible square placeholder for a zone that currently has no card (empty
+ * leader / opponent character / etc). The field has no zone chrome
+ * (BOARD-LAYOUT-SPEC §3), so it only keeps the slot's footprint; the label is
+ * for assistive tech.
  */
 export const EmptySlot = React.memo(function EmptySlot({
   label,
@@ -20,15 +21,10 @@ export const EmptySlot = React.memo(function EmptySlot({
 }) {
   return (
     <div
+      role="img"
+      aria-label={`Empty ${label} slot`}
       style={{ ...style, width: SQUARE, height: SQUARE }}
-      className={cn(
-        "flex items-center justify-center rounded-md border border-gb-border-strong/30",
-        className,
-      )}
-    >
-      <span className="text-base font-semibold text-gb-text-dim/40 leading-none select-none uppercase tracking-wider">
-        {label}
-      </span>
-    </div>
+      className={cn("rounded-md", className)}
+    />
   );
 });

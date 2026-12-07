@@ -1,3 +1,5 @@
+import type { PromptOptions } from "@shared/game-types";
+
 /**
  * One set of button words and one commit rule for every prompt
  * (docs/design/PROMPT-SPEC.md §3 and §4). Every prompt type that moves into
@@ -16,7 +18,10 @@ export type PromptButtonWord =
   | "Skip"
   | "Pass"
   | "Back"
-  | "Add to hand";
+  | "Add to hand"
+  /** Where the rest of a look goes (Prompt Spec §6.6): commits on click. */
+  | "Top"
+  | "Bottom";
 
 /** Reset clears a staged selection. It sits outside the modal, under
  * "Look at board", so it is not one of the modal's button words. */
@@ -153,6 +158,9 @@ export function promptButtonId(word: PromptButtonWord): string {
   return word.toLowerCase().replace(/\s+/g, "-");
 }
 
+/** Cards and zones that take part in an on-board or hand pick. */
+export const PICK_TARGET = "[data-target-selection]";
+
 /** Elements where Enter already means something else: typing, or pressing
  * a focused control (which would fire it twice). */
 const ENTER_OWNERS =
@@ -185,12 +193,25 @@ export function enterConfirms(
   const confirm = buttons.find((button) => button.word === "Confirm");
   if (!confirm || confirm.disabled) return false;
   const target = event.target as Element | null;
-  if (
-    target &&
-    typeof target.closest === "function" &&
-    target.closest(ENTER_OWNERS)
-  ) {
-    return false;
-  }
+  const owner =
+    target && typeof target.closest === "function"
+      ? target.closest(ENTER_OWNERS)
+      : null;
+  // A focused pick target (a card the player just clicked) is a role=button,
+  // but Enter there means Confirm while Confirm is enabled (OPT-1111). It
+  // falls back to toggling the card when Confirm is disabled.
+  if (owner && !owner.matches(PICK_TARGET)) return false;
   return true;
+}
+
+/** Prompt types the player answers by dragging on the board, so the drag
+ * layer stays on while they are open (OPT-1112). REDISTRIBUTE_DON moves
+ * given DON!! by drag. Other prompts lock every board drag. */
+const PROMPTS_ANSWERED_BY_DRAG: ReadonlySet<PromptOptions["promptType"]> =
+  new Set<PromptOptions["promptType"]>(["REDISTRIBUTE_DON"]);
+
+export function isPromptAnsweredByDrag(
+  prompt: PromptOptions | null | undefined
+): boolean {
+  return !!prompt && PROMPTS_ANSWERED_BY_DRAG.has(prompt.promptType);
 }

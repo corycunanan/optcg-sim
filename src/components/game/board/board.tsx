@@ -1,6 +1,6 @@
 "use client";
 
-import type { WaitingPromptView } from "@/lib/game/waiting-prompt";
+import type { WaitingPromptView } from "@shared/game-types";
 import type {
   ActiveEffect,
   ActiveProhibition,

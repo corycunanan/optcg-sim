@@ -284,14 +284,12 @@ export const Card = React.memo(function Card({
 
           {/* Count badge: rides with the card face, counter-rotated so its
               label stays horizontal regardless of card rotation. Stacked-zone
-              cards (life, deck, trash) don't rest, so pinning to a card-local
-              corner is fine here. */}
+              cards (deck, trash) don't rest, so pinning to a card-local
+              corner is fine here. It sits inside the bottom-right corner,
+              4px from the edges, face up or down (BOARD-LAYOUT-SPEC §6). */}
           {overlays?.countBadge != null && (
             <motion.div
-              className={cn(
-                "absolute z-10",
-                faceDown ? "bottom-1 right-1" : "top-1 right-1",
-              )}
+              className="absolute bottom-1 right-1 z-10"
               animate={{ rotate: counterRotate }}
               transition={motionConfig.transition}
             >
@@ -310,7 +308,9 @@ export const Card = React.memo(function Card({
           so new 90°-rotated states (e.g. `attacking` from OPT-273) inherit
           the offset without a switch update. */}
       <AnimatePresence initial={false}>
-        {overlays?.donCount != null && overlays.donCount > 0 && (
+        {overlays?.donBadge !== false &&
+          overlays?.donCount != null &&
+          overlays.donCount > 0 && (
           <motion.div
             key="don-badge"
             className="absolute z-10"

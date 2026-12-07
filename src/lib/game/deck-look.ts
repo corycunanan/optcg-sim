@@ -29,6 +29,9 @@ export interface DeckLook {
   timestamp: number;
   /** Card ids top first; null where the viewer sees only the back. */
   cardIds: (string | null)[];
+  /** Instance ids top first; null where the viewer cannot see them. A
+   *  hidden-zone pick prompt over the same cards answers in this fan. */
+  instanceIds: (string | null)[];
   /** True when the viewer sees the fan face-down (not their look). */
   faceDown: boolean;
   /** A later event exists: the selection was answered. */
@@ -220,6 +223,7 @@ function buildLook(
     playerIndex,
     timestamp,
     cardIds,
+    instanceIds,
     faceDown,
     closed: index < events.length - 1,
     departures,

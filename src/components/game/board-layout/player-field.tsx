@@ -20,10 +20,14 @@ import { cardNameAliases } from "@shared/card-names";
 import { useActiveEffects } from "@/contexts/active-effects-context";
 import { useFieldArrivals } from "@/hooks/use-field-arrivals";
 import { isCounterEvent } from "@/lib/game/counter-eligibility";
+import {
+  counterEventTargetsOwnCard,
+  counterTakesTarget,
+} from "@/lib/game/counter-step";
 import { EmptySlot } from "./empty-slot";
 import {
   SQUARE,
-  DON_DECK_CLEARANCE,
+  DON_DECK_CARD_H,
   FIELD_W,
   FIELD_H,
   CHAR_ROW_W,
@@ -74,9 +78,13 @@ interface PlayerFieldProps {
   setSelectedBlockerId: (id: string | null) => void;
   onAction: (action: GameAction) => void;
   onPreviewZone: (preview: { type: "deck" | "trash" | "life"; owner: "me" | "opp" }) => void;
-  redistributeSourceIds?: Set<string>;
-  pendingTransferDonIdsByCard?: Map<string, Set<string>>;
+  /** Given DON!! may be dragged one at a time onto a recipient (OPT-1107). */
+  givenDonDraggable?: boolean;
+  /** The cards the held given DON!! may drop on (OPT-1107). */
+  donDropTargetIds?: ReadonlySet<string> | null;
   donCountAdjustments?: Map<string, number>;
+  /** DON!! previewed under a card before a move is confirmed (OPT-1106). */
+  previewDonCountByCard?: ReadonlyMap<string, number>;
   attackerInstanceId?: string | null;
   attackerCard?: CardInstance | null;
   blockerAlreadyDeclared?: boolean;
@@ -120,9 +128,10 @@ function PlayerFieldComponent({
   setSelectedBlockerId,
   onAction,
   onPreviewZone,
-  redistributeSourceIds,
-  pendingTransferDonIdsByCard,
+  givenDonDraggable,
+  donDropTargetIds,
   donCountAdjustments,
+  previewDonCountByCard,
   attackerInstanceId,
   attackerCard,
   blockerAlreadyDeclared = false,
@@ -210,13 +219,33 @@ function PlayerFieldComponent({
   const arrivals = useFieldArrivals(fieldIds);
   const draggedHandData =
     activeDrag?.type === "hand-card" ? cardDb[activeDrag.card.cardId] : undefined;
+  // Counter Step (Prompt Spec §7.3): a Character or Stage Counter, and a
+  // Counter Event that targets one of your own cards, drop on that card. A
+  // Counter Event with no target on your side drops anywhere on your field.
+  const targetedCounterEvent =
+    canDragCounter && counterEventTargetsOwnCard(draggedHandData);
   const eventFieldDropActive =
     draggedHandData?.type === "Event" &&
-    (canInteract || (canDragCounter && isCounterEvent(draggedHandData)));
+    (canInteract ||
+      (canDragCounter && isCounterEvent(draggedHandData) && !targetedCounterEvent));
   const characterCounterDragActive =
-    canDragCounter && (draggedHandData?.type === "Character" || draggedHandData?.type === "Stage");
+    (canDragCounter &&
+      (draggedHandData?.type === "Character" || draggedHandData?.type === "Stage")) ||
+    targetedCounterEvent;
+  // A Counter Event takes only the kind of card its text names: a
+  // Leader-only Event (OP10-019) never lights a Character, and the reverse.
+  const leaderCounterTarget =
+    characterCounterDragActive && counterTakesTarget(draggedHandData, "leader");
+  const characterCounterTarget =
+    characterCounterDragActive &&
+    counterTakesTarget(draggedHandData, "character");
   const playSignalActive =
     activeDrag?.type !== "hand-card" || activeDrag.affordable !== false;
+  // Empty slots and the Stage take a play only in your Main Phase, or an
+  // untargeted Counter Event in the Counter Step; a Counter drag never
+  // lights them.
+  const slotDragType =
+    canInteract || eventFieldDropActive ? activeDragType : null;
 
   return (
     <>
@@ -237,19 +266,19 @@ function PlayerFieldComponent({
         damagePulseNonce={lifeDamagePulseNonce}
         scryPulseNonce={lifeScriedPulseNonce}
         onInspect={me ? handlePreviewLife : undefined}
-        maxStackSpread={DON_DECK_CLEARANCE}
-        style={{ position: "absolute", left: sideCardOffsetX, top: playerTop }}
+        style={{ position: "absolute", left: 0, top: playerTop }}
       />
 
-      {/* Zone 1 (left), under Life: DON!! deck */}
+      {/* Zone 1 (left), under Life: DON!! deck fan, bottom-aligned with the
+          cost area beside it (OPT-1085) */}
       <DonDeckPile
         count={me?.donDeck.length ?? 0}
         arrivingCount={pileArrivingCounts?.get(zoneKey("don-deck"))}
         zoneKey={zoneKey("don-deck")}
         style={{
           position: "absolute",
-          left: sideCardOffsetX,
-          top: playerLeaderTop,
+          left: 0,
+          top: playerLeaderTop + SQUARE - DON_DECK_CARD_H,
         }}
       />
 
@@ -262,7 +291,7 @@ function PlayerFieldComponent({
               key={`plr-c${i}`}
               slotIndex={i}
               label={`C${i + 1}`}
-              activeDragType={activeDragType}
+              activeDragType={slotDragType}
               draggedCardType={draggedHandData?.type}
               playSignalActive={playSignalActive}
               eventDropTarget={eventFieldDropActive}
@@ -294,9 +323,9 @@ function PlayerFieldComponent({
             oncePerTurnUsed={oncePerTurnUsed}
             targetSelection={targetSelectionById?.get(char.instanceId)}
             onTargetToggle={() => onTargetToggle?.(char.instanceId)}
-            counterTarget={
-              characterCounterDragActive && defenderInstanceId === char.instanceId
-            }
+            // Any of your cards takes a Counter; one that is not being
+            // attacked is confirmed first (OPT-1101).
+            counterTarget={characterCounterTarget}
             counterDragActive={characterCounterDragActive}
             eventDropTarget={eventFieldDropActive}
             onSelect={
@@ -311,10 +340,13 @@ function PlayerFieldComponent({
             slotIndex={i}
             boardFull={(me?.characters.filter(Boolean).length ?? 0) >= 5}
             animationDelay={refreshDelays?.get(char.instanceId)}
-            redistributeSource={redistributeSourceIds?.has(char.instanceId)}
+            donDropTarget={donDropTargetIds?.has(char.instanceId)}
             donArtUrl={me?.donArtUrl}
-            pendingTransferDonIds={pendingTransferDonIdsByCard?.get(char.instanceId)}
+            givenDonDraggable={givenDonDraggable}
+            givenDonSelectionById={targetSelectionById}
+            onGivenDonToggle={onTargetToggle}
             donCountAdjust={donCountAdjustments?.get(char.instanceId)}
+            previewDonCount={previewDonCountByCard?.get(char.instanceId)}
             entering={arrivals.has(char.instanceId)}
             arrivalPending={arrivingInstanceIds?.has(char.instanceId)}
             style={{ position: "absolute", left: pos.left, top: playerCharTop }}
@@ -350,9 +382,7 @@ function PlayerFieldComponent({
           powerMod={powerModPulses?.get(me.leader.instanceId)}
           effectsNegatedPulseNonce={effectsNegatedPulses?.get(me.leader.instanceId)}
           attackRedirectedPulseNonce={attackRedirectedPulses?.get(me.leader.instanceId)}
-          counterTarget={
-            characterCounterDragActive && defenderInstanceId === me.leader.instanceId
-          }
+          counterTarget={leaderCounterTarget}
           eventDropTarget={eventFieldDropActive}
           counterPulse={counterPulseIds?.has(me.leader.instanceId)}
           canActivateMain={canActivateMain}
@@ -372,10 +402,13 @@ function PlayerFieldComponent({
           zoneKey={zoneKey("leader")}
           style={{ position: "absolute", left: leaderLeft, top: playerLeaderTop }}
           animationDelay={refreshDelays?.get(me.leader.instanceId)}
-          redistributeSource={redistributeSourceIds?.has(me.leader.instanceId)}
+          donDropTarget={donDropTargetIds?.has(me.leader.instanceId)}
           donArtUrl={me?.donArtUrl}
-          pendingTransferDonIds={pendingTransferDonIdsByCard?.get(me.leader.instanceId)}
+          givenDonDraggable={givenDonDraggable}
+          givenDonSelectionById={targetSelectionById}
+          onGivenDonToggle={onTargetToggle}
           donCountAdjust={donCountAdjustments?.get(me.leader.instanceId)}
+          previewDonCount={previewDonCountByCard?.get(me.leader.instanceId)}
           entering={arrivals.has(me.leader.instanceId)}
           arrivalPending={arrivingInstanceIds?.has(me.leader.instanceId)}
         />
@@ -389,7 +422,7 @@ function PlayerFieldComponent({
       <DroppableStageZone
         card={me?.stage ?? null}
         cardDb={cardDb}
-        activeDragType={activeDragType}
+        activeDragType={slotDragType}
         draggedCardType={draggedHandData?.type}
         playSignalActive={playSignalActive}
         eventDropTarget={eventFieldDropActive}

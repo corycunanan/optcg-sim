@@ -34,7 +34,7 @@ export type CardState =
   | "blocking"
   | "kod";
 
-export type CardSize = "field" | "hand" | "modal" | "preview" | "don";
+export type CardSize = "field" | "hand" | "modal" | "preview" | "don" | "donDeck";
 
 export type CardActionBadgeState = "available" | "unavailable" | "used";
 
@@ -55,6 +55,10 @@ export type HighlightRingColor =
 export interface CardOverlays {
   /** +N DON badge (attached DON counter) — rendered along the bottom edge. */
   donCount?: number;
+  /** Paint the +N DON badge for `donCount`. Board field cards show their
+   *  given DON!! as cards instead (Prompt Spec §8) and pass false; the count
+   *  still reaches the card tooltip. Defaults to true. */
+  donBadge?: boolean;
   /** Count badge (trash count, life count, deck size) — top-right corner. */
   countBadge?: number;
   /** Activate: Main affordance — amber at top-right, dimmed when unavailable. */

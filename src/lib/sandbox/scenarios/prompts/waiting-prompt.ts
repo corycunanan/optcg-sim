@@ -85,7 +85,12 @@ export const waitingOpponentEffectScenario: Scenario = {
   waitingPrompt: {
     respondingPlayer: 1,
     kind: "EFFECT",
-    source: { cardId: "OP05-010", instanceId: "p1-char-1", zone: "CHARACTER" },
+    source: {
+      cardId: "OP05-010",
+      instanceId: "p1-char-1",
+      originLabel: "Character effect",
+      controller: 1,
+    },
     effectText:
       "[On Play] K.O. up to 1 of your opponent's Characters with 1000 power or less.",
   },

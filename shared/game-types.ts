@@ -70,6 +70,13 @@ export interface BattleContext {
   attackerPower: number; // computed at attack declaration
   defenderPower: number; // recomputed after counters are applied
   counterPowerAdded: number;
+  /**
+   * OPT-1110: Counter power given to one of the defender's other Leader or
+   * Character cards (an off-target Counter drop). Keyed by instance id; only
+   * present once such a Counter is used, so older saved states never carry it.
+   * Power on the battle's target stays in `counterPowerAdded`.
+   */
+  counterPowerByInstance?: Record<string, number>;
   blockerActivated: boolean;
   // OPT-239: damage count locked at Damage Step entry. 2 for [Double Attack],
   // 1 otherwise. Decremented each time a damage is dealt to Leader life, so
@@ -784,6 +791,131 @@ export interface GameState {
   /** Actions executed in the current resolver sequence, persisted across prompts. */
   engineActionCount?: number;
   effectAvailability?: Record<string, EffectAvailability[]>;
+  /**
+   * Transport-only (OPT-1074): one entry per active buff or debuff, for the
+   * board's diamonds. The engine never writes it; `visibleStateForPlayer`
+   * and `visibleStateForSpectator` derive it from the visible effects and
+   * prohibitions. Absent on stored state and on older saves.
+   */
+  boardEffects?: BoardEffectSummary[];
+  /**
+   * Transport-only (OPT-1076): what the waiting player may see of the prompt
+   * the other player is answering. Set only on the non-responding player's
+   * snapshot, by `visibleStateForPlayer`; the engine never writes it.
+   */
+  waitingPrompt?: WaitingPromptView | null;
+}
+
+// ─── Board effect summaries (OPT-1074) ────────────────────────────────────────
+
+/**
+ * What an active effect does, at the granularity the board draws: one diamond
+ * per entry. Several prohibition types collapse into one kind when they read
+ * the same way on the board (every "cannot be removed" variant is PROTECTION).
+ */
+export const BOARD_EFFECT_KINDS = [
+  "POWER_UP",
+  "POWER_DOWN",
+  "POWER_SET",
+  "COST_UP",
+  "COST_DOWN",
+  "COST_SET",
+  "KEYWORD_GRANTED",
+  "KEYWORD_REMOVED",
+  "ATTRIBUTE_GRANTED",
+  "EFFECTS_NEGATED",
+  /** Cannot be K.O.'d, rested, removed from the field, or returned to hand/deck. */
+  "PROTECTION",
+  "CANNOT_ATTACK",
+  "CANNOT_BLOCK",
+  "CANNOT_BE_BLOCKED",
+  "CANNOT_PLAY",
+  "CANNOT_ACTIVATE",
+  "CANNOT_COUNTER",
+  "CANNOT_DRAW",
+  "CANNOT_REFRESH",
+  /** Life cannot be added, or Life cannot be taken to hand. */
+  "LIFE_RESTRICTED",
+  /** DON!! cannot be attached or set active. */
+  "DON_RESTRICTED",
+  /** A known effect with no diamond of its own yet. */
+  "OTHER",
+] as const;
+
+export type BoardEffectKind = (typeof BOARD_EFFECT_KINDS)[number];
+
+/** Green diamond or red diamond, read from the affected player's side. */
+export type BoardEffectPolarity = "BUFF" | "DEBUFF";
+
+/**
+ * How long the effect lasts. `kind` is the engine's duration type; `label` is
+ * written from the point of view of the effect's controller (`source.controller`),
+ * so a client showing it to the other player says "your opponent's" where this
+ * says "your".
+ */
+export interface BoardEffectDuration {
+  kind:
+    | "THIS_TURN"
+    | "THIS_BATTLE"
+    | "UNTIL_END_OF_OPPONENT_NEXT_END_PHASE"
+    | "UNTIL_END_OF_OPPONENT_NEXT_TURN"
+    | "UNTIL_END_OF_YOUR_NEXT_TURN"
+    | "UNTIL_START_OF_YOUR_NEXT_TURN"
+    | "SKIP_NEXT_REFRESH"
+    | "PERMANENT"
+    | "WHILE_CONDITION"
+    | "UNKNOWN";
+  label: string;
+}
+
+/** Origin label of the card an effect came from, per Prompt Spec §5. */
+export type EffectOriginLabel =
+  | "Leader effect"
+  | "Character effect"
+  | "Stage effect"
+  | "Event effect"
+  | "Effect";
+
+export type BoardEffectOriginLabel = EffectOriginLabel;
+
+/**
+ * The card an effect came from. `cardId` is null when that card sits in a
+ * hidden zone for the receiving player, so the entry names no hidden card.
+ */
+export interface BoardEffectSource {
+  instanceId: string | null;
+  cardId: string | null;
+  originLabel: BoardEffectOriginLabel;
+  controller: 0 | 1;
+}
+
+/**
+ * One active buff or debuff on one player's side (OPT-1074). One effect that
+ * covers several cards is one entry; a card with several effects produces
+ * several entries. An effect that covers both sides produces one entry per
+ * side.
+ */
+export interface BoardEffectSummary {
+  /** Stable within a state: the runtime effect's id plus its modifier and side. */
+  id: string;
+  kind: BoardEffectKind;
+  polarity: BoardEffectPolarity;
+  /** The side the affected cards are on. */
+  side: 0 | 1;
+  /** Visible field cards this entry covers. Empty when `wholeSide` is true. */
+  affectedInstanceIds: string[];
+  /** True when the effect restricts the player rather than named cards. */
+  wholeSide: boolean;
+  /** Short description for the tooltip, e.g. "+2000 power" or "[Rush]". */
+  label: string;
+  /** Present on power and cost entries. */
+  amount?: number;
+  /** Present on keyword entries, without brackets. */
+  keyword?: string;
+  /** Present on attribute entries. */
+  attribute?: string;
+  duration: BoardEffectDuration;
+  source: BoardEffectSource;
 }
 
 // ─── Card DB snapshot (loaded at game init) ───────────────────────────────────
@@ -955,6 +1087,12 @@ export interface SelectTargetPrompt {
   blindSelection?: boolean;
   aggregateConstraint?: { property: "power" | "cost"; operator: "<=" | ">=" | "=="; value: number };
   uniquenessConstraint?: { field: "name" | "color" };
+  /**
+   * OPT-1107: the pick chooses who receives DON!! — how many each recipient
+   * gets and in which state they arrive, so the client can offer dragging
+   * DON!! onto a recipient. Derived when the prompt is sent; never stored.
+   */
+  giveDon?: { amount: number; donState: "ACTIVE" | "RESTED" };
   namedDistribution?: { names: string[] };
   dualTargets?: {
     slots: Array<{
@@ -1019,4 +1157,44 @@ export interface EffectSourceIdentity {
   instanceId: string;
   cardId: string;
   cardType: "Leader" | "Character" | "Event" | "Stage";
+}
+
+// ─── Waiting player's view of a prompt (OPT-1076) ─────────────────────────────
+
+/**
+ * How much the waiting player is told, per Prompt Spec §10.
+ *
+ * - EFFECT: an effect of a card on the field or a played Event. The source
+ *   card, its printed effect text and its origin label come with it.
+ * - LIFE_TRIGGER: an Activate-or-add-to-hand decision. Nothing else travels:
+ *   a declined Trigger goes to hand unrevealed (rule 10-1-5-2).
+ * - BATTLE: the Block or Counter Step. The battle itself is already in both
+ *   views; no source card and no selection.
+ * - DECISION: a decision with no source the waiting player may see (a pregame
+ *   decision, or an effect whose source card they cannot see).
+ */
+export type WaitingPromptKind = "EFFECT" | "LIFE_TRIGGER" | "BATTLE" | "DECISION";
+
+export interface WaitingPromptSource {
+  instanceId: string;
+  cardId: string;
+  originLabel: EffectOriginLabel;
+  /** The player whose card it is; the client words the label from their seat. */
+  controller: 0 | 1;
+}
+
+/**
+ * The redacted prompt view the waiting player's modal renders (OPT-1076).
+ * It never carries card faces from a hidden zone, a valid-target list, or any
+ * part of a selection in progress.
+ */
+export interface WaitingPromptView {
+  respondingPlayer: 0 | 1;
+  kind: WaitingPromptKind;
+  /** Present only on EFFECT, and only for a card in a public zone. */
+  source?: WaitingPromptSource;
+  /** The source card's printed effect text, where it has one. */
+  effectText?: string;
+  /** How many face-down cards the pick lays out, when it picks from a hidden zone. */
+  faceDownCount?: number;
 }

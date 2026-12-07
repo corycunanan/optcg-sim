@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { CardDb, CardInstance, PlayerState } from "@shared/game-types";
 import {
   WAITING_CHOOSING,
   WAITING_DECIDING,
@@ -8,30 +7,6 @@ import {
   type WaitingPromptView,
 } from "./waiting-prompt";
 
-const cardDb = {
-  "OP01-001": { id: "OP01-001", name: "Zoro", type: "Leader" },
-  "OP01-016": { id: "OP01-016", name: "Nami", type: "Character" },
-  "OP01-086": { id: "OP01-086", name: "Overheat", type: "Event" },
-} as unknown as CardDb;
-
-const instance = (instanceId: string, cardId: string, controller: 0 | 1) =>
-  ({ instanceId, cardId, controller, owner: controller }) as CardInstance;
-
-const player = (cards: Partial<PlayerState>): PlayerState =>
-  ({
-    leader: null,
-    characters: [],
-    stage: null,
-    hand: [],
-    trash: [],
-    life: [],
-    removedFromGame: [],
-    ...cards,
-  }) as unknown as PlayerState;
-
-const me = player({ leader: instance("p0-leader", "OP01-001", 0) });
-const opp = player({ characters: [instance("p1-nami", "OP01-016", 1)] });
-
 const view = (extra: Partial<WaitingPromptView>): WaitingPromptView => ({
   respondingPlayer: 1,
   kind: "EFFECT",
@@ -39,13 +14,13 @@ const view = (extra: Partial<WaitingPromptView>): WaitingPromptView => ({
 });
 
 const build = (v: WaitingPromptView) =>
-  waitingModalView({ view: v, cardDb, myIndex: 0, me, opp });
+  waitingModalView({ view: v, myIndex: 0 });
 
 describe("waitingModalView (Prompt Spec §10)", () => {
   it("an opponent's field card: source, its text and a red Opponent's label", () => {
     const modal = build(
       view({
-        source: { cardId: "OP01-016", instanceId: "p1-nami", zone: "CHARACTER" },
+        source: { cardId: "OP01-016", instanceId: "p1-nami", originLabel: "Character effect", controller: 1 },
         effectText: "[On Play] Draw 1 card.",
       })
     );
@@ -60,7 +35,7 @@ describe("waitingModalView (Prompt Spec §10)", () => {
   it("my own card making the opponent choose keeps my origin label", () => {
     const modal = build(
       view({
-        source: { cardId: "OP01-001", instanceId: "p0-leader", zone: "LEADER" },
+        source: { cardId: "OP01-001", instanceId: "p0-leader", originLabel: "Leader effect", controller: 0 },
       })
     );
     expect(modal.origin).toEqual({
@@ -71,9 +46,11 @@ describe("waitingModalView (Prompt Spec §10)", () => {
     expect(modal.headline).toBe(WAITING_CHOOSING);
   });
 
-  it("a played Event in the trash reads as the responding player's", () => {
+  it("a played Event reads as its controller's", () => {
     const modal = build(
-      view({ source: { cardId: "OP01-086", zone: "TRASH" } })
+      view({
+        source: { cardId: "OP01-086", instanceId: "p1-event", originLabel: "Event effect", controller: 1 },
+      })
     );
     expect(modal.origin.label).toBe("Opponent's Event effect");
     expect(modal.source).toEqual({ cardId: "OP01-086" });
@@ -94,6 +71,15 @@ describe("waitingModalView (Prompt Spec §10)", () => {
     expect(modal.headline).toBe(WAITING_CHOOSING);
   });
 
+  it("a source with the generic Effect label reads as a card effect", () => {
+    const modal = build(
+      view({
+        source: { cardId: "OP01-086", instanceId: "p1-x", originLabel: "Effect", controller: 1 },
+      })
+    );
+    expect(modal.origin.label).toBe("Opponent's card effect");
+  });
+
   it("a battle choice shows Battle with no card", () => {
     const modal = build(view({ kind: "BATTLE" }));
     expect(modal.source).toBeNull();
@@ -103,7 +89,7 @@ describe("waitingModalView (Prompt Spec §10)", () => {
   it("keys change with the source so Look at board resets per prompt", () => {
     expect(waitingPromptKey(view({ kind: "LIFE_TRIGGER" }))).not.toBe(
       waitingPromptKey(
-        view({ source: { cardId: "OP01-016", instanceId: "p1-nami", zone: "CHARACTER" } })
+        view({ source: { cardId: "OP01-016", instanceId: "p1-nami", originLabel: "Character effect", controller: 1 } })
       )
     );
   });

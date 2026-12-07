@@ -109,13 +109,18 @@ export function donFanSteps({
 const ENTRY_INITIAL = { scale: 0.9, opacity: 0, y: 4 } as const;
 const ENTRY_ANIMATE = { scale: 1, opacity: 1, y: 0 } as const;
 
+/** Shows or hides a token at once: a landing DON!! never cross-fades with
+ *  its flight. */
+const INSTANT_OPACITY = { opacity: { duration: 0 } } as const;
+
 function entryTransition(index: number) {
   return { ...cardEntry, delay: index * DON_ENTRY_STAGGER_SECONDS };
 }
 
 /** Mount motion for one token. A token whose DON!! is still flying in from
  *  the DON!! deck (OPT-1057) stays invisible in its slot until the flight
- *  lands, then shows under the fading ghost; it skips the entry pop, which
+ *  lands, then shows in the same frame the flight leaves, with no fade, so
+ *  one DON!! is seen the whole way (OPT-1069); it skips the entry pop, which
  *  only plays for DON!! that arrive without a flight. */
 function tokenMotion({
   entering,
@@ -138,7 +143,7 @@ function tokenMotion({
   return {
     initial: entering ? ENTRY_INITIAL : (false as const),
     animate: { ...ENTRY_ANIMATE, opacity },
-    transition: entering ? entryTransition(entryIndex) : undefined,
+    transition: entering ? entryTransition(entryIndex) : INSTANT_OPACITY,
   };
 }
 
@@ -224,7 +229,7 @@ function DraggableDonCard({
       role="button"
       aria-label={isDragging ? "Active DON!!, dragging" : "Active DON!!, draggable"}
       data-don-instance-id={don.instanceId}
-      {...tokenMotion({ entering, flying, entryIndex, opacity: isDragging ? 0.3 : 1 })}
+      {...tokenMotion({ entering, flying, entryIndex, opacity: isDragging ? 0 : 1 })}
       style={{
         marginLeft: index > 0 ? step - DON_CARD_W : 0,
         zIndex: index,
@@ -409,6 +414,7 @@ export const DonZone = React.memo(function DonZone({
   targetSelectionById,
   onTargetToggle,
   arrivingDonIds,
+  mirrored = false,
 }: {
   player: PlayerState | null;
   style: React.CSSProperties;
@@ -429,6 +435,9 @@ export const DonZone = React.memo(function DonZone({
   /** DON!! still flying in from the DON!! deck (OPT-1057); each stays
    *  invisible in its slot until its flight lands. */
   arrivingDonIds?: ReadonlySet<string>;
+  /** The opponent's cost area (BOARD-LAYOUT-SPEC §5): active DON!! pack from
+   *  the right edge and rested DON!! from the left. */
+  mirrored?: boolean;
 }) {
   const zonePos = useZonePosition();
   const reducedMotion = useReducedMotion();
@@ -487,20 +496,21 @@ export const DonZone = React.memo(function DonZone({
         `${activeDon.length} active, ${restedDon.length} rested`,
       )}
       className={cn(
-        "absolute flex items-center overflow-hidden rounded-md border border-gb-border-strong/30",
+        "absolute flex items-center overflow-hidden rounded-md",
         !hasAny && "justify-center",
         className,
       )}
       style={style}
     >
-      {!hasAny && (
-        <span className="text-base font-semibold text-gb-accent-amber/40 leading-none select-none">
-          DON!!
-        </span>
-      )}
-
       {hasAny && (
-        <div className="flex items-center w-full">
+        // Active DON!! pack from the left edge and rested from the right; the
+        // opponent's row is reversed, so its active group sits on the right.
+        <div
+          className={cn(
+            "flex items-center w-full",
+            mirrored && "flex-row-reverse",
+          )}
+        >
           {/* Active DON group */}
           <div className="flex items-center">
             {activeDon.map((don, i) => {
@@ -565,7 +575,12 @@ export const DonZone = React.memo(function DonZone({
 
           {/* Rested DON group — pushed to opposite end */}
           {restedDon.length > 0 && (
-            <div className="flex items-center ml-auto">
+            <div
+              className={cn(
+                "flex items-center",
+                mirrored ? "mr-auto" : "ml-auto",
+              )}
+            >
               {restedDon.map((don, i) => {
                 const entering = arrivals.has(don.instanceId) && !reducedMotion;
                 const flying =

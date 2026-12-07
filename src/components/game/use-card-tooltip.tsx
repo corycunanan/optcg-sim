@@ -82,23 +82,34 @@ function CardTooltipRoot({
   // field slot or hand slot around them. Follow that host's keyboard focus
   // so the tooltip opens for keyboard users too.
   useEffect(() => {
-    const trigger = triggerRef.current;
-    const host = trigger?.parentElement?.closest<HTMLElement>(FOCUS_HOST);
-    if (!trigger || !host || trigger.matches(FOCUS_HOST)) return;
-    const onFocus = () => {
+    // Resolve the host when focus arrives, not once at mount: a slot can
+    // become focusable later (a pick starts, a card becomes playable).
+    const hostOf = (trigger: HTMLElement) =>
+      trigger.matches(FOCUS_HOST)
+        ? null
+        : (trigger.parentElement?.closest<HTMLElement>(FOCUS_HOST) ?? null);
+    const onFocusIn = (event: FocusEvent) => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      const host = hostOf(trigger);
+      if (!host || event.target !== host) return;
       if (!host.matches(":focus-visible")) return;
       setFocusHost(host);
       setOpen(true);
     };
-    const onBlur = () => {
+    const onFocusOut = (event: FocusEvent) => {
+      const trigger = triggerRef.current;
+      const left = event.target;
+      if (!trigger || !(left instanceof Element)) return;
+      if (left === trigger || !left.contains(trigger)) return;
       setFocusHost(null);
       setOpen(false);
     };
-    host.addEventListener("focus", onFocus);
-    host.addEventListener("blur", onBlur);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
     return () => {
-      host.removeEventListener("focus", onFocus);
-      host.removeEventListener("blur", onBlur);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
     };
   }, []);
 

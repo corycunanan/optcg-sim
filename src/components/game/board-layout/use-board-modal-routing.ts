@@ -8,6 +8,8 @@ import type {
   PromptOptions,
 } from "@shared/game-types";
 import { useInPlaceTargetSelection } from "./use-in-place-target-selection";
+import { useDonPick } from "./use-don-pick";
+import { useDonMove } from "./use-don-move";
 
 export type ZonePreview =
   | { type: "deck"; owner: "me" | "opp" }
@@ -56,19 +58,26 @@ export function useBoardModalRouting({
   );
   const showPrompt = useCallback(() => setHiddenPromptKey(null), []);
   const closeZonePreview = useCallback(() => setZonePreview(null), []);
+  const isPromptHidden = promptKey !== null && hiddenPromptKey === promptKey;
   const targetSelection = useInPlaceTargetSelection({
     prompt: prompt?.promptType === "SELECT_TARGET" ? prompt : null,
     me,
     opp,
     cardDb,
     onAction,
+    promptHidden: isPromptHidden,
   });
+
+  // DON!! PLAYER_CHOICE prompts are answered on the board (Prompt Spec §8).
+  const donPick = useDonPick({ prompt, me, onAction });
+  // Moving given DON!! is two on-board steps (Prompt Spec §8, OPT-1106).
+  const donMove = useDonMove({ prompt, me, onAction });
 
   return {
     prompt,
     /** "Look at board" is on for the current prompt. Overlays a prompt lays
      * over the board center (fan, grid, option cards, effect row) hide too. */
-    isPromptHidden: promptKey !== null && hiddenPromptKey === promptKey,
+    isPromptHidden,
     hidePrompt,
     showPrompt,
     zonePreview,
@@ -76,5 +85,9 @@ export function useBoardModalRouting({
     closeZonePreview,
     targetSelection,
     targetSelectionActive: !!targetSelection.prompt,
+    donPick,
+    donPickActive: !!donPick.spec,
+    donMove,
+    donMoveActive: !!donMove.prompt && !!me,
   };
 }

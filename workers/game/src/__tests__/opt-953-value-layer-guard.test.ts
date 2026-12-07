@@ -38,6 +38,11 @@ const ALLOWED: Record<string, { count: number; reason: string }> = {
     reason:
       "REVEALED_CARD_COST reads a revealed (off-field) card, whose cost is printed; the Leader base-power read falls back to printed only without query services.",
   },
+  "engine/board-effects.ts": {
+    count: 2,
+    reason:
+      "OPT-1074 diamond polarity: a SET_POWER/SET_COST value is a buff or a debuff against the card's printed value, which is what the player compares it with.",
+  },
   "engine/setup.ts": { count: 1, reason: "Leader Life fallback at setup, not a cost read." },
   "engine/battle.ts": { count: 1, reason: "costReducedAmount compares the printed cost with the cost paid." },
   "engine/execute.ts": { count: 1, reason: "costReducedAmount compares the printed cost with the cost paid." },

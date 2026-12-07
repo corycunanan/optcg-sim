@@ -15,6 +15,9 @@ import type {
 } from "../types.js";
 import { isStartOfTurnAutoPhase } from "../engine/phases.js";
 import { runPipeline } from "../engine/pipeline.js";
+import { skippableBattleStep } from "../engine/battle-step-skip.js";
+import { promptAutoResolvedEvent } from "../engine/auto-resolved.js";
+import { emitPendingEvent } from "../engine/events.js";
 import { setPlayerConnected } from "../engine/state.js";
 import { boundUndoHistory } from "./history.js";
 
@@ -100,8 +103,20 @@ const UNDOABLE_ACTIONS = new Set<GameAction["type"]>([
  * Serializes engine commands and owns session-level action/prompt policy.
  * It has no Cloudflare, WebSocket, storage, or network dependency.
  */
+export interface SessionCoordinatorOptions {
+  /**
+   * OPT-1078: pass the Block or Counter Step for a defender who cannot answer
+   * it. The live session (GameSession) turns this on. It is off by default so
+   * the pinned writer and replay corpora, which drive this coordinator with
+   * the explicit PASS that earlier workers required, keep replaying unchanged.
+   */
+  autoPassUnanswerableBattleSteps?: boolean;
+}
+
 export class SessionCoordinator {
   private tail: Promise<void> = Promise.resolve();
+
+  constructor(private readonly options: SessionCoordinatorOptions = {}) {}
 
   run<T>(command: () => Promise<T>): Promise<T> {
     const result = this.tail.then(command);
@@ -300,6 +315,13 @@ export class SessionCoordinator {
     if (state.pendingPrompt || state.effectStack.length > 0)
       nextUndoHistory = [];
     state = this.surfaceRevealTrigger(state, cardDb);
+    if (this.options.autoPassUnanswerableBattleSteps) {
+      const skipped = this.passSkippedBattleSteps(state, cardDb);
+      state = skipped.state;
+      if (skipped.gameOver) {
+        pipeline = { ...pipeline, gameOver: skipped.gameOver };
+      }
+    }
     // Final session cleanup may append history after pipeline publication.
     const priorIds = new Set(stateBeforePipeline.effectStack.map(frame => frame.id));
     const published = publishCostOwnerRoots(state, frame => !priorIds.has(frame.id));
@@ -339,6 +361,45 @@ export class SessionCoordinator {
       current = result.state;
     }
     return current;
+  }
+
+  /**
+   * OPT-1078: take the defender's PASS for them when the battle step they
+   * would be asked about has no answer they could give — no usable [Blocker]
+   * in the Block Step, no cards in hand in the Counter Step — and write an
+   * "Auto-resolved" line. Both reasons are public (PROMPT-SPEC.md §9).
+   *
+   * It runs as part of the same session step, once the state has settled, so
+   * effects that fire between the steps have already resolved and no prompt
+   * is waiting. A PASS the pipeline refuses leaves the step open rather than
+   * trapping the battle.
+   */
+  passSkippedBattleSteps(
+    state: GameState,
+    cardDb: Map<string, CardData>
+  ): { state: GameState; gameOver?: { winner: 0 | 1 | null; reason: string } } {
+    if (!this.options.autoPassUnanswerableBattleSteps) return { state };
+    let current = state;
+    let gameOver: { winner: 0 | 1 | null; reason: string } | undefined;
+
+    for (let guard = 0; guard < 3; guard += 1) {
+      const skip = skippableBattleStep(current, cardDb);
+      if (!skip) break;
+      const announced = emitPendingEvent(
+        current,
+        promptAutoResolvedEvent(current, skip.defender, skip.detail),
+        skip.defender
+      );
+      const passed = runPipeline(announced, { type: "PASS" }, cardDb, skip.defender);
+      if (!passed.valid) break;
+      current = this.surfaceRevealTrigger(passed.state, cardDb);
+      if (passed.gameOver) {
+        gameOver = passed.gameOver;
+        break;
+      }
+    }
+
+    return gameOver ? { state: current, gameOver } : { state: current };
   }
 
   /**

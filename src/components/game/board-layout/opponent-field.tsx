@@ -9,7 +9,8 @@ import { EmptySlot } from "./empty-slot";
 import {
   SQUARE,
   SIDE_ZONE_GAP,
-  DON_DECK_CLEARANCE,
+  LIFE_COLUMN_H,
+  FIELD_H,
   FIELD_W,
 } from "./constants";
 import {
@@ -175,7 +176,7 @@ function OpponentFieldComponent({
       />
 
       {/* Zone 2: Leader row — STG / LDR / DON */}
-      <ZoneRef zoneKey={zoneKey("stage")} style={{ position: "absolute", left: zone2Left, top: oppLeaderTop, width: stgDonWidth, height: SQUARE }} className="flex items-center justify-center rounded-md border border-gb-border-strong/30">
+      <ZoneRef zoneKey={zoneKey("stage")} style={{ position: "absolute", left: zone2Left, top: oppLeaderTop, width: stgDonWidth, height: SQUARE }} className="flex items-center justify-center rounded-md">
         {stage ? (
           <div
             data-target-selection={stageSelection ? "" : undefined}
@@ -240,9 +241,7 @@ function OpponentFieldComponent({
             )}
           </div>
         ) : (
-          <span className="text-base font-semibold text-gb-text-dim/40 leading-none select-none">
-            STG
-          </span>
+          <span className="sr-only">Empty Stage slot</span>
         )}
       </ZoneRef>
 
@@ -267,6 +266,7 @@ function OpponentFieldComponent({
           donCountAdjust={donCountAdjustments?.get(opp.leader.instanceId)}
           entering={arrivals.has(opp.leader.instanceId)}
           arrivalPending={arrivingInstanceIds?.has(opp.leader.instanceId)}
+          donArtUrl={opp.donArtUrl}
         />
       ) : (
         <EmptySlot
@@ -285,6 +285,7 @@ function OpponentFieldComponent({
         style={{ left: zone2Right - stgDonWidth, top: oppLeaderTop, width: stgDonWidth, height: SQUARE }}
         motionDelayById={refreshDelays}
         hiddenDonIds={hiddenDonIds}
+        mirrored
       />
 
       {/* Zone 2: Character row */}
@@ -312,6 +313,7 @@ function OpponentFieldComponent({
             donCountAdjust={donCountAdjustments?.get(char.instanceId)}
             entering={arrivals.has(char.instanceId)}
             arrivalPending={arrivingInstanceIds?.has(char.instanceId)}
+            donArtUrl={opp?.donArtUrl}
           />
         ) : (
           <EmptySlot
@@ -322,15 +324,17 @@ function OpponentFieldComponent({
         );
       })}
 
-      {/* Zone 1 (right), under Life from the opponent's seat: DON!! deck */}
+      {/* Zone 1 (right): DON!! deck fan on top, beside the cost area and
+          top-aligned with it; Life below (mirrored, OPT-1085) */}
       <DonDeckPile
         count={opp?.donDeck.length ?? 0}
         arrivingCount={pileArrivingCounts?.get(zoneKey("don-deck"))}
         zoneKey={zoneKey("don-deck")}
+        mirrored
         style={{
           position: "absolute",
-          left: FIELD_W - SQUARE + sideCardOffsetX,
-          top: oppCharTop,
+          left: FIELD_W - SQUARE,
+          top: oppLeaderTop,
         }}
       />
 
@@ -345,11 +349,11 @@ function OpponentFieldComponent({
         damagePulseNonce={lifeDamagePulseNonce}
         scryPulseNonce={lifeScriedPulseNonce}
         onInspect={opp ? handlePreviewLife : undefined}
-        maxStackSpread={DON_DECK_CLEARANCE}
+        mirrored
         style={{
           position: "absolute",
-          left: FIELD_W - SQUARE + sideCardOffsetX,
-          top: oppTop,
+          left: FIELD_W - SQUARE,
+          top: oppTop + FIELD_H - LIFE_COLUMN_H,
         }}
       />
     </>

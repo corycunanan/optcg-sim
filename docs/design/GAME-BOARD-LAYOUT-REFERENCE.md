@@ -61,18 +61,18 @@ These are the current reference dimensions used in `src/components/game/board-sc
 | `HAND_CARD_W` | `84` | Hand card width |
 | `HAND_CARD_H` | `118` | Hand card height |
 | `MID_ZONE_H` | `64` | Center strip for controls/prompts/phase info |
-| `CHAR_ROW_GAP` | `10` | Gap between adjacent character slots |
-| `ZONE_GAP` | `32` | Gap between side zones and center field |
+| `CHAR_ROW_GAP` | `11.5` | Gap between adjacent character slots |
+| `ZONE_GAP` | `40` | Gap between side zones and center field |
 | `ROW_GAP` | `20` | Vertical gap between leader row and character row |
-| `LEADER_GAP` | `10` | Gap used around leader in the top/bottom center row |
+| `LEADER_GAP` | `11.5` | Gap used around leader in the top/bottom center row |
 | `SIDE_ZONE_GAP` | `12` | Vertical gap between deck and trash stacks |
 
 ### Derived Board Bounds
 
 | Token | Value | Formula |
 |---|---:|---|
-| `CHAR_ROW_W` | `600` | `5 * SQUARE + 4 * CHAR_ROW_GAP` |
-| `FIELD_W` | `888` | `SQUARE + ZONE_GAP + CHAR_ROW_W + ZONE_GAP + SQUARE` |
+| `CHAR_ROW_W` | `606` | `5 * SQUARE + 4 * CHAR_ROW_GAP` |
+| `FIELD_W` | `910` | `SQUARE + ZONE_GAP + CHAR_ROW_W + ZONE_GAP + SQUARE` |
 | `FIELD_H` | `244` | `SQUARE + ROW_GAP + SQUARE` |
 | `BOARD_CONTENT_H` | `552` | `FIELD_H + MID_ZONE_H + FIELD_H` |
 
@@ -80,7 +80,7 @@ These are the current reference dimensions used in `src/components/game/board-sc
 
 The board should scale from:
 
-- width: `FIELD_W = 888`
+- width: `FIELD_W = 910`
 - height: `BOARD_CONTENT_H = 552`
 
 Not from the older `1280 x 832` mockup rectangle.
@@ -136,12 +136,15 @@ The center field has two rows per side:
 ### Internal Positioning Rules
 
 - Side zones are square-aligned to the board edges.
-- Life occupies a single square in the outer column.
+- Life and the DON!! deck share the outer column next to the cost area (OPT-1085, [Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §4). Yours: Life on top, DON!! deck under it; the opponent's is mirrored (DON!! deck on top, Life below).
+  - Life cards are landscape (112 × 80, yours turned 90°, the opponent's −90°) and cascade over a 140-tall column: the top Life card sits next to the DON!! deck, fully visible, and each card under it peeks `min(30, 60/(n-1))` further away. Flights to and from Life resolve to the top card's footprint and turn sideways on the way (`lifeZoneRotate`).
+  - The DON!! deck is a fan of 60 × 84 DON!! backs spanning the 112 column (step `52/(n-1)`, one card centered), with the top card on the left (right for the opponent) and 20px between it and Life. Its count badge sits inside the card at the far end from the top card.
 - Deck and trash are vertically stacked with `SIDE_ZONE_GAP = 12`.
 - Character row is five evenly spaced squares.
 - Leader is centered optically in the middle field band.
-- Stage and DON stretch to fill the remaining width on either side of leader, with `LEADER_GAP = 10`.
+- Stage and DON stretch to fill the remaining width on either side of leader, with `LEADER_GAP = 11.5`.
 - Mid-zone spans the full board width and divides opponent and player halves.
+- The field draws no zone chrome (OPT-1071, [Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §3): no zone borders, no dashed slot outlines, and no zone labels (Life, DON!!, Cost area, Deck, Trash, C1–C5, LDR). Empty slots keep their footprint and an accessible name only.
 
 ---
 
@@ -159,8 +162,9 @@ These are the proportions that seemed to hold up through iteration and should be
 ### Horizontal Rhythm
 
 - Side zone columns feel correct at one square wide.
-- `ZONE_GAP = 32` provides enough separation between side columns and the center field.
-- `CHAR_ROW_GAP = 10` gives the character line enough readability without making the row feel fragmented.
+- `ZONE_GAP = 40` provides enough separation between side columns and the center field.
+- `CHAR_ROW_GAP = 11.5` gives the character line enough readability without making the row feel fragmented.
+- OPT-1071 widened the horizontal gaps (zone gaps 10 → 11.5, side-column gaps 32 → 40), so `FIELD_W` went 888 → 910. Vertical spacing and the 1.269× scale at 1920 × 1080 are unchanged: the height axis decides the scale.
 
 ### Vertical Rhythm
 
@@ -224,7 +228,7 @@ scale <= min(
 
 With the current constants:
 
-- `FIELD_W = 888`
+- `FIELD_W = 910`
 - `BOARD_CONTENT_H = 552`
 - `HAND_CARD_H = 118`
 - `MIN_HAND_BOARD_GAP = 30`
@@ -367,7 +371,7 @@ If the next session rebuilds the actual gameplay environment from scratch, these
 
 - `112px` square board slots
 - `84 x 118` hand cards
-- `32px` side-zone to field gap
+- `40px` side-zone to field gap
 - `10px` character gap
 - `20px` leader/character row gap
 - `12px` deck/trash stack gap
