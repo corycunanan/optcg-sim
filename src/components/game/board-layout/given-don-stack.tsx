@@ -90,7 +90,6 @@ export const GivenDonStack = React.memo(function GivenDonStack({
 
   return (
     <motion.div
-      aria-hidden={picking ? undefined : true}
       data-given-don-stack=""
       data-given-don-count={landed}
       data-given-don-host={hostId}
@@ -106,6 +105,8 @@ export const GivenDonStack = React.memo(function GivenDonStack({
         return (
           <div
             key={d.instanceId}
+            // The art is decorative: the peek's own label carries the count.
+            aria-hidden
             data-given-don-id={d.instanceId}
             data-given-don-index={i}
             data-given-don-preview={i >= count - previewCount ? "" : undefined}

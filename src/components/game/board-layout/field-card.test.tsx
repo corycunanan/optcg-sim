@@ -609,6 +609,16 @@ describe("given DON!! under a card (OPT-1084)", () => {
     expect(onGivenDonToggle).toHaveBeenLastCalledWith("d1");
   });
 
+  it("keeps the focusable peek out of any hidden subtree", () => {
+    const root = renderHost();
+    type Node = { props: Record<string, unknown>; parent: Node | null };
+    let node: Node | null = root.findByProps({ "data-given-don-peek": "" }) as unknown as Node;
+    while (node) {
+      expect(node.props["aria-hidden"]).not.toBe(true);
+      node = node.parent;
+    }
+  });
+
   it("lets each given DON!! be dragged only when the move allows it", () => {
     const byId = new Map<string, TargetCardSelectionState>(
       ["d1", "d2", "d3"].map((id) => [
