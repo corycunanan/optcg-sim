@@ -160,3 +160,24 @@ describe("EventLog chat", () => {
     expect(document.activeElement).not.toBe(input);
   });
 });
+
+describe("EventLog scrolling", () => {
+  it("follows the newest line once the log is at its cap", () => {
+    const events = Array.from({ length: 100 }, (_, i) => drawn(i));
+    const { container, rerender } = render(
+      <EventLog events={events} cardDb={cardDb} myIndex={0} chat={makeChat()} />,
+    );
+    const log = container.querySelector("[role='log']") as HTMLElement;
+    Object.defineProperty(log, "scrollHeight", { configurable: true, value: 900 });
+    log.scrollTop = 0;
+    rerender(
+      <EventLog
+        events={[...events, drawn(100)]}
+        cardDb={cardDb}
+        myIndex={0}
+        chat={makeChat()}
+      />,
+    );
+    expect(log.scrollTop).toBe(900);
+  });
+});

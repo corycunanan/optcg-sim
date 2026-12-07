@@ -264,10 +264,13 @@ export function EventLog({
   );
 
   // Keep the newest line in view whenever lines arrive or the panel opens.
+  // Keyed on the newest line, not the count: once the log is at its cap a
+  // new line replaces an old one and the count stays the same.
+  const newestKey = entries[entries.length - 1]?.key;
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [entries.length, chatting]);
+  }, [newestKey, chatting]);
 
   // Enter anywhere opens chat, unless something else owns the key.
   const hasChat = chat !== null;
@@ -387,18 +390,26 @@ interface GameEventLogProps extends Omit<EventLogProps, "chat"> {
   currentUserId: string | null;
   /** The other player's user id; null for spectators. */
   opponentUserId: string | null;
+  /** When the game started (epoch ms), from the game's status record. */
+  gameStartedAtMs?: number | null;
 }
 
 /** The live game's log, with chat when the viewer is one of two players. */
 export function GameEventLog({
   currentUserId,
   opponentUserId,
+  gameStartedAtMs = null,
   ...logProps
 }: GameEventLogProps) {
+  // Fallback start: the first event seen, kept fixed so a compacted log
+  // (older events dropped mid-game) never moves the chat window forward.
+  const firstEventMs = logProps.events[0]?.timestamp ?? null;
+  const [firstSeenMs, setFirstSeenMs] = useState(firstEventMs);
+  if (firstSeenMs === null && firstEventMs !== null) setFirstSeenMs(firstEventMs);
   const chat = useGameChat({
     currentUserId: currentUserId ?? "",
     opponentUserId,
-    sinceMs: logProps.events[0]?.timestamp ?? null,
+    sinceMs: gameStartedAtMs ?? firstSeenMs,
   });
   return <EventLog {...logProps} chat={chat} />;
 }

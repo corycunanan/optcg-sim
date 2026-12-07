@@ -159,6 +159,9 @@ function GameSessionView({
   const manualFlipPendingRef = useRef(false);
   const fadeTimersRef = useRef<number[]>([]);
   const activePrompt = devPrompt ?? game.activePrompt;
+  const startedAtIso = navigation.remoteGameStatus?.startedAt;
+  const parsedStartedAt = startedAtIso ? Date.parse(startedAtIso) : NaN;
+  const gameStartedAtMs = Number.isFinite(parsedStartedAt) ? parsedStartedAt : null;
   const activePromptId = devPrompt ? null : game.activePromptId;
 
   const clearFadeTimers = useCallback(() => {
@@ -645,6 +648,7 @@ function GameSessionView({
         myIndex={game.myIndex}
         currentUserId={game.me?.playerId ?? null}
         opponentUserId={game.opp?.playerId ?? null}
+        gameStartedAtMs={gameStartedAtMs}
         enterReserved={Boolean(activePrompt)}
       />
     </GameErrorBoundary>

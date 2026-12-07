@@ -43,7 +43,7 @@ interface UseGameChatOptions {
   currentUserId: string;
   /** The other player. Null (spectator, solitaire, unknown) disables chat. */
   opponentUserId: string | null;
-  /** Epoch ms of the game's first event; earlier messages are not shown. */
+  /** Epoch ms the game started; earlier messages are not shown. */
   sinceMs: number | null;
 }
 
@@ -77,8 +77,30 @@ export function useGameChat({
     Boolean(opponentUserId) &&
     opponentUserId !== currentUserId &&
     sinceMs !== null;
-  const { subscribe } = useUserChannelEvents();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const { subscribe, connectionStatus } = useUserChannelEvents();
+  const conversationKey = enabled ? `${opponentUserId}:${sinceMs}` : "";
+  const [state, setState] = useState<{ key: string; messages: ChatMessage[] }>(
+    { key: conversationKey, messages: [] },
+  );
+  // A new opponent or start time is a new conversation (adjusted while
+  // rendering so the old one never shows under the new key).
+  if (state.key !== conversationKey) {
+    setState({ key: conversationKey, messages: [] });
+  }
+  const messages = state.key === conversationKey ? state.messages : [];
+  const mergeMessages = useCallback(
+    (incoming: ChatMessage[], since: number | null) => {
+      setState((prev) =>
+        prev.key !== conversationKey
+          ? prev
+          : {
+              key: prev.key,
+              messages: mergeGameChatMessages(prev.messages, incoming, since),
+            },
+      );
+    },
+    [conversationKey],
+  );
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
   const sinceRef = useRef(sinceMs);
@@ -86,11 +108,33 @@ export function useGameChat({
     sinceRef.current = sinceMs;
   }, [sinceMs]);
 
+  // Pushes sent while the user channel was down are not replayed, so the
+  // history is read again whenever the channel reconnects or the tab comes
+  // back into view. Reads merge by id, so repeats are harmless.
+  const [syncCount, setSyncCount] = useState(0);
+  const lastStatusRef = useRef(connectionStatus);
+  useEffect(() => {
+    const previous = lastStatusRef.current;
+    lastStatusRef.current = connectionStatus;
+    if (connectionStatus === "connected" && previous !== "connected") {
+      setSyncCount((count) => count + 1);
+    }
+  }, [connectionStatus]);
+  useEffect(() => {
+    if (!enabled) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        setSyncCount((count) => count + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [enabled]);
+
   // History from the game's start, so a reload mid-game keeps the chat.
   useEffect(() => {
     if (!enabled || !opponentUserId || sinceMs === null) return;
     let cancelled = false;
-    setMessages([]);
     void (async () => {
       let after = new Date(sinceMs).toISOString();
       let afterId = "";
@@ -104,20 +148,21 @@ export function useGameChat({
             MessageHistoryResponseSchema,
           );
           if (cancelled) return;
-          setMessages((prev) => mergeGameChatMessages(prev, json.data, sinceMs));
+          mergeMessages(json.data, sinceMs);
           const last = json.data[json.data.length - 1];
           if (!json.more || !last) break;
           after = last.createdAt;
           afterId = last.id;
         }
       } catch {
-        // Non-fatal: pushed messages still arrive below.
+        // Non-fatal: pushed messages still arrive, and the next reconnect
+        // or return to the tab reads the history again.
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [enabled, opponentUserId, sinceMs]);
+  }, [enabled, opponentUserId, sinceMs, syncCount, mergeMessages]);
 
   useEffect(() => {
     if (!enabled || !opponentUserId) return;
@@ -126,11 +171,9 @@ export function useGameChat({
       // the wire-to-ChatMessage mapping the DM widget uses.
       const incoming = applyMessageEvent([], event.message, opponentUserId);
       if (incoming.length === 0) return;
-      setMessages((prev) =>
-        mergeGameChatMessages(prev, incoming, sinceRef.current),
-      );
+      mergeMessages(incoming, sinceRef.current);
     });
-  }, [enabled, opponentUserId, subscribe]);
+  }, [enabled, opponentUserId, subscribe, mergeMessages]);
 
   const send = useCallback(
     async (raw: string) => {
@@ -144,7 +187,7 @@ export function useGameChat({
           { body, idempotencyKey: crypto.randomUUID() },
           SendMessageResponseSchema,
         );
-        setMessages((prev) => mergeGameChatMessages(prev, [json.data], null));
+        mergeMessages([json.data], null);
         return true;
       } catch (error) {
         toast.error(
@@ -158,7 +201,7 @@ export function useGameChat({
         setSending(false);
       }
     },
-    [opponentUserId],
+    [opponentUserId, mergeMessages],
   );
 
   if (!enabled) return null;
