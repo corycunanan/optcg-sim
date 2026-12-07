@@ -15,6 +15,7 @@ import type {
 } from "@dnd-kit/core";
 import type { CardDb, GameAction, TurnState } from "@shared/game-types";
 import { isCounterEvent } from "@/lib/game/counter-eligibility";
+import { counterEventTargetsOwnCard } from "@/lib/game/counter-step";
 import type { DragPayload } from "./constants";
 import { boardKeyboardCoordinates } from "./board-keyboard-coordinates";
 
@@ -109,6 +110,21 @@ export function resolveHandCardDropAction(
 ): GameAction | null {
   const cardData = cardDb[dragData.card.cardId];
   if (!cardData || typeof dropData.type !== "string") return null;
+
+  // A Counter Event that targets one of your own cards drops on that card,
+  // which answers its "up to 1 of your Leader or Character" pick (§7.3).
+  if (
+    battle &&
+    counterEventTargetsOwnCard(cardData) &&
+    dropData.type === "counter-target" &&
+    dropData.targetInstanceId === battle.targetInstanceId
+  ) {
+    return {
+      type: "USE_COUNTER_EVENT",
+      cardInstanceId: dragData.card.instanceId,
+      counterTargetInstanceId: battle.targetInstanceId,
+    };
+  }
 
   if (cardData.type === "Event" && OWN_FIELD_DROP_TYPES.has(dropData.type)) {
     if (battle && isCounterEvent(cardData)) {
