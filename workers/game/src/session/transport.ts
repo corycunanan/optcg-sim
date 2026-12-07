@@ -10,6 +10,7 @@ import { filterPromptOptionsForPlayer } from "../engine/visibility.js";
 import { withPromptSourceCard } from "../engine/prompt-source.js";
 import { withGiveDonDetail } from "../engine/give-don-view.js";
 import { BLOCK_STEP_HEADLINE, withPromptCopy } from "../engine/prompt-copy.js";
+import { withTriggerOrderView } from "../engine/trigger-order-view.js";
 import { getBlockerCandidateIds } from "../engine/blocker-candidates.js";
 import { log } from "../lib/log.js";
 import {
@@ -485,7 +486,12 @@ export class SessionTransport {
     if (!ws) return;
     const attributed = withPromptCopy(
       state,
-      withGiveDonDetail(state, withPromptSourceCard(state, prompt)),
+      // OPT-1108: the "Activate an effect?" row's per-effect details.
+      withTriggerOrderView(
+        state,
+        withGiveDonDetail(state, withPromptSourceCard(state, prompt)),
+        cardDb,
+      ),
       cardDb,
     );
     this.send(ws, {
