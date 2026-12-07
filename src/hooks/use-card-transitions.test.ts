@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { CardInstance, GameEvent } from "@shared/game-types";
 import type { ZonePositionRegistry } from "@/contexts/zone-position-context";
 import type { SpotlightPresentation } from "@/lib/game/spotlight";
+import { counterReveal } from "@/lib/motion";
 import {
   applyTimelineDelays,
+  counterFromDropTarget,
+  counterRevealLengthMs,
   eventToTransitions,
   receivedHandsByPlayerIndex,
   type CardTransition,
@@ -916,5 +919,68 @@ describe("eventToTransitions — Life, mill and bounce moves (OPT-1059)", () => 
     } as unknown as GameEvent;
     const [t] = eventToTransitions(ev, 0, registry);
     expect(t.fromZoneKey).toBe("o-stage");
+  });
+});
+
+describe("eventToTransitions — Counter reveal (OPT-1103)", () => {
+  const characterCounter = {
+    type: "COUNTER_USED",
+    playerIndex: 1,
+    timestamp: 1,
+    payload: { cardId: "OP01-010", counterValue: 1000, counterTargetInstanceId: "char-a" },
+  } as unknown as GameEvent;
+  const eventCounter = {
+    type: "COUNTER_USED",
+    playerIndex: 0,
+    timestamp: 2,
+    payload: { cardId: "OP01-029", cardInstanceId: "e-1", type: "event" },
+  } as unknown as GameEvent;
+
+  it("flies a Character Counter from the hand to its owner's trash", () => {
+    const [transition] = eventToTransitions(characterCounter, 0, mkRegistry());
+    expect(transition).toMatchObject({
+      cardId: "OP01-010",
+      fromZoneKey: "o-hand",
+      toZoneKey: "o-trash",
+      counterReveal: true,
+    });
+    expect(transition.kind).toBeUndefined();
+    // The opponent's hand is face-down: the card flips before it flies.
+    expect(transition.sourceFaceDown).toBe(true);
+    expect(transition.destinationFaceDown).toBe(false);
+  });
+
+  it("flies a Counter Event to the trash instead of dissolving it", () => {
+    const [transition] = eventToTransitions(eventCounter, 0, mkRegistry());
+    expect(transition).toMatchObject({
+      fromZoneKey: "p-hand",
+      toZoneKey: "p-trash",
+      instanceId: "e-1",
+      counterReveal: true,
+    });
+    expect(transition.kind).toBeUndefined();
+    expect(transition.waitForSpotlightId).toBeUndefined();
+  });
+
+  it("starts a dropped Counter from the card it was dropped on", () => {
+    const [transition] = eventToTransitions(characterCounter, 0, mkRegistry());
+    const registry = mkRegistry({
+      getCardZone: (id: string) => (id === "char-a" ? "o-char-2" : null),
+    });
+    expect(
+      counterFromDropTarget(transition, characterCounter, registry).fromZoneKey
+    ).toBe("o-char-2");
+    expect(
+      counterFromDropTarget(transition, eventCounter, registry).fromZoneKey
+    ).toBe("o-hand");
+  });
+
+  it("times a reveal as flip, flight, hold and settle", () => {
+    expect(counterRevealLengthMs(true)).toBe(
+      counterReveal.holdMs + counterReveal.settleMs
+    );
+    expect(counterRevealLengthMs(false)).toBeGreaterThan(
+      counterRevealLengthMs(true)
+    );
   });
 });
