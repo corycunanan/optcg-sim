@@ -93,12 +93,29 @@ describe("OPT-1108: trigger-order view", () => {
     };
 
     const pending = prompt(r, [gone, trigger(zoro.instanceId, other, event)]);
-    const entry = buildTriggerOrderView(r.state, pending, r.db)!.entries
-      .find((candidate) => candidate.cardId === "opt1108-marco")!;
+    const marcoEntry = () =>
+      buildTriggerOrderView(r.state, pending, r.db)!.entries
+        .find((candidate) => candidate.cardId === "opt1108-marco")!;
 
+    // With no record of where it went, the row can only say it is gone.
+    expect(marcoEntry().zone).toBe("REMOVED");
+
+    // Its K.O. links the old field instance to the trash instance.
+    r.state = {
+      ...r.state,
+      eventLog: [
+        ...r.state.eventLog,
+        {
+          type: "CARD_KO",
+          playerIndex: P0,
+          payload: { cardInstanceId: "old-field-instance", newCardInstanceId: marco.instanceId, cardId: "opt1108-marco" },
+        } as (typeof r.state.eventLog)[number],
+      ],
+    };
+    const entry = marcoEntry();
     expect(entry).toBeDefined();
     expect(entry.instanceId).toBeUndefined();
-    expect(entry.zone).toBe("REMOVED");
+    expect(entry.zone).toBe("TRASH");
     expect(marco.zone).toBe("TRASH");
   });
 

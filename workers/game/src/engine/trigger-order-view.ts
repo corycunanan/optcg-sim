@@ -23,6 +23,7 @@ import type {
 } from "../../../../shared/game-types.js";
 import type {
   CardData,
+  CardInstance,
   GameState,
   PendingPromptState,
   QueuedTrigger,
@@ -66,6 +67,28 @@ function sourceCardId(state: GameState, trigger: QueuedTrigger): string | undefi
     }
   }
   return undefined;
+}
+
+/**
+ * The card a trigger's source is now. A zone move gives the card a new
+ * instance id, so a source that left the field (its own [On K.O.], say) is
+ * followed through the event log's `newCardInstanceId` links to wherever it
+ * went: the row then reads "In trash" rather than "Removed from game".
+ */
+function currentSource(state: GameState, instanceId: string): CardInstance | null {
+  let id = instanceId;
+  const seen = new Set<string>([id]);
+  for (const event of state.eventLog) {
+    const payload = event.payload as
+      | { cardInstanceId?: string; newCardInstanceId?: string }
+      | undefined;
+    const next = payload?.newCardInstanceId;
+    if (payload?.cardInstanceId === id && next && !seen.has(next)) {
+      seen.add(next);
+      id = next;
+    }
+  }
+  return findCardInstance(state, id);
 }
 
 /** A plain sentence for the event that fired the group, when it is public. */
@@ -128,7 +151,7 @@ export function buildTriggerOrderView(
     if (!trigger) continue; // the "done" choice, or a choice with no trigger
     const cardId = sourceCardId(state, trigger);
     if (!cardId) continue;
-    const live = findCardInstance(state, trigger.sourceCardInstanceId);
+    const live = currentSource(state, trigger.sourceCardInstanceId);
     const zone = zoneOf(live?.zone);
     if (HIDDEN_ZONES.has(zone) && trigger.controller !== prompt.respondingPlayer) continue;
 
