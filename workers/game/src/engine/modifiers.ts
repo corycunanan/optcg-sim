@@ -169,6 +169,27 @@ function permanentModifierParam(
 }
 
 /**
+ * The number a MODIFY/SET modifier applies right now, resolving a dynamic
+ * amount (OP18-005's PER_COUNT aura) the same way the value layers do.
+ * Returns undefined instead of throwing when the value cannot be resolved,
+ * for readers that describe a modifier rather than apply it (OPT-1074).
+ */
+export function resolveModifierParam(
+  modifier: Modifier,
+  key: "amount" | "value",
+  state: GameState,
+  controller: 0 | 1,
+  cardDb: Map<string, CardData> | undefined,
+  sourceLabel: string,
+): number | undefined {
+  try {
+    return permanentModifierParam(modifier, key, state, controller, cardDb, sourceLabel);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Check whether a card is targeted by a permanent effect's modifiers.
  * For SELF targets (or no target), uses the static appliesTo array.
  * For non-SELF targets (e.g., CHARACTER with filter), dynamically resolves
@@ -721,9 +742,13 @@ export function getEffectivePower(
  */
 function getCounterStepPower(card: CardInstance, state: GameState): number {
   const battle = state.turn.battle;
-  if (!battle || battle.targetInstanceId !== card.instanceId) return 0;
+  if (!battle) return 0;
   if (card.zone !== "CHARACTER" && card.zone !== "LEADER") return 0;
-  return battle.counterPowerAdded;
+  // OPT-1110: a Counter can raise one of the defender's other cards for the
+  // battle (rules §7-1-3-1-1 names "your Leader or Character", not the target).
+  const offTarget = battle.counterPowerByInstance?.[card.instanceId] ?? 0;
+  if (battle.targetInstanceId !== card.instanceId) return offTarget;
+  return battle.counterPowerAdded + offTarget;
 }
 
 /**

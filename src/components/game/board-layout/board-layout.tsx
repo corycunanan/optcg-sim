@@ -85,9 +85,9 @@ import { SpotlightOverlay } from "../spotlight-overlay";
 import { useBoardDragState } from "./use-board-drag-state";
 import { BoardDragOverlay } from "./board-drag-overlay";
 import { useBoardModalRouting } from "./use-board-modal-routing";
-import { useRedistributionState } from "./use-redistribution-state";
 import { mergeDonCountAdjustments } from "./don-count-adjustments";
 import { BoardEffectModal } from "../effect-modal/board-effect-modal";
+import { isPromptAnsweredByDrag } from "@/lib/game/prompt-commit";
 import { usesEffectModal } from "@/lib/game/effect-modal";
 import { matchPickLook } from "@/lib/game/hidden-zone-pick";
 import {
@@ -291,6 +291,8 @@ function BoardLayoutInner({
     !effectRow.suppressPrompt &&
     (usesEffectModal(boardPrompt) ||
       modalRouting.targetSelectionActive ||
+      modalRouting.donPickActive ||
+      modalRouting.donMoveActive ||
       !!centerPick)
       ? boardPrompt
       : null;
@@ -342,20 +344,84 @@ function BoardLayoutInner({
         confirm: modalRouting.targetSelection.confirm,
         skip: modalRouting.targetSelection.skip,
         clear: modalRouting.targetSelection.clear,
+        aggregateTotal: modalRouting.targetSelection.model.aggregateTotal,
       }
     : null;
+  const { donPick } = modalRouting;
+  const stagedDonPick =
+    donPick.spec && donPick.model
+      ? {
+          selectedCount: donPick.model.selectedCount,
+          canConfirm: donPick.model.canConfirm,
+          confirm: donPick.confirm,
+          skip: donPick.skip,
+          clear: donPick.clear,
+          headline: donPick.spec.headline,
+          helper: donPick.spec.helper,
+          countMin: donPick.spec.countMin,
+          countMax: donPick.spec.countMax,
+          skippable: donPick.spec.skippable,
+        }
+      : null;
   // "Look at board" lifts the pick highlights so the board reads plainly;
-  // the staged pick is kept and comes back with the prompt.
+  // the staged pick is kept and comes back with the prompt. A DON!! pick
+  // shares the map: DON!! ids never collide with card ids.
+  const { donMove } = modalRouting;
+  const donMoveActive = modalRouting.donMoveActive;
+  const stagedDonMove =
+    donMoveActive && donMove.prompt && donMove.model
+      ? {
+          step: donMove.state.step,
+          selectedCount: donMove.model.selectedCount,
+          canConfirm: donMove.model.canConfirm,
+          confirm: donMove.confirm,
+          skip: donMove.skip,
+          back: donMove.back,
+          clear: donMove.clear,
+        }
+      : null;
   // OPT-1100: a two-zone pick also offers hand or field cards in place,
   // under the same limit as its fan or grid (Prompt Spec §6.3).
   const placePick = centerPick?.placeById ? centerPick : null;
   const promptSelectionById = modalRouting.isPromptHidden
     ? undefined
-    : (placePick?.placeById ?? modalRouting.targetSelection.model?.byId);
-  const onTargetToggle =
-    placePick?.toggle ?? modalRouting.targetSelection.toggle;
+    : placePick?.placeById
+      ? placePick.placeById
+      : donMoveActive
+      ? donMove.model?.byId
+      : (donPick.model?.byId ?? modalRouting.targetSelection.model?.byId);
+  const { toggle: toggleTarget } = modalRouting.targetSelection;
+  const { toggle: toggleDon } = donPick;
+  const { toggle: toggleDonMove } = donMove;
+  const donPickActive = modalRouting.donPickActive;
+  const togglePlace = placePick?.toggle ?? null;
+  const onTargetToggle = useCallback(
+    (instanceId: string) =>
+      togglePlace
+        ? togglePlace(instanceId)
+        : donMoveActive
+        ? toggleDonMove(instanceId)
+        : donPickActive
+          ? toggleDon(instanceId)
+          : toggleTarget(instanceId),
+    [donMoveActive, donPickActive, toggleDon, toggleDonMove, togglePlace, toggleTarget],
+  );
+  // Step 2 of a move previews the staged DON!! under the chosen Character.
+  const previewDonCountByCard = modalRouting.isPromptHidden
+    ? undefined
+    : donMove.model?.previewByCard;
 
-  const redistribution = useRedistributionState(boardPrompt);
+  // Drag a single given DON!! onto a recipient (OPT-1107): offered only
+  // while one DON!! and one recipient answer the move.
+  const { drop: dropDonMove, dragAllowed: donMoveDragAllowed } = donMove;
+  // `donMoveDragEnabled` is the prompt-answering drag: any board-input lock
+  // taken while a prompt is open must leave it on (see `isPromptAnswerDrag`).
+  const donMoveDragEnabled =
+    !spectatorMode && donMoveActive && donMoveDragAllowed && !modalRouting.isPromptHidden;
+  const onRedistributeDrop = useCallback(
+    (_fromCardId: string, donId: string, toCardId: string) => dropDonMove(donId, toCardId),
+    [dropDonMove],
+  );
 
   // A drop the interruption dialog holds until the player answers it
   // (Prompt Spec §2): the card hovers over its target and nothing is sent.
@@ -444,20 +510,43 @@ function BoardLayoutInner({
   );
   const { orderedHand: opponentOrderedHand } = useHandOrder(opp?.hand ?? []);
 
+  // While a prompt is open for this player, the board takes only that
+  // prompt's answer (OPT-1112): no hand plays, attacks, DON!! gives or
+  // Counter drags. "Look at board" keeps the lock. Prompts answered by a drag
+  // keep the drag layer on; their own gates decide which drags they offer.
+  const promptLocksBoard = !!activePrompt;
+  const promptLocksDrag =
+    promptLocksBoard && !isPromptAnsweredByDrag(activePrompt);
   const drag = useBoardDragState({
     cardDb,
     battle: bs.battle,
     onAction: handleDropAction,
-    onRedistributeDrop: redistribution.handleDrop,
+    onRedistributeDrop,
     onHandReorder: reorderPlayerHand,
+    // A prompt response by drag (OPT-1107) is still a response, so it works
+    // where only responses are accepted.
     disabled:
-      dndDisabled ||
-      pickActive ||
+      (dndDisabled && !donMoveDragEnabled) ||
+      modalRouting.targetSelectionActive ||
+      promptLocksDrag ||
+      modalRouting.donPickActive ||
+      (donMoveActive && !donMoveDragEnabled) ||
       boardBlocked ||
       !!pendingDrop,
     boardScale,
     outerScale,
   });
+
+  // While a given DON!! is held, only its valid recipients light up.
+  const { dropTargetsFor: donMoveDropTargetsFor } = donMove;
+  const heldDonId =
+    donMoveDragEnabled && drag.activeDrag?.type === "redistribute-don"
+      ? drag.activeDrag.don.instanceId
+      : null;
+  const donDropTargetIds = useMemo(
+    () => (heldDonId ? donMoveDropTargetsFor(heldDonId) : null),
+    [donMoveDropTargetsFor, heldDonId],
+  );
 
   const reducedMotion = useReducedMotion();
 
@@ -651,16 +740,11 @@ function BoardLayoutInner({
   }, [cardAnimations, rowOutIds]);
 
   const mergedDonCountAdjustments = useMemo(() => {
-    const inFlight = mergeDonCountAdjustments(
+    return mergeDonCountAdjustments(
       inFlightDonAdjustByCard,
       refreshWave.donCountAdjustments,
     );
-    return mergeDonCountAdjustments(
-      redistribution.donCountAdjustments,
-      inFlight,
-    );
   }, [
-    redistribution.donCountAdjustments,
     inFlightDonAdjustByCard,
     refreshWave.donCountAdjustments,
   ]);
@@ -935,7 +1019,7 @@ function BoardLayoutInner({
             canInteract={
               boardInputEnabled &&
               bs.canInteract &&
-              !pickActive &&
+              !promptLocksBoard &&
               !boardBlocked
             }
             canActivateMain={
@@ -948,7 +1032,7 @@ function BoardLayoutInner({
             canDragCounter={
               boardInputEnabled &&
               bs.canDragCounter &&
-              !pickActive &&
+              !promptLocksBoard &&
               !boardBlocked
             }
             inBlockStep={blockStepInputEnabled}
@@ -956,8 +1040,9 @@ function BoardLayoutInner({
             setSelectedBlockerId={bs.setSelectedBlockerId}
             onAction={dispatchBoardAction}
             onPreviewZone={modalRouting.openZonePreview}
-            redistributeSourceIds={redistribution.sourceIds}
-            pendingTransferDonIdsByCard={redistribution.pendingDonIdsByCard}
+            previewDonCountByCard={previewDonCountByCard}
+            givenDonDraggable={donMoveDragEnabled}
+            donDropTargetIds={donDropTargetIds}
             donCountAdjustments={mergedDonCountAdjustments}
             attackerInstanceId={attackerInstanceId}
             attackerCard={attackerCard}
@@ -999,13 +1084,13 @@ function BoardLayoutInner({
             enableDrag={
               !dndDisabled &&
               !boardBlocked &&
-              !pickActive &&
+              !promptLocksBoard &&
               (bs.canInteract || bs.canDragCounter)
             }
             counterMode={
               !dndDisabled &&
               !boardBlocked &&
-              !pickActive &&
+              !promptLocksBoard &&
               bs.canDragCounter
             }
             stageCounterGranted={grantsStageCounter(bottomPlayer, cardDb)}
@@ -1077,6 +1162,8 @@ function BoardLayoutInner({
                           }
                         : null
                     }
+                    donPick={stagedDonPick}
+                    donMove={stagedDonMove}
                     option={optionChoice}
                     effectRow={effectRow.choice}
                     hidden={modalRouting.isPromptHidden}
@@ -1112,10 +1199,9 @@ function BoardLayoutInner({
             onCloseZonePreview={modalRouting.closeZonePreview}
             me={me}
             opp={opp}
-            redistributeTransfers={redistribution.transfers}
-            onRedistributeUndo={redistribution.undo}
             selectTargetInPlace={modalRouting.targetSelectionActive}
             centerPickActive={!!centerPick}
+            donPickInPlace={modalRouting.donPickActive}
           />
 
           {pendingDrop && (

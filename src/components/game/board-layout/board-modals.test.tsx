@@ -70,8 +70,6 @@ const boardModals = (activePromptId: string) => {
       onCloseZonePreview={vi.fn()}
       me={null}
       opp={null}
-      redistributeTransfers={[]}
-      onRedistributeUndo={vi.fn()}
     />
   );
 };
@@ -139,8 +137,6 @@ const arrangeModals = (activePromptId: string | null) => (
     onCloseZonePreview={vi.fn()}
     me={null}
     opp={null}
-    redistributeTransfers={[]}
-    onRedistributeUndo={vi.fn()}
   />
 );
 
@@ -219,8 +215,6 @@ describe("ARRANGE_TOP_CARDS skips a reorder with nothing to decide", () => {
           onCloseZonePreview={vi.fn()}
           me={null}
           opp={null}
-          redistributeTransfers={[]}
-          onRedistributeUndo={vi.fn()}
         />,
       );
     });
@@ -318,8 +312,6 @@ describe("actionLabel titles every effect modal (OPT-779)", () => {
           onCloseZonePreview={vi.fn()}
           me={null}
           opp={null}
-          redistributeTransfers={[]}
-          onRedistributeUndo={vi.fn()}
         />
       );
     });
@@ -398,8 +390,6 @@ describe("prompts moved to the top-center effect modal (OPT-1081, OPT-777)", () 
           onCloseZonePreview={vi.fn()}
           me={null}
           opp={null}
-          redistributeTransfers={[]}
-          onRedistributeUndo={vi.fn()}
         />
       );
     });
