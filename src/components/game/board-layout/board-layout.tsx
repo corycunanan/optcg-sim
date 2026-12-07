@@ -89,6 +89,14 @@ import { mergeDonCountAdjustments } from "./don-count-adjustments";
 import { BoardEffectModal } from "../effect-modal/board-effect-modal";
 import { isPromptAnsweredByDrag } from "@/lib/game/prompt-commit";
 import { usesEffectModal } from "@/lib/game/effect-modal";
+import { matchPickLook } from "@/lib/game/hidden-zone-pick";
+import {
+  collectVisiblePickCards,
+  type TargetCardSelectionState,
+} from "@/lib/game/target-selection";
+import { useHiddenZonePick } from "./use-hidden-zone-pick";
+import { HiddenZonePickFan } from "./hidden-zone-pick-fan";
+import { boardZonePrefix } from "./board-geometry";
 import { BattleStepModal } from "../effect-modal/battle-step-modal";
 import {
   battleStepView,
@@ -112,7 +120,6 @@ import {
   placeHeldCard,
   type HeldCardPlace,
 } from "./interruption-dialog";
-import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 
 // Transient pulse hooks intentionally produce no pulses under reduced motion,
 // but their empty collections can be recreated on a parent render. Reuse one
@@ -276,6 +283,24 @@ function BoardLayoutInner({
     onAction: dispatchBoardAction,
   });
   const boardPrompt = modalRouting.prompt;
+  // OPT-1093: picks from a hidden zone (deck, Life, trash, the opponent's
+  // face-down hand) open in the board center, with the modal holding the
+  // copy and buttons (Prompt Spec §6.2).
+  const visiblePickIds = useMemo(
+    () =>
+      new Set(collectVisiblePickCards(me, opp).map((card) => card.instanceId)),
+    [me, opp]
+  );
+  const hiddenPick = useHiddenZonePick({
+    prompt: interactiveBoardOverlaysEnabled ? boardPrompt : null,
+    visibleIds: visiblePickIds,
+    cardDb,
+    onAction: dispatchBoardAction,
+    viewerIndex: myIndex,
+  });
+  // More than 7 cards keep the dialog until the grid lands (OPT-1097).
+  const centerPick = hiddenPick?.pick.layout === "fan" ? hiddenPick : null;
+  const pickActive = modalRouting.targetSelectionActive || !!centerPick;
   // The top-center effect modal (Prompt Spec §2) takes the prompt types that
   // have moved into it; the opponent's hand strip is hidden while it is open.
   // A SELECT_TARGET whose candidates all sit on the field is picked on the
@@ -295,7 +320,8 @@ function BoardLayoutInner({
     (usesEffectModal(boardPrompt) ||
       modalRouting.targetSelectionActive ||
       modalRouting.donPickActive ||
-      modalRouting.donMoveActive)
+      modalRouting.donMoveActive ||
+      !!centerPick)
       ? boardPrompt
       : null;
   // Source cards out in the row stay hidden in their slots (no stand-in).
@@ -427,7 +453,7 @@ function BoardLayoutInner({
   const blockStepInputEnabled =
     boardInputEnabled &&
     bs.inBlockStep &&
-    !modalRouting.targetSelectionActive &&
+    !pickActive &&
     !boardBlocked;
 
   // Block Step and Counter Step answer through the effect modal (Prompt Spec
@@ -727,6 +753,46 @@ function BoardLayoutInner({
     bottomPlayerIndex,
     !!reducedMotion,
   );
+  // A pick over the cards of an open look answers in that fan's place: the
+  // look's slots step aside (keeping their boxes for the flights) while the
+  // pick fan holds the cards at the same poses.
+  const pickLook = useMemo(
+    () =>
+      centerPick && !centerPick.pick.blind
+        ? matchPickLook(
+            deckLook.looks.map((view) => view.look),
+            centerPick.pick.cards,
+          )
+        : null,
+    [centerPick, deckLook.looks],
+  );
+  const suppressedLookIds = useMemo(
+    () => new Set(pickLook ? [pickLook.look.id] : []),
+    [pickLook],
+  );
+  // The order the player set stays on the look's fan after Confirm, so the
+  // cards leave from where they were put.
+  const [lookOrders, setLookOrders] = useState<
+    ReadonlyMap<string, readonly number[]>
+  >(() => new Map());
+  const pickOrderKey =
+    pickLook && centerPick?.step === "order"
+      ? [...centerPick.order, ...centerPick.kept]
+          .map((id) => pickLook.slotOf.get(id))
+          .join(",")
+      : null;
+  const pickLookId = pickLook?.look.id ?? null;
+  if (
+    pickLookId &&
+    pickOrderKey !== null &&
+    lookOrders.get(pickLookId)?.join(",") !== pickOrderKey
+  ) {
+    // Derived during render (React's "storing information from previous
+    // renders" pattern): the guard stops it once the order is stored.
+    const next = new Map(lookOrders);
+    next.set(pickLookId, pickOrderKey.split(",").map(Number));
+    setLookOrders(next);
+  }
 
   // OPT-1058: the Refresh Phase replays as attached DON!! sliding back and
   // rested cards standing up left to right. `refreshWave.display` draws the
@@ -1004,7 +1070,8 @@ function BoardLayoutInner({
             // The Counter Step's Pass is in the effect modal (OPT-1099).
             canPass={false}
             inBattle={bs.inBattle}
-            activePrompt={boardPrompt}
+            // A hidden-zone pick's cards sit over the strip (OPT-1093).
+            activePrompt={centerPick ? null : boardPrompt}
             rejectionReason={actionRejection?.reason ?? null}
             battleInfo={bs.battleInfo}
             // The Block Step answers in the effect modal (OPT-1095).
@@ -1026,7 +1093,36 @@ function BoardLayoutInner({
             cardDb={cardDb}
             top={midTop + MID_ZONE_H / 2}
             sleeveUrls={sleeveUrls}
+            suppressedLookIds={suppressedLookIds}
+            slotOrders={lookOrders}
           />
+
+          {centerPick && !modalRouting.isPromptHidden && (
+            // The board dims behind the cards being picked from.
+            <div
+              aria-hidden="true"
+              data-testid="hidden-pick-scrim"
+              className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
+            />
+          )}
+          {centerPick && (
+            <HiddenZonePickFan
+              key={centerPick.promptKey}
+              pick={centerPick}
+              cardDb={cardDb}
+              top={midTop + MID_ZONE_H / 2}
+              sleeveUrl={
+                sleeveUrls[centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex]
+              }
+              pilePrefix={boardZonePrefix(
+                centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
+                bottomPlayerIndex,
+              )}
+              fromLook={!!pickLook}
+              hidden={modalRouting.isPromptHidden}
+              reducedMotion={!!reducedMotion}
+            />
+          )}
 
           {/* Always mounted, so tiles fly home when the row goes away
               (Look at board, or the next prompt) and hand their cards back. */}
@@ -1205,6 +1301,21 @@ function BoardLayoutInner({
                     opp={opp}
                     onAction={dispatchBoardAction}
                     pick={targetPick}
+                    centerStep={
+                      centerPick
+                        ? {
+                            headline: centerPick.headline,
+                            helper: centerPick.helper,
+                            actions: centerPick.buttons,
+                            reset: {
+                              onReset: centerPick.clear,
+                              disabled:
+                                centerPick.step === "pick" &&
+                                centerPick.selectedCount === 0,
+                            },
+                          }
+                        : null
+                    }
                     donPick={stagedDonPick}
                     donMove={stagedDonMove}
                     option={optionChoice}
@@ -1332,6 +1443,7 @@ function BoardLayoutInner({
             me={me}
             opp={opp}
             selectTargetInPlace={modalRouting.targetSelectionActive}
+            centerPickActive={!!centerPick}
             donPickInPlace={modalRouting.donPickActive}
           />
 
