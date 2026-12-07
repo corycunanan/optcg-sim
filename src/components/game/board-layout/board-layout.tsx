@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ActiveEffect,
   ActiveProhibition,
+  BoardEffectSummary,
   CardDb,
   EffectAvailability,
   GameAction,
@@ -36,7 +37,7 @@ import { BoardModals } from "./board-modals";
 import { HandLayer } from "./hand-layer";
 import { fieldArrivingInstanceIds } from "@/lib/game/card-motion";
 import { grantsStageCounter } from "@/lib/game/counter-eligibility";
-import { MidZone } from "./mid-zone";
+import { MidZone, turnSides } from "./mid-zone";
 import { CardAnimationLayer } from "./card-animation-layer";
 import { BoardNavbar } from "./board-navbar";
 import { OpponentField } from "./opponent-field";
@@ -80,6 +81,8 @@ import { useEffectRow } from "./use-effect-row";
 import { OptionCards } from "../effect-modal/option-cards";
 import { EffectRow } from "../effect-modal/effect-row";
 import { pileZoneOf, type EffectRowTile } from "@/lib/game/trigger-order";
+import { MatchStats } from "./match-stats";
+import { EffectDiamonds } from "./effect-diamonds";
 import { useRefreshWave } from "@/hooks/use-refresh-wave";
 import { SpotlightOverlay } from "../spotlight-overlay";
 import { useBoardDragState } from "./use-board-drag-state";
@@ -145,6 +148,8 @@ export interface BoardLayoutProps {
   eventLog: GameEvent[];
   activeEffects: ActiveEffect[];
   prohibitions?: ActiveProhibition[];
+  /** Server-built buff/debuff list for the diamonds (OPT-1074, OPT-1088). */
+  boardEffects?: BoardEffectSummary[];
   effectAvailability?: Record<string, EffectAvailability[]>;
   activePrompt: PromptOptions | null;
   activePromptId: string | null;
@@ -207,6 +212,7 @@ function BoardLayoutInner({
   connectionStatus,
   eventLog,
   prohibitions = [],
+  boardEffects,
   activePrompt,
   activePromptId,
   actionRejection = null,
@@ -953,6 +959,14 @@ function BoardLayoutInner({
     ? [bottomPlayer?.donArtUrl ?? null, topPlayer?.donArtUrl ?? null]
     : [topPlayer?.donArtUrl ?? null, bottomPlayer?.donArtUrl ?? null];
 
+  // The turn bar in the middle strip (OPT-1070).
+  const turnBarSides = turnSides({
+    spectator: interactionMode === "spectator",
+    isMyTurn,
+    activePlayerIndex: turn?.activePlayerIndex ?? null,
+    bottomPlayerIndex,
+  });
+
   const phaseLabel =
     battlePhase === "BLOCK_STEP"
       ? bs.isDefender
@@ -1059,26 +1073,19 @@ function BoardLayoutInner({
 
           <MidZone
             top={midTop}
-            isMyTurn={isMyTurn}
+            sides={turnBarSides}
+            turnNumber={turn?.number ?? null}
             phase={bs.phase}
+            battleSubPhase={bs.inBattle ? battlePhase : null}
             canEndPhase={
               boardInputEnabled &&
               bs.canEndPhase &&
               !boardPrompt &&
               !boardBlocked
             }
-            // The Counter Step's Pass is in the effect modal (OPT-1099).
-            canPass={false}
-            inBattle={bs.inBattle}
             // A hidden-zone pick's cards sit over the strip (OPT-1093).
             activePrompt={centerPick ? null : boardPrompt}
             rejectionReason={actionRejection?.reason ?? null}
-            battleInfo={bs.battleInfo}
-            // The Block Step answers in the effect modal (OPT-1095).
-            blockerMode={undefined}
-            // On-board picks keep their Confirm and Skip in the effect
-            // modal (OPT-1091); the strip no longer shows them.
-            targetSelectionMode={undefined}
             // The effect modal carries its own "Show prompt" button.
             isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
             onShowPrompt={modalRouting.showPrompt}
@@ -1271,6 +1278,34 @@ function BoardLayoutInner({
           />
         </div>
       </div>
+
+      {/* ── Buff and debuff diamonds (OPT-1088): top-left corner ────── */}
+      <EffectDiamonds
+        effects={boardEffects}
+        side={bottomPlayerIndex}
+        viewer={myIndex ?? bottomPlayerIndex}
+        spectator={myIndex === null}
+        player={bottomPlayer ?? null}
+        cardDb={cardDb}
+      />
+
+      {/* ── Match stats (OPT-1073): right-hand corners ──────────────── */}
+      {topPlayer && (
+        <MatchStats
+          player={topPlayer}
+          side="top"
+          owner={composition.topOwner}
+          spectatorSeat={myIndex === null ? topPlayerIndex : null}
+        />
+      )}
+      {bottomPlayer && (
+        <MatchStats
+          player={bottomPlayer}
+          side="bottom"
+          owner={composition.bottomOwner}
+          spectatorSeat={myIndex === null ? bottomPlayerIndex : null}
+        />
+      )}
 
       {interactiveBoardOverlaysEnabled && (
         <>
