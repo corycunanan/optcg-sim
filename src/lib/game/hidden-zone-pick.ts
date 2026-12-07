@@ -80,6 +80,8 @@ export function classifyHiddenZonePick(
   if (!prompt) return null;
   if (prompt.promptType === "ARRANGE_TOP_CARDS") {
     if (prompt.cards.length === 0) return null;
+    // Only a deck look or search: a Life reorder keeps its own route.
+    if (prompt.cards.some((card) => card.zone !== "DECK")) return null;
     return {
       kind: "arrange",
       cards: prompt.cards,
@@ -96,10 +98,14 @@ export function classifyHiddenZonePick(
   );
   // Every card must sit in a hidden zone; mixed pools are two-zone picks.
   if (hidden.length !== prompt.cards.length) return null;
+  const zones = zonesOf(prompt.cards, blind);
+  // One fan shows one pile. Two hidden zones (deck and trash) need the
+  // zone tabs of OPT-1100, so they keep the dialog until then.
+  if (zones.length > 1) return null;
   return {
     kind: "select",
     cards: prompt.cards,
-    zones: zonesOf(prompt.cards, blind),
+    zones,
     // A blind pick always opens in the fan, in rows of at most 7
     // (OPT-1098); position says nothing about a face-down card.
     layout:
