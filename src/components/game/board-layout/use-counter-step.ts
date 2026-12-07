@@ -100,10 +100,18 @@ export function useCounterStep({
 
   const reset = useCallback(() => setStaged(null), []);
 
-  const canConfirm = !!card && (!needsTarget || !!targetInstanceId);
+  // A Character or Stage Counter needs a card to give its power to. A
+  // Counter Event's own target is "up to 1", so it may be played without one.
+  const isEvent = data?.type === "Event";
+  const canConfirm = !!card && (isEvent || !needsTarget || !!targetInstanceId);
   /** Confirm: the staged card's action, clearing the stage. The caller
-   * sends it (or holds it for the off-target dialog). */
-  const takeAction = useCallback((): GameAction | null => {
+   * sends it (or holds it for the off-target dialog). `skippedTarget`: a
+   * Counter Event confirmed with no card picked; its own "up to 1" target
+   * prompt then asks, and the player can Skip there. */
+  const takeAction = useCallback((): {
+    action: GameAction;
+    skippedTarget: boolean;
+  } | null => {
     if (!card || !battle || !canConfirm) return null;
     const action = counterAction(
       card,
@@ -112,8 +120,12 @@ export function useCounterStep({
       battle.targetInstanceId
     );
     setStaged(null);
-    return action;
-  }, [card, battle, canConfirm, data, needsTarget, targetInstanceId]);
+    if (!action) return null;
+    return {
+      action,
+      skippedTarget: isEvent && needsTarget && !targetInstanceId,
+    };
+  }, [card, battle, canConfirm, data, isEvent, needsTarget, targetInstanceId]);
 
   // Escape clears the staged Counter, like every staged pick.
   useEffect(() => {
