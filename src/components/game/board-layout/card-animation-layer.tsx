@@ -37,7 +37,7 @@ import {
   HAND_CARD_H,
   DEFAULT_DON_IMG,
 } from "./constants";
-import { donSlotZoneKey, handSlotZoneKey } from "./board-geometry";
+import { donSlotZoneKey, handSlotZoneKey, lifeZoneRotate } from "./board-geometry";
 import { isLookSlotZoneKey } from "@/lib/game/deck-look";
 
 const DON_TOKEN_W = 50;
@@ -398,8 +398,12 @@ function FlyingCardNow({
   const isFromLook = isLookSlotZoneKey(transition.fromZoneKey);
   const isLookBound = isLookSlotZoneKey(transition.toZoneKey);
   const [fromRotate] = React.useState(() =>
-    isFromLook ? lookSlotRotate(transition.fromZoneKey) : 0,
+    isFromLook
+      ? lookSlotRotate(transition.fromZoneKey)
+      : lifeZoneRotate(transition.fromZoneKey),
   );
+  // A card landing in Life turns sideways on the way (OPT-1085).
+  const lifeLandingRotate = lifeZoneRotate(transition.toZoneKey);
   // The flight takes over from the fan slot in the same frame it appears.
   React.useLayoutEffect(() => {
     if (isFromLook) onLookDeparture?.(transition.fromZoneKey);
@@ -643,6 +647,7 @@ function FlyingCardNow({
         onComplete={onComplete}
         boardScale={boardScale}
         fromRotate={fromRotate}
+        endRotate={lifeLandingRotate !== 0 ? lifeLandingRotate : undefined}
       />
     );
   }
@@ -665,7 +670,7 @@ function FlyingCardNow({
   return (
     <motion.div
       initial={{
-        rotate: 0,
+        rotate: fromRotate,
         x: fromX,
         y: fromY,
         width: fromW,

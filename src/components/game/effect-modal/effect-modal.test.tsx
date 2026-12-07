@@ -408,3 +408,162 @@ describe("BoardEffectModal for an on-board pick (OPT-1091)", () => {
     expect(staged.clear).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("BoardEffectModal for button choices and Life Triggers (OPT-777)", () => {
+  const props = {
+    cardDb,
+    myIndex: 0 as const,
+    me: null,
+    opp: null,
+    hidden: false,
+    onToggleHidden: vi.fn(),
+  };
+  const buttons = (renderer: ReactTestRenderer) =>
+    renderer.root
+      .findAllByType("button")
+      .filter((button) => button.props["data-action"])
+      .map((button) => button.props["data-action"] as string);
+
+  it("resolves a Life Trigger with Activate (rightmost) or Add to hand", () => {
+    const onAction = vi.fn<(action: GameAction) => void>();
+    const renderer = render(
+      <BoardEffectModal
+        {...props}
+        prompt={{
+          promptType: "REVEAL_TRIGGER",
+          effectDescription: "[Trigger] Play this card.",
+          cards: [
+            {
+              instanceId: "life-1",
+              cardId: "OP01-016",
+            } as never,
+          ],
+          optional: true,
+          timeoutMs: 1000,
+        }}
+        onAction={onAction}
+      />
+    );
+    expect(text(renderer)).toContain("Activate Nami's Trigger?");
+    expect(text(renderer)).toContain("Trigger effect");
+    const order = buttons(renderer).filter((id) => id !== "look-at-board");
+    expect(order).toEqual(["add-to-hand", "activate"]);
+    act(() => {
+      renderer.root
+        .findByProps({ "data-action": "add-to-hand" })
+        .props.onClick();
+    });
+    act(() => {
+      renderer.root.findByProps({ "data-action": "activate" }).props.onClick();
+    });
+    expect(onAction.mock.calls.map(([action]) => action)).toEqual([
+      { type: "REVEAL_TRIGGER", reveal: false },
+      { type: "REVEAL_TRIGGER", reveal: true },
+    ]);
+  });
+
+  it("sends Top or Bottom on one click, with no Confirm or Cancel", () => {
+    const onAction = vi.fn<(action: GameAction) => void>();
+    const renderer = render(
+      <BoardEffectModal
+        {...props}
+        prompt={{
+          promptType: "PLAYER_CHOICE",
+          effectDescription: "Choose top or bottom of your deck for the placed cards",
+          choices: [
+            { id: "0", label: "Top" },
+            { id: "1", label: "Bottom" },
+          ],
+        }}
+        onAction={onAction}
+      />
+    );
+    expect(text(renderer)).toContain(
+      "Choose top or bottom of your deck for the placed cards"
+    );
+    expect(buttons(renderer)).toEqual([
+      "choice-0",
+      "choice-1",
+      "look-at-board",
+    ]);
+    expect(text(renderer)).not.toContain("Cancel");
+    act(() => {
+      renderer.root.findByProps({ "data-action": "choice-1" }).props.onClick();
+    });
+    expect(onAction).toHaveBeenCalledWith({
+      type: "PLAYER_CHOICE",
+      choiceId: "1",
+    });
+  });
+
+  it("shows one button per number and commits on click", () => {
+    const onAction = vi.fn<(action: GameAction) => void>();
+    const renderer = render(
+      <BoardEffectModal
+        {...props}
+        prompt={{
+          promptType: "PLAYER_CHOICE",
+          effectDescription: "[On Play] Choose a cost. Reveal 1 card.",
+          choices: Array.from({ length: 11 }, (_, value) => ({
+            id: `choose-value:${value}`,
+            label: String(value),
+          })),
+        }}
+        onAction={onAction}
+      />
+    );
+    expect(text(renderer)).toContain("Choose a cost");
+    expect(
+      renderer.root.findAllByProps({ "data-testid": "number-choice-row" })
+    ).toHaveLength(1);
+    act(() => {
+      renderer.root
+        .findByProps({ "data-action": "choice-choose-value:4" })
+        .props.onClick();
+    });
+    expect(onAction).toHaveBeenCalledWith({
+      type: "PLAYER_CHOICE",
+      choiceId: "choose-value:4",
+    });
+  });
+
+  it("uses a number input with Confirm for a wide range", () => {
+    const onAction = vi.fn<(action: GameAction) => void>();
+    const renderer = render(
+      <BoardEffectModal
+        {...props}
+        prompt={{
+          promptType: "PLAYER_CHOICE",
+          effectDescription: "Choose a value.",
+          choices: Array.from({ length: 13 }, (_, index) => ({
+            id: `choose-value:${index * 1000}`,
+            label: String(index * 1000),
+          })),
+        }}
+        onAction={onAction}
+      />
+    );
+    const confirm = () =>
+      renderer.root.findByProps({ "data-action": "confirm" });
+    expect(confirm().props.disabled).toBe(true);
+    act(() => {
+      renderer.root
+        .findByType("input")
+        .props.onChange({ target: { value: "1500" } });
+    });
+    expect(confirm().props.disabled).toBe(true);
+    act(() => {
+      renderer.root
+        .findByType("input")
+        .props.onChange({ target: { value: "3000" } });
+    });
+    expect(confirm().props.disabled).toBe(false);
+    act(() => {
+      confirm().props.onClick();
+    });
+    expect(onAction).toHaveBeenCalledWith({
+      type: "PLAYER_CHOICE",
+      choiceId: "choose-value:3000",
+    });
+  });
+});
