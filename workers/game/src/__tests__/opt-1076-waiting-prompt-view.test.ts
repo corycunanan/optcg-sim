@@ -84,6 +84,25 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
     });
   });
 
+  // Track 4's review on PR #907: two prompts in a row from one source card
+  // need telling apart on the client.
+  it("carries the prompt's id, so back-to-back prompts from one card differ", () => {
+    const { state, cardDb } = battleState();
+    const source = state.players[1].leader;
+    const target = firstCharacter(state, 0);
+    const viewFor = (promptId: string) =>
+      buildWaitingPromptView(
+        withPrompt(state, {
+          ...selectTargetPrompt(1, [target], source.instanceId),
+          promptId,
+        }),
+        0,
+        cardDb
+      );
+    expect(viewFor("prompt-1")?.promptId).toBe("prompt-1");
+    expect(viewFor("prompt-2")?.promptId).toBe("prompt-2");
+  });
+
   it("names the waiting player's own card when its effect makes the opponent choose", () => {
     const { state, cardDb } = battleState();
     const source = firstCharacter(state, 0);
