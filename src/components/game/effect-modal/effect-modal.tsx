@@ -146,11 +146,14 @@ export function EffectModal({
     const onKeyDown = (event: KeyboardEvent) => {
       const current = actionsRef.current;
       if (!enterConfirms(event, current)) return;
+      // Capture phase, before the focused pick card's own Enter handler
+      // would toggle it (OPT-1111).
       event.preventDefault();
+      event.stopPropagation();
       current.find((action) => action.word === "Confirm")?.onSelect();
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [hidden]);
 
   const sourceData = source ? (cardDb[source.cardId] ?? null) : null;

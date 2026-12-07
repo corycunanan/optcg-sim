@@ -153,6 +153,9 @@ export function promptButtonId(word: PromptButtonWord): string {
   return word.toLowerCase().replace(/\s+/g, "-");
 }
 
+/** Cards and zones that take part in an on-board or hand pick. */
+export const PICK_TARGET = "[data-target-selection]";
+
 /** Elements where Enter already means something else: typing, or pressing
  * a focused control (which would fire it twice). */
 const ENTER_OWNERS =
@@ -185,12 +188,13 @@ export function enterConfirms(
   const confirm = buttons.find((button) => button.word === "Confirm");
   if (!confirm || confirm.disabled) return false;
   const target = event.target as Element | null;
-  if (
-    target &&
-    typeof target.closest === "function" &&
-    target.closest(ENTER_OWNERS)
-  ) {
-    return false;
-  }
+  const owner =
+    target && typeof target.closest === "function"
+      ? target.closest(ENTER_OWNERS)
+      : null;
+  // A focused pick target (a card the player just clicked) is a role=button,
+  // but Enter there means Confirm while Confirm is enabled (OPT-1111). It
+  // falls back to toggling the card when Confirm is disabled.
+  if (owner && !owner.matches(PICK_TARGET)) return false;
   return true;
 }
