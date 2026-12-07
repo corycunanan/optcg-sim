@@ -267,8 +267,12 @@ function applyCostSelectionUnreleased(
       const newStage = p.stage && selectedSet.has(p.stage.instanceId)
         ? { ...p.stage, state: "RESTED" as const }
         : p.stage;
+      // OPT-1105: an include_don pick rests the chosen cost-area DON!! too.
+      const newDonCostArea = cost.type === "REST_CARDS" && cost.include_don
+        ? p.donCostArea.map((d) => selectedSet.has(d.instanceId) ? { ...d, state: "RESTED" as const } : d)
+        : p.donCostArea;
       const newPlayers = [...state.players] as [typeof state.players[0], typeof state.players[1]];
-      newPlayers[controller] = { ...p, leader: newLeader, characters: newChars, stage: newStage };
+      newPlayers[controller] = { ...p, leader: newLeader, characters: newChars, stage: newStage, donCostArea: newDonCostArea };
       return { state: { ...state, players: newPlayers }, events: [] };
     }
 

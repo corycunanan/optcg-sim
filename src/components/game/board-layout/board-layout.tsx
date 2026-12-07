@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ActiveEffect,
   ActiveProhibition,
+  BattlePreview,
+  BoardEffectSummary,
   CardDb,
   EffectAvailability,
   GameAction,
@@ -36,7 +38,7 @@ import { BoardModals } from "./board-modals";
 import { HandLayer } from "./hand-layer";
 import { fieldArrivingInstanceIds } from "@/lib/game/card-motion";
 import { grantsStageCounter } from "@/lib/game/counter-eligibility";
-import { MidZone } from "./mid-zone";
+import { MidZone, turnSides } from "./mid-zone";
 import { CardAnimationLayer } from "./card-animation-layer";
 import { BoardNavbar } from "./board-navbar";
 import { OpponentField } from "./opponent-field";
@@ -80,6 +82,8 @@ import { useEffectRow } from "./use-effect-row";
 import { OptionCards } from "../effect-modal/option-cards";
 import { EffectRow } from "../effect-modal/effect-row";
 import { pileZoneOf, type EffectRowTile } from "@/lib/game/trigger-order";
+import { MatchStats } from "./match-stats";
+import { EffectDiamonds } from "./effect-diamonds";
 import { useRefreshWave } from "@/hooks/use-refresh-wave";
 import { SpotlightOverlay } from "../spotlight-overlay";
 import { useBoardDragState } from "./use-board-drag-state";
@@ -87,15 +91,51 @@ import { BoardDragOverlay } from "./board-drag-overlay";
 import { useBoardModalRouting } from "./use-board-modal-routing";
 import { mergeDonCountAdjustments } from "./don-count-adjustments";
 import { BoardEffectModal } from "../effect-modal/board-effect-modal";
+import { WaitingEffectModal } from "../effect-modal/waiting-effect-modal";
+import {
+  waitingPromptKey,
+  type WaitingPromptView,
+} from "@/lib/game/waiting-prompt";
+import { isPromptAnsweredByDrag } from "@/lib/game/prompt-commit";
 import { usesEffectModal } from "@/lib/game/effect-modal";
+import { matchPickLook } from "@/lib/game/hidden-zone-pick";
+import {
+  collectVisiblePickCards,
+  type TargetCardSelectionState,
+} from "@/lib/game/target-selection";
+import { useHiddenZonePick } from "./use-hidden-zone-pick";
+import { HiddenZonePickFan } from "./hidden-zone-pick-fan";
+import { HiddenZonePickGrid } from "./hidden-zone-pick-grid";
+import { boardZonePrefix } from "./board-geometry";
+import { BattleStepModal } from "../effect-modal/battle-step-modal";
+import {
+  battleStepView,
+  isBattleStepKind,
+  isBattleStepPrompt,
+  type BattleStepView,
+} from "@/lib/game/battle-step";
+import {
+  answersCounterEventPick,
+  counterEventTargetsOwnCard,
+  counterUsability,
+  counterNeedsTarget,
+  ownCounterTargets,
+  type CounterEventTarget,
+} from "@/lib/game/counter-step";
+import { useCounterStep } from "./use-counter-step";
 import { interruptDrop, type PendingDrop } from "@/lib/game/interruption-drop";
+import {
+  battleLineModel,
+  counterDragTag,
+  plainBattleLine,
+  type BattleLineModel,
+} from "@/lib/game/battle-line";
 import {
   HeldDropCard,
   InterruptionDialog,
   placeHeldCard,
   type HeldCardPlace,
 } from "./interruption-dialog";
-import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 
 // Transient pulse hooks intentionally produce no pulses under reduced motion,
 // but their empty collections can be recreated on a parent render. Reuse one
@@ -121,6 +161,10 @@ export interface BoardLayoutProps {
   eventLog: GameEvent[];
   activeEffects: ActiveEffect[];
   prohibitions?: ActiveProhibition[];
+  /** Server-built buff/debuff list for the diamonds (OPT-1074, OPT-1088). */
+  boardEffects?: BoardEffectSummary[];
+  /** Server-built battle line values: powers, changes, outcome (OPT-1077, OPT-1102). */
+  battlePreview?: BattlePreview | null;
   effectAvailability?: Record<string, EffectAvailability[]>;
   activePrompt: PromptOptions | null;
   activePromptId: string | null;
@@ -132,6 +176,9 @@ export interface BoardLayoutProps {
   actionRejection?: ActionRejection | null;
   acceptedUpdate?: AcceptedGameUpdate | null;
   promptRespondingPlayer?: 0 | 1 | null;
+  /** The waiting player's view of the opponent's prompt, as the worker sent
+   * it (Prompt Spec §10, OPT-1076). Absent for the responding player. */
+  waitingPrompt?: WaitingPromptView | null;
   /** Suppresses board-driven user input. Default `"full"` (production game).
    *  `"spectator"` is fully read-only. `"responseOnly"` is sandbox-only and
    *  leaves prompt responses usable while suppressing ordinary board input. */
@@ -183,11 +230,14 @@ function BoardLayoutInner({
   connectionStatus,
   eventLog,
   prohibitions = [],
+  boardEffects,
+  battlePreview = null,
   activePrompt,
   activePromptId,
   actionRejection = null,
   acceptedUpdate = null,
   promptRespondingPlayer = null,
+  waitingPrompt = null,
   onAction,
   onLeave,
   matchClosed,
@@ -227,8 +277,29 @@ function BoardLayoutInner({
     },
     [onAction, spectatorMode, boardBlocked]
   );
+  // A Counter Event dropped on one of your cards answers its own "up to 1 of
+  // your Leader or Character" pick (Prompt Spec §7.3), so that prompt is
+  // answered here and never shows. The drop is remembered for its battle only.
+  const [counterEventTarget, setCounterEventTarget] = useState<
+    (CounterEventTarget & { battleId: string }) | null
+  >(null);
+  const autoAnsweredPrompt =
+    !!counterEventTarget &&
+    turn?.battle?.battleId === counterEventTarget.battleId &&
+    answersCounterEventPick(activePrompt, counterEventTarget);
+  useEffect(() => {
+    if (!autoAnsweredPrompt || !counterEventTarget) return;
+    // The reply is the prompt's answer; clearing the remembered drop with it
+    // keeps it single-shot.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCounterEventTarget(null);
+    onAction({
+      type: "SELECT_TARGET",
+      selectedInstanceIds: [counterEventTarget.targetInstanceId],
+    });
+  }, [autoAnsweredPrompt, counterEventTarget, onAction]);
   const modalRouting = useBoardModalRouting({
-    activePrompt,
+    activePrompt: autoAnsweredPrompt ? null : activePrompt,
     activePromptId,
     promptBlocked:
       !interactiveBoardOverlaysEnabled || boardBlocked,
@@ -238,6 +309,32 @@ function BoardLayoutInner({
     onAction: dispatchBoardAction,
   });
   const boardPrompt = modalRouting.prompt;
+  // OPT-1093: picks from a hidden zone (deck, Life, trash, the opponent's
+  // face-down hand) open in the board center, with the modal holding the
+  // copy and buttons (Prompt Spec §6.2).
+  const visiblePickIds = useMemo(
+    () =>
+      new Set(collectVisiblePickCards(me, opp).map((card) => card.instanceId)),
+    [me, opp]
+  );
+  // OPT-1056: "look at the top N" fans its cards out at board center.
+  const deckLooks = useMemo(() => collectDeckLooks(eventLog), [eventLog]);
+  const hiddenPick = useHiddenZonePick({
+    prompt: interactiveBoardOverlaysEnabled ? boardPrompt : null,
+    visibleIds: visiblePickIds,
+    cardDb,
+    onAction: dispatchBoardAction,
+    viewerIndex: myIndex,
+    looks: deckLooks,
+  });
+  // More than 7 cards open in the grid (OPT-1097). A grid has no order
+  // step, so an arrange prompt that orders its rest keeps the dialog.
+  const centerPick =
+    hiddenPick &&
+    (hiddenPick.pick.layout === "fan" || !hiddenPick.pick.ordersRest)
+      ? hiddenPick
+      : null;
+  const pickActive = modalRouting.targetSelectionActive || !!centerPick;
   // The top-center effect modal (Prompt Spec §2) takes the prompt types that
   // have moved into it; the opponent's hand strip is hidden while it is open.
   // A SELECT_TARGET whose candidates all sit on the field is picked on the
@@ -257,7 +354,8 @@ function BoardLayoutInner({
     (usesEffectModal(boardPrompt) ||
       modalRouting.targetSelectionActive ||
       modalRouting.donPickActive ||
-      modalRouting.donMoveActive)
+      modalRouting.donMoveActive ||
+      !!centerPick)
       ? boardPrompt
       : null;
   // Source cards out in the row stay hidden in their slots (no stand-in).
@@ -308,6 +406,7 @@ function BoardLayoutInner({
         confirm: modalRouting.targetSelection.confirm,
         skip: modalRouting.targetSelection.skip,
         clear: modalRouting.targetSelection.clear,
+        aggregateTotal: modalRouting.targetSelection.model.aggregateTotal,
       }
     : null;
   const { donPick } = modalRouting;
@@ -343,23 +442,31 @@ function BoardLayoutInner({
           clear: donMove.clear,
         }
       : null;
+  // OPT-1100: a two-zone pick also offers hand or field cards in place,
+  // under the same limit as its fan or grid (Prompt Spec §6.3).
+  const placePick = centerPick?.placeById ? centerPick : null;
   const promptSelectionById = modalRouting.isPromptHidden
     ? undefined
-    : donMoveActive
+    : placePick?.placeById
+      ? placePick.placeById
+      : donMoveActive
       ? donMove.model?.byId
       : (donPick.model?.byId ?? modalRouting.targetSelection.model?.byId);
   const { toggle: toggleTarget } = modalRouting.targetSelection;
   const { toggle: toggleDon } = donPick;
   const { toggle: toggleDonMove } = donMove;
   const donPickActive = modalRouting.donPickActive;
+  const togglePlace = placePick?.toggle ?? null;
   const onTargetToggle = useCallback(
     (instanceId: string) =>
-      donMoveActive
+      togglePlace
+        ? togglePlace(instanceId)
+        : donMoveActive
         ? toggleDonMove(instanceId)
         : donPickActive
           ? toggleDon(instanceId)
           : toggleTarget(instanceId),
-    [donMoveActive, donPickActive, toggleDon, toggleDonMove, toggleTarget],
+    [donMoveActive, donPickActive, toggleDon, toggleDonMove, togglePlace, toggleTarget],
   );
   // Step 2 of a move previews the staged DON!! under the chosen Character.
   const previewDonCountByCard = modalRouting.isPromptHidden
@@ -378,6 +485,148 @@ function BoardLayoutInner({
     [dropDonMove],
   );
 
+  /* ── Derived state from extracted hooks ───────────────────────────── */
+
+  const { boardScale, boardTop, playerHandTop } = computeBoardScaling(viewport);
+
+  const bs = useBattleState(me, opp, myIndex, turn, cardDb, isMyTurn, battlePhase, matchClosed);
+  // Block/Skip and blocker selection yield to a pending in-place SELECT_TARGET
+  // (OPT-897): the server only accepts the target response until it resolves.
+  const blockStepInputEnabled =
+    boardInputEnabled &&
+    bs.inBlockStep &&
+    !pickActive &&
+    !boardBlocked;
+
+  // Block Step and Counter Step answer through the effect modal (Prompt Spec
+  // §7). The defender gets Pass + Confirm; the attacker gets the waiting
+  // view (§10). An effect prompt raised inside a battle step takes the modal.
+  const battleKind = isBattleStepKind(battlePhase) ? battlePhase : null;
+  // The worker sends the defender a SELECT_BLOCKER prompt for the Block Step.
+  // The Block Step modal answers it (DECLARE_BLOCKER or Pass), so it must not
+  // count as an effect prompt that takes the modal's place.
+  const effectPrompt = isBattleStepPrompt(boardPrompt) ? null : boardPrompt;
+  const battleStep: BattleStepView | null =
+    interactiveBoardOverlaysEnabled &&
+    battleKind &&
+    bs.battle &&
+    myIndex !== null &&
+    !matchClosed &&
+    !effectPrompt &&
+    !boardBlocked
+      ? bs.isDefender
+        ? battleStepView(battleKind, "defender")
+        : isMyTurn
+          ? battleStepView(battleKind, "attacker")
+          : null
+      : null;
+  // The battle line (§7.4, OPT-1102): the worker's preview when it matches
+  // this battle, else names and powers only.
+  const livePreview =
+    battlePreview && bs.battle && battlePreview.battleId === bs.battle.battleId
+      ? battlePreview
+      : null;
+  const battleLine: BattleLineModel | null = useMemo(() => {
+    if (livePreview) return battleLineModel(livePreview, myIndex, cardDb);
+    if (!bs.battleInfo) return null;
+    return plainBattleLine(
+      { name: bs.battleInfo.attackerName, power: bs.battleInfo.attackerPower },
+      { name: bs.battleInfo.defenderName, power: bs.battleInfo.defenderPower },
+    );
+  }, [livePreview, myIndex, cardDb, bs.battleInfo]);
+  const battleStepKey = battleStep
+    ? `${bs.battle?.battleId ?? ""}:${battleStep.kind}`
+    : null;
+  const [hiddenBattleStepKey, setHiddenBattleStepKey] = useState<
+    string | null
+  >(null);
+  // While the opponent answers a prompt, the waiting player gets the same
+  // modal read-only (§10). Only the worker's waiting view drives it, and the
+  // Block or Counter Step modal wins when one is open.
+  const waitingView =
+    interactiveBoardOverlaysEnabled &&
+    !effectModalPrompt &&
+    !battleStep &&
+    waitingPrompt &&
+    waitingPrompt.respondingPlayer !== myIndex
+      ? waitingPrompt
+      : null;
+  const waitingKey = waitingView ? waitingPromptKey(waitingView) : null;
+  const [hiddenWaitingKey, setHiddenWaitingKey] = useState<string | null>(
+    null
+  );
+  const waitingHidden = waitingKey !== null && hiddenWaitingKey === waitingKey;
+  const effectModalOpen = !!effectModalPrompt || !!waitingView;
+  // The opponent's hand strip yields to whichever top-center modal is open.
+  const topModalOpen = effectModalOpen || !!battleStep;
+  const battleStepHidden =
+    battleStepKey !== null && hiddenBattleStepKey === battleStepKey;
+  const declareSelectedBlocker = () => {
+    if (!bs.selectedBlockerId) return;
+    dispatchBoardAction({
+      type: "DECLARE_BLOCKER",
+      blockerInstanceId: bs.selectedBlockerId,
+    });
+    bs.setSelectedBlockerId(null);
+  };
+
+  /* ── Counter Step (Prompt Spec §7.3) ─────────────────────────────── */
+
+  const counterStepActive =
+    boardInputEnabled &&
+    bs.canDragCounter &&
+    !boardBlocked &&
+    !boardPrompt &&
+    !modalRouting.targetSelectionActive;
+  const stageCounterGranted = grantsStageCounter(me, cardDb);
+  const defenderActiveDon =
+    me?.donCostArea.filter((don) => don.state === "ACTIVE" && !don.attachedTo)
+      .length ?? 0;
+  const playCounter = useCallback(
+    (action: GameAction, options?: { skippedTarget?: boolean }) => {
+      if (action.type === "USE_COUNTER_EVENT") {
+        const card = me?.hand.find((c) => c.instanceId === action.cardInstanceId);
+        const data = card ? cardDb[card.cardId] : undefined;
+        // No card picked: leave the Event's own target prompt to ask.
+        setCounterEventTarget(
+          card && bs.battle && !options?.skippedTarget &&
+            counterEventTargetsOwnCard(data)
+            ? {
+                battleId: bs.battle.battleId,
+                eventCardId: card.cardId,
+                targetInstanceId: action.counterTargetInstanceId,
+              }
+            : null,
+        );
+      }
+      dispatchBoardAction(action);
+    },
+    [me, cardDb, dispatchBoardAction, bs.battle],
+  );
+  const counterStep = useCounterStep({
+    active: counterStepActive,
+    battle: bs.battle,
+    me,
+    cardDb,
+    stageCounterGranted,
+  });
+
+  const { orderedHand: playerOrderedHand, reorder: reorderPlayerHand } = useHandOrder(
+    me?.hand ?? [],
+  );
+  const { orderedHand: opponentOrderedHand } = useHandOrder(opp?.hand ?? []);
+
+  const playCounterOrDispatch = useCallback(
+    (action: GameAction) => {
+      if (action.type === "USE_COUNTER_EVENT" || action.type === "USE_COUNTER") {
+        counterStep.reset();
+        playCounter(action);
+      } else {
+        dispatchBoardAction(action);
+      }
+    },
+    [counterStep, playCounter, dispatchBoardAction],
+  );
   // A drop the interruption dialog holds until the player answers it
   // (Prompt Spec §2): the card hovers over its target and nothing is sent.
   const [heldDrop, setPendingDrop] = useState<
@@ -387,9 +636,9 @@ function BoardLayoutInner({
   const dropQuestionsOpen = boardInputEnabled && !boardBlocked && !boardPrompt;
   const handleDropAction = useCallback(
     (action: GameAction) => {
-      const pending = interruptDrop(action, me, cardDb);
+      const pending = interruptDrop(action, me, cardDb, bs.battle);
       if (!pending) {
-        dispatchBoardAction(action);
+        playCounterOrDispatch(action);
         return;
       }
       // Nothing to ask while a prompt holds the board: the server would
@@ -407,7 +656,8 @@ function BoardLayoutInner({
     [
       me,
       cardDb,
-      dispatchBoardAction,
+      bs.battle,
+      playCounterOrDispatch,
       zoneRegistry,
       outerScale,
       viewport,
@@ -419,15 +669,15 @@ function BoardLayoutInner({
   const pendingDrop =
     heldDrop &&
     dropQuestionsOpen &&
-    interruptDrop(heldDrop.action, me, cardDb)?.targetInstanceId ===
+    interruptDrop(heldDrop.action, me, cardDb, bs.battle)?.targetInstanceId ===
       heldDrop.targetInstanceId
       ? heldDrop
       : null;
   const confirmPendingDrop = useCallback(() => {
     if (!pendingDrop) return;
     setPendingDrop(null);
-    dispatchBoardAction(pendingDrop.action);
-  }, [pendingDrop, dispatchBoardAction]);
+    playCounterOrDispatch(pendingDrop.action);
+  }, [pendingDrop, playCounterOrDispatch]);
   const cancelPendingDrop = useCallback(() => setPendingDrop(null), []);
   // Once the board moves on, the held drop is gone for good: it must not
   // come back when the prompt that hid it closes.
@@ -435,36 +685,13 @@ function BoardLayoutInner({
   const pendingDropCard = pendingDrop
     ? (me?.hand.find((card) => card.instanceId === pendingDrop.cardInstanceId) ?? null)
     : null;
-  // The held drop's target wears the selected ring while the dialog asks.
-  const targetSelectionById = useMemo(() => {
-    if (!pendingDrop) return promptSelectionById;
-    const byId = new Map<string, TargetCardSelectionState>(promptSelectionById);
-    byId.set(pendingDrop.targetInstanceId, {
-      selected: true,
-      eligible: false,
-      disabledReason: null,
-    });
-    return byId;
-  }, [pendingDrop, promptSelectionById]);
-
-  /* ── Derived state from extracted hooks ───────────────────────────── */
-
-  const { boardScale, boardTop, playerHandTop } = computeBoardScaling(viewport);
-
-  const bs = useBattleState(me, opp, myIndex, turn, cardDb, isMyTurn, battlePhase, matchClosed);
-  // Block/Skip and blocker selection yield to a pending in-place SELECT_TARGET
-  // (OPT-897): the server only accepts the target response until it resolves.
-  const blockStepInputEnabled =
-    boardInputEnabled &&
-    bs.inBlockStep &&
-    !modalRouting.targetSelectionActive &&
-    !boardBlocked;
-
-  const { orderedHand: playerOrderedHand, reorder: reorderPlayerHand } = useHandOrder(
-    me?.hand ?? [],
-  );
-  const { orderedHand: opponentOrderedHand } = useHandOrder(opp?.hand ?? []);
-
+  // While a prompt is open for this player, the board takes only that
+  // prompt's answer (OPT-1112): no hand plays, attacks, DON!! gives or
+  // Counter drags. "Look at board" keeps the lock. Prompts answered by a drag
+  // keep the drag layer on; their own gates decide which drags they offer.
+  const promptLocksBoard = !!activePrompt;
+  const promptLocksDrag =
+    promptLocksBoard && !isPromptAnsweredByDrag(activePrompt);
   const drag = useBoardDragState({
     cardDb,
     battle: bs.battle,
@@ -476,6 +703,7 @@ function BoardLayoutInner({
     disabled:
       (dndDisabled && !donMoveDragEnabled) ||
       modalRouting.targetSelectionActive ||
+      promptLocksDrag ||
       modalRouting.donPickActive ||
       (donMoveActive && !donMoveDragEnabled) ||
       boardBlocked ||
@@ -484,6 +712,76 @@ function BoardLayoutInner({
     outerScale,
   });
 
+  // While a Counter card is dragged, the board darkens except the cards it
+  // can be dropped on (§7.3); the attacked card keeps its brighter ring.
+  const counterDrag =
+    counterStepActive && drag.activeDrag?.type === "hand-card"
+      ? drag.activeDrag.card
+      : null;
+  const counterDragSelectionById = useMemo(() => {
+    if (!counterDrag || !bs.battle) return null;
+    const data = cardDb[counterDrag.cardId];
+    const usable = counterUsability(counterDrag, data, {
+      stageCounterGranted,
+      availableDon: defenderActiveDon,
+    }).usable;
+    if (!usable) return null;
+    // Every Counter drops on one of your own cards (a card that is not
+    // being attacked is confirmed first, OPT-1101). A Counter Event that
+    // names its target takes only that kind (a Leader-only Event lights the
+    // Leader alone).
+    const droppable = new Set(
+      ownCounterTargets(
+        me,
+        counterNeedsTarget(data) ? data : undefined,
+      ).map((card) => card.instanceId),
+    );
+    const byId = new Map<string, TargetCardSelectionState>();
+    for (const player of [me, opp]) {
+      if (!player) continue;
+      for (const card of [player.leader, ...player.characters]) {
+        if (!card) continue;
+        byId.set(
+          card.instanceId,
+          droppable.has(card.instanceId)
+            ? { selected: false, eligible: true, disabledReason: null }
+            : {
+                selected: false,
+                eligible: false,
+                disabledReason: "Not a Counter target",
+              },
+        );
+      }
+    }
+    return byId;
+  }, [
+    counterDrag,
+    bs.battle,
+    cardDb,
+    stageCounterGranted,
+    defenderActiveDon,
+    me,
+    opp,
+  ]);
+  const baseSelectionById =
+    promptSelectionById ??
+    counterDragSelectionById ??
+    counterStep.targetSelectionById ??
+    undefined;
+  // The held drop's target wears the selected ring while the dialog asks.
+  const targetSelectionById = useMemo(() => {
+    if (!pendingDrop) return baseSelectionById;
+    const byId = new Map<string, TargetCardSelectionState>(baseSelectionById);
+    byId.set(pendingDrop.targetInstanceId, {
+      selected: true,
+      eligible: false,
+      disabledReason: null,
+    });
+    return byId;
+  }, [pendingDrop, baseSelectionById]);
+  const handleFieldTargetToggle = counterStep.pickingTarget
+    ? counterStep.toggleTarget
+    : onTargetToggle;
   // While a given DON!! is held, only its valid recipients light up.
   const { dropTargetsFor: donMoveDropTargetsFor } = donMove;
   const heldDonId =
@@ -505,14 +803,15 @@ function BoardLayoutInner({
     bottomPlayerIndex,
   );
 
-  // OPT-1056: "look at the top N" fans its cards out at board center.
-  const deckLooks = useMemo(() => collectDeckLooks(eventLog), [eventLog]);
   const deckLookIndex = useMemo(() => indexDeckLooks(deckLooks), [deckLooks]);
 
   const { transitions: cardAnimations, removeTransition } = useCardTransitions(
     eventLog,
     bottomPlayerIndex,
-    drag.activeDrag !== null,
+    // A drop held by the interruption dialog is still in the player's hand
+    // until Confirm: its play then leaves from where the card hovers, as a
+    // drop would (OPT-1103), however long the dialog stayed open.
+    drag.activeDrag !== null || pendingDrop !== null,
     zoneRegistry,
     spotlight.presentation,
     receivedHands,
@@ -525,6 +824,46 @@ function BoardLayoutInner({
     bottomPlayerIndex,
     !!reducedMotion,
   );
+  // A pick over the cards of an open look answers in that fan's place: the
+  // look's slots step aside (keeping their boxes for the flights) while the
+  // pick fan holds the cards at the same poses.
+  const pickLook = useMemo(
+    () =>
+      centerPick && !centerPick.pick.blind
+        ? matchPickLook(
+            deckLook.looks.map((view) => view.look),
+            centerPick.pick.cards,
+          )
+        : null,
+    [centerPick, deckLook.looks],
+  );
+  const suppressedLookIds = useMemo(
+    () => new Set(pickLook ? [pickLook.look.id] : []),
+    [pickLook],
+  );
+  // The order the player set stays on the look's fan after Confirm, so the
+  // cards leave from where they were put.
+  const [lookOrders, setLookOrders] = useState<
+    ReadonlyMap<string, readonly number[]>
+  >(() => new Map());
+  const pickOrderKey =
+    pickLook && centerPick?.step === "order"
+      ? [...centerPick.order, ...centerPick.kept]
+          .map((id) => pickLook.slotOf.get(id))
+          .join(",")
+      : null;
+  const pickLookId = pickLook?.look.id ?? null;
+  if (
+    pickLookId &&
+    pickOrderKey !== null &&
+    lookOrders.get(pickLookId)?.join(",") !== pickOrderKey
+  ) {
+    // Derived during render (React's "storing information from previous
+    // renders" pattern): the guard stops it once the order is stored.
+    const next = new Map(lookOrders);
+    next.set(pickLookId, pickOrderKey.split(",").map(Number));
+    setLookOrders(next);
+  }
 
   // OPT-1058: the Refresh Phase replays as attached DON!! sliding back and
   // rested cards standing up left to right. `refreshWave.display` draws the
@@ -685,6 +1024,14 @@ function BoardLayoutInner({
     ? [bottomPlayer?.donArtUrl ?? null, topPlayer?.donArtUrl ?? null]
     : [topPlayer?.donArtUrl ?? null, bottomPlayer?.donArtUrl ?? null];
 
+  // The turn bar in the middle strip (OPT-1070).
+  const turnBarSides = turnSides({
+    spectator: interactionMode === "spectator",
+    isMyTurn,
+    activePlayerIndex: turn?.activePlayerIndex ?? null,
+    bottomPlayerIndex,
+  });
+
   const phaseLabel =
     battlePhase === "BLOCK_STEP"
       ? bs.isDefender
@@ -727,10 +1074,10 @@ function BoardLayoutInner({
       <div
         className={cn(
           "pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center transition-opacity duration-200 ease-out",
-          effectModalPrompt && "opacity-0",
+          topModalOpen && "opacity-0",
         )}
         data-testid="opponent-hand-strip"
-        data-hidden={effectModalPrompt ? "true" : "false"}
+        data-hidden={topModalOpen ? "true" : "false"}
       >
         <div
           className="relative flex items-end justify-center"
@@ -786,41 +1133,24 @@ function BoardLayoutInner({
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
             targetSelectionById={targetSelectionById}
-            onTargetToggle={onTargetToggle}
+            onTargetToggle={handleFieldTargetToggle}
           />
 
           <MidZone
             top={midTop}
-            isMyTurn={isMyTurn}
+            sides={turnBarSides}
+            turnNumber={turn?.number ?? null}
             phase={bs.phase}
+            battleSubPhase={bs.inBattle ? battlePhase : null}
             canEndPhase={
               boardInputEnabled &&
               bs.canEndPhase &&
               !boardPrompt &&
               !boardBlocked
             }
-            canPass={
-              boardInputEnabled &&
-              bs.canPass &&
-              !boardPrompt &&
-              !boardBlocked
-            }
-            inBattle={bs.inBattle}
-            activePrompt={boardPrompt}
+            // A hidden-zone pick's cards sit over the strip (OPT-1093).
+            activePrompt={centerPick ? null : boardPrompt}
             rejectionReason={actionRejection?.reason ?? null}
-            battleInfo={bs.battleInfo}
-            blockerMode={blockStepInputEnabled ? {
-              selectedBlockerId: bs.selectedBlockerId,
-              onBlock: () => {
-                if (bs.selectedBlockerId) {
-                  dispatchBoardAction({ type: "DECLARE_BLOCKER", blockerInstanceId: bs.selectedBlockerId });
-                  bs.setSelectedBlockerId(null);
-                }
-              },
-            } : undefined}
-            // On-board picks keep their Confirm and Skip in the effect
-            // modal (OPT-1091); the strip no longer shows them.
-            targetSelectionMode={undefined}
             // The effect modal carries its own "Show prompt" button.
             isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
             onShowPrompt={modalRouting.showPrompt}
@@ -835,7 +1165,52 @@ function BoardLayoutInner({
             cardDb={cardDb}
             top={midTop + MID_ZONE_H / 2}
             sleeveUrls={sleeveUrls}
+            suppressedLookIds={suppressedLookIds}
+            slotOrders={lookOrders}
           />
+
+          {centerPick && !modalRouting.isPromptHidden && (
+            // The board dims behind the cards being picked from.
+            <div
+              aria-hidden="true"
+              data-testid="hidden-pick-scrim"
+              className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
+            />
+          )}
+          {centerPick?.pick.layout === "grid" && (
+            <HiddenZonePickGrid
+              key={centerPick.promptKey}
+              pick={centerPick}
+              cardDb={cardDb}
+              top={midTop + MID_ZONE_H / 2}
+              sleeveUrl={
+                sleeveUrls[centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex]
+              }
+              pilePrefix={boardZonePrefix(
+                centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
+                bottomPlayerIndex
+              )}
+              hidden={modalRouting.isPromptHidden}
+            />
+          )}
+          {centerPick?.pick.layout === "fan" && (
+            <HiddenZonePickFan
+              key={centerPick.promptKey}
+              pick={centerPick}
+              cardDb={cardDb}
+              top={midTop + MID_ZONE_H / 2}
+              sleeveUrl={
+                sleeveUrls[centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex]
+              }
+              pilePrefix={boardZonePrefix(
+                centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
+                bottomPlayerIndex,
+              )}
+              fromLook={!!pickLook}
+              hidden={modalRouting.isPromptHidden}
+              reducedMotion={!!reducedMotion}
+            />
+          )}
 
           {/* Always mounted, so tiles fly home when the row goes away
               (Look at board, or the next prompt) and hand their cards back. */}
@@ -882,7 +1257,7 @@ function BoardLayoutInner({
             canInteract={
               boardInputEnabled &&
               bs.canInteract &&
-              !modalRouting.targetSelectionActive &&
+              !promptLocksBoard &&
               !boardBlocked
             }
             canActivateMain={
@@ -895,7 +1270,7 @@ function BoardLayoutInner({
             canDragCounter={
               boardInputEnabled &&
               bs.canDragCounter &&
-              !modalRouting.targetSelectionActive &&
+              !promptLocksBoard &&
               !boardBlocked
             }
             inBlockStep={blockStepInputEnabled}
@@ -923,7 +1298,7 @@ function BoardLayoutInner({
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
             targetSelectionById={targetSelectionById}
-            onTargetToggle={onTargetToggle}
+            onTargetToggle={handleFieldTargetToggle}
           />
         </div>
       </div>
@@ -947,21 +1322,25 @@ function BoardLayoutInner({
             enableDrag={
               !dndDisabled &&
               !boardBlocked &&
-              !modalRouting.targetSelectionActive &&
+              !promptLocksBoard &&
               (bs.canInteract || bs.canDragCounter)
             }
             counterMode={
               !dndDisabled &&
               !boardBlocked &&
-              !modalRouting.targetSelectionActive &&
+              !promptLocksBoard &&
               bs.canDragCounter
             }
             stageCounterGranted={grantsStageCounter(bottomPlayer, cardDb)}
             availableDon={
               !dndDisabled && bs.canInteract
                 ? (bottomPlayer?.donCostArea.filter((don) => don.state === "ACTIVE").length ?? 0)
-                : undefined
+                : counterStepActive
+                  ? defenderActiveDon
+                  : undefined
             }
+            counterSelectedId={counterStep.selectedCardId}
+            onCounterToggle={counterStep.toggleCard}
             zoneKey={boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "hand")}
             inFlightInstanceIds={
               pendingDrop
@@ -974,17 +1353,45 @@ function BoardLayoutInner({
             departures={playerHandAnim.departures}
             sleeveUrl={bottomPlayer?.sleeveUrl}
             targetSelectionById={
-              composition.bottomOwner === "me" ? targetSelectionById : undefined
+              composition.bottomOwner === "me" ? promptSelectionById : undefined
             }
             onTargetToggle={onTargetToggle}
           />
         </div>
       </div>
 
+      {/* ── Buff and debuff diamonds (OPT-1088): top-left corner ────── */}
+      <EffectDiamonds
+        effects={boardEffects}
+        side={bottomPlayerIndex}
+        viewer={myIndex ?? bottomPlayerIndex}
+        spectator={myIndex === null}
+        player={bottomPlayer ?? null}
+        cardDb={cardDb}
+      />
+
+      {/* ── Match stats (OPT-1073): right-hand corners ──────────────── */}
+      {topPlayer && (
+        <MatchStats
+          player={topPlayer}
+          side="top"
+          owner={composition.topOwner}
+          spectatorSeat={myIndex === null ? topPlayerIndex : null}
+        />
+      )}
+      {bottomPlayer && (
+        <MatchStats
+          player={bottomPlayer}
+          side="bottom"
+          owner={composition.bottomOwner}
+          spectatorSeat={myIndex === null ? bottomPlayerIndex : null}
+        />
+      )}
+
       {interactiveBoardOverlaysEnabled && (
         <>
           {/* ── Effect modal (top center, Prompt Spec §2) ──────────────── */}
-          {effectModalPrompt && (
+          {effectModalOpen && (
             <div
               className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
               style={{ top: boardTop }}
@@ -1001,24 +1408,128 @@ function BoardLayoutInner({
                     transform: "translateX(-50%)",
                   }}
                 >
-                  <BoardEffectModal
-                    key={activePromptId ?? effectModalPrompt.promptType}
-                    prompt={effectModalPrompt}
+                  {effectModalPrompt ? (
+                    <BoardEffectModal
+                      key={activePromptId ?? effectModalPrompt.promptType}
+                      prompt={effectModalPrompt}
+                      cardDb={cardDb}
+                      myIndex={myIndex}
+                      me={me}
+                      opp={opp}
+                      onAction={dispatchBoardAction}
+                      pick={targetPick}
+                      centerStep={
+                        centerPick
+                          ? {
+                              headline: centerPick.headline,
+                              helper: centerPick.helper,
+                              actions: centerPick.buttons,
+                              reset: {
+                                onReset: centerPick.clear,
+                                disabled:
+                                  centerPick.step === "pick" &&
+                                  centerPick.selectedCount === 0,
+                              },
+                            }
+                          : null
+                      }
+                      donPick={stagedDonPick}
+                      donMove={stagedDonMove}
+                      option={optionChoice}
+                      effectRow={effectRow.choice}
+                      hidden={modalRouting.isPromptHidden}
+                      onToggleHidden={
+                        modalRouting.isPromptHidden
+                          ? modalRouting.showPrompt
+                          : modalRouting.hidePrompt
+                      }
+                    />
+                  ) : waitingView ? (
+                    <WaitingEffectModal
+                      key={waitingKey ?? undefined}
+                      view={waitingView}
+                      cardDb={cardDb}
+                      myIndex={myIndex}
+                      hidden={waitingHidden}
+                      onToggleHidden={() =>
+                        setHiddenWaitingKey(waitingHidden ? null : waitingKey)
+                      }
+                    />
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Block Step / Counter Step (Prompt Spec §7) ──────────────── */}
+          {!effectModalPrompt && battleStep && (
+            <div
+              className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+              style={{ top: boardTop }}
+            >
+              <div
+                className="relative shrink-0"
+                style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+              >
+                <div
+                  className="absolute"
+                  style={{
+                    top: EFFECT_MODAL_FIELD_OFFSET_Y,
+                    left: FIELD_W / 2,
+                    transform: "translateX(-50%)",
+                  }}
+                >
+                  <BattleStepModal
+                    key={battleStepKey ?? undefined}
+                    view={battleStep}
                     cardDb={cardDb}
-                    myIndex={myIndex}
-                    me={me}
-                    opp={opp}
-                    onAction={dispatchBoardAction}
-                    pick={targetPick}
-                    donPick={stagedDonPick}
-                    donMove={stagedDonMove}
-                    option={optionChoice}
-                    effectRow={effectRow.choice}
-                    hidden={modalRouting.isPromptHidden}
-                    onToggleHidden={
-                      modalRouting.isPromptHidden
-                        ? modalRouting.showPrompt
-                        : modalRouting.hidePrompt
+                    battleLine={battleLine}
+                    canConfirm={
+                      battleStep.kind === "COUNTER_STEP"
+                        ? counterStepActive && counterStep.canConfirm
+                        : blockStepInputEnabled && !!bs.selectedBlockerId
+                    }
+                    onConfirm={
+                      battleStep.kind === "COUNTER_STEP"
+                        ? () => {
+                            const taken = counterStep.takeAction();
+                            if (!taken) return;
+                            // No card picked: nothing to confirm on the
+                            // board, and the Event's own prompt asks.
+                            if (taken.skippedTarget) {
+                              playCounter(taken.action, { skippedTarget: true });
+                            } else {
+                              handleDropAction(taken.action);
+                            }
+                          }
+                        : declareSelectedBlocker
+                    }
+                    onPass={
+                      (battleStep.kind === "COUNTER_STEP"
+                        ? counterStepActive
+                        : blockStepInputEnabled)
+                        ? () => {
+                            counterStep.reset();
+                            // A Blocker staged before Pass must not carry
+                            // into the next Block Step.
+                            bs.setSelectedBlockerId(null);
+                            dispatchBoardAction({ type: "PASS" });
+                          }
+                        : undefined
+                    }
+                    reset={
+                      battleStep.kind === "COUNTER_STEP" && counterStepActive
+                        ? {
+                            onReset: counterStep.reset,
+                            disabled: !counterStep.hasStaged,
+                          }
+                        : undefined
+                    }
+                    hidden={battleStepHidden}
+                    onToggleHidden={() =>
+                      setHiddenBattleStepKey(
+                        battleStepHidden ? null : battleStepKey
+                      )
                     }
                   />
                 </div>
@@ -1048,6 +1559,7 @@ function BoardLayoutInner({
             me={me}
             opp={opp}
             selectTargetInPlace={modalRouting.targetSelectionActive}
+            centerPickActive={!!centerPick}
             donPickInPlace={modalRouting.donPickActive}
           />
 
@@ -1098,6 +1610,9 @@ function BoardLayoutInner({
 
           <BoardDragOverlay
             activeDrag={drag.activeDrag}
+            counterTag={
+              counterDrag ? counterDragTag(livePreview, counterDrag.instanceId) : null
+            }
             cardDb={cardDb}
             donArtUrl={me?.donArtUrl}
             overlayScale={drag.overlayScale}

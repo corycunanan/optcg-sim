@@ -54,3 +54,94 @@ describe("interruptDrop: full Character area (Prompt Spec §6.7)", () => {
     expect(interruptDrop({ type: "PASS" }, null, cardDb)).toBeNull();
   });
 });
+
+describe("interruptDrop: Counter on a card that is not being attacked (Prompt Spec §7.3)", () => {
+  const db = {
+    ...cardDb,
+    "EV-BUFF": {
+      id: "EV-BUFF",
+      name: "Guard Point",
+      type: "Event",
+      effectText:
+        "[Counter] Up to 1 of your Leader or Character cards gains +3000 power during this battle.",
+    },
+    "EV-KO": {
+      id: "EV-KO",
+      name: "Gum-Gum Pistol",
+      type: "Event",
+      effectText: "[Counter] K.O. up to 1 of your opponent's Characters with a cost of 2 or less.",
+    },
+  } as unknown as CardDb;
+  const battle = {
+    battleId: "b1",
+    attackerInstanceId: "opp",
+    targetInstanceId: "leader",
+    attackerPower: 6000,
+    defenderPower: 5000,
+    counterPowerAdded: 0,
+    blockerActivated: false,
+  };
+  const me = {
+    leader: card("leader", "OP01-010", "LEADER"),
+    characters: [card("c2", "ST01-006", "CHARACTER"), null, null, null, null],
+    hand: [
+      { ...card("h-char", "OP01-025", "HAND"), effectiveCounter: 2000 },
+      card("h-buff", "EV-BUFF", "HAND"),
+      card("h-ko", "EV-KO", "HAND"),
+    ],
+  } as unknown as PlayerState;
+
+  it("asks before giving a Character Counter to another card", () => {
+    const action = {
+      type: "USE_COUNTER",
+      cardInstanceId: "h-char",
+      counterTargetInstanceId: "c2",
+    } as const;
+    expect(interruptDrop(action, me, db, battle)).toEqual({
+      action,
+      cardInstanceId: "h-char",
+      targetInstanceId: "c2",
+      eyebrow: "Battle · Counter Step",
+      question: "Give +2000 to Tony Tony.Chopper? Tony Tony.Chopper is not being attacked.",
+    });
+  });
+
+  it("reads a targeted Counter Event's power from its text", () => {
+    const pending = interruptDrop(
+      { type: "USE_COUNTER_EVENT", cardInstanceId: "h-buff", counterTargetInstanceId: "c2" },
+      me,
+      db,
+      battle,
+    );
+    expect(pending?.question).toBe(
+      "Give +3000 to Tony Tony.Chopper? Tony Tony.Chopper is not being attacked.",
+    );
+  });
+
+  it("sends a Counter on the attacked card, and an untargeted Event, straight through", () => {
+    expect(
+      interruptDrop(
+        { type: "USE_COUNTER", cardInstanceId: "h-char", counterTargetInstanceId: "leader" },
+        me,
+        db,
+        battle,
+      ),
+    ).toBeNull();
+    expect(
+      interruptDrop(
+        { type: "USE_COUNTER_EVENT", cardInstanceId: "h-ko", counterTargetInstanceId: "c2" },
+        me,
+        db,
+        battle,
+      ),
+    ).toBeNull();
+    expect(
+      interruptDrop(
+        { type: "USE_COUNTER", cardInstanceId: "h-char", counterTargetInstanceId: "c2" },
+        me,
+        db,
+        null,
+      ),
+    ).toBeNull();
+  });
+});

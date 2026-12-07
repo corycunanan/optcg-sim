@@ -31,6 +31,7 @@ import {
 } from "./util/validate.js";
 import { configureLogger, log } from "./lib/log.js";
 import { SessionAuthorizer, type SessionParticipantIdentity } from "./session/authorization.js";
+import { openOptionalEffectOnCostPick } from "./session/optional-cost-opening.js";
 import { SessionCoordinator } from "./session/coordinator.js";
 import {
   DurableObjectSessionStorage,
@@ -88,7 +89,7 @@ export class GameSession implements DurableObject {
   /** OPT-366: deterministic priority-roll sequence (test-only). */
   private testPriorityRolls: number[] | null = null;
   private readonly authorizer: SessionAuthorizer;
-  private readonly coordinator = new SessionCoordinator();
+  private readonly coordinator = new SessionCoordinator({ autoPassUnanswerableBattleSteps: true });
   private readonly repository: SessionRepository;
   private readonly rateLimiter = new SessionRateLimiter();
   private readonly spectatorPolicy: SpectatorPolicy;
@@ -647,6 +648,8 @@ export class GameSession implements DurableObject {
 
   // ─── Action handling ───────────────────────────────────────────────────────
 
+  // OPT-1080: an optional effect whose first cost is a pick opens on that pick.
+  private openOnCostPick = (state: GameState, cardDb: Map<string, CardData>) => openOptionalEffectOnCostPick(state, cardDb, { drainPregame: (s) => this.drainPregame(s), advanceStartOfTurn: (s) => this.runStartOfTurnAutoPhases(s) });
   private async handleAction(
     ws: WebSocket,
     playerIndex: 0 | 1,
@@ -657,8 +660,8 @@ export class GameSession implements DurableObject {
     const previousUndoHistory = this.undoHistory;
     const cardDb = this.cardDb;
     // OPT-929: a throw leaves state and history untouched; the sender is told.
-    const attempt = attemptEngineStep(previousState.id, action, () =>
-      this.coordinator.executeAction(previousState, previousUndoHistory, playerIndex, action, cardDb));
+    const attempt = attemptEngineStep(previousState.id, action, () => { const r = this.coordinator.executeAction(previousState, previousUndoHistory, playerIndex, action, cardDb);
+      return r.kind === "applied" ? { ...r, state: this.openOnCostPick(r.state, cardDb) } : r; });
     if (!attempt.ok) return this.rejectAction(ws, action, ENGINE_ERROR_REJECTION);
     const result = attempt.value;
     this.gameState = result.state;
@@ -751,7 +754,9 @@ export class GameSession implements DurableObject {
         drainPregame: (state) => this.drainPregame(state),
         advanceStartOfTurn: (state) => this.runStartOfTurnAutoPhases(state),
       });
-      return { ...resumed, state: this.coordinator.surfaceRevealTrigger(resumed.state, cardDb) };
+      // OPT-1078: an unanswerable Block or Counter Step is passed in this step.
+      const skipped = this.coordinator.passSkippedBattleSteps(this.coordinator.surfaceRevealTrigger(resumed.state, cardDb), cardDb);
+      return { ...resumed, state: this.openOnCostPick(skipped.state, cardDb), ...(skipped.gameOver ? { gameOver: skipped.gameOver } : {}) };
     });
     if (!attempt.ok) return this.rejectAction(ws, action, ENGINE_ERROR_REJECTION);
     const result = attempt.value;
