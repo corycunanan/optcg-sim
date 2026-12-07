@@ -216,8 +216,19 @@ describe("OPT-1079: a prompt is skipped only for a public reason", () => {
   });
 
   it("no auto-resolve line interpolates a card's identity", () => {
+    // Check the detail text each call site actually passes, not the reviewed
+    // pattern: a site can keep its reviewed phrase and still append a name.
+    const texts: string[] = [];
+    for (const file of sourceFiles(join(SRC, "engine"))) {
+      const source = readFileSync(file, "utf8");
+      const pattern = /promptAutoResolvedEvent\(\s*[^)]*?\n\s*((?:`[^`]*`)|(?:"[^"]*"))/g;
+      for (const match of source.matchAll(pattern)) texts.push(match[1]);
+    }
+    expect(texts.length).toBe(AUTO_RESOLVED_SITES.length);
+    for (const text of texts) {
+      expect(text).not.toMatch(/cardId|cardName|\.name\b/);
+    }
     for (const entry of AUTO_RESOLVED_SITES) {
-      expect(entry.detail.source).not.toMatch(/cardId|cardName|\.name/);
       expect(entry.publicReason.length).toBeGreaterThan(0);
     }
   });
