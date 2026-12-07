@@ -853,3 +853,58 @@ describe("BoardEffectModal for an \"Activate an effect?\" row (OPT-1096)", () =>
     expect(picked.clear).toHaveBeenCalled();
   });
 });
+
+describe("WaitingEffectModal (OPT-1092)", () => {
+  it("renders the waiting view read-only: red border, dots, no buttons but Look at board", async () => {
+    const { WaitingEffectModal } = await import("./waiting-effect-modal");
+    const onToggleHidden = vi.fn();
+    const renderer = render(
+      <WaitingEffectModal
+        view={{
+          respondingPlayer: 1,
+          kind: "EFFECT",
+          source: { cardId: "OP01-016", instanceId: "p1-nami", originLabel: "Character effect", controller: 1 },
+          effectText: "[On Play] Draw 1 card.",
+        }}
+        cardDb={cardDb}
+        myIndex={0}
+        hidden={false}
+        onToggleHidden={onToggleHidden}
+      />
+    );
+    const dialog = renderer.root.findByProps({ "data-testid": "effect-modal" });
+    expect(dialog.props["data-waiting"]).toBe("true");
+    expect(dialog.props.className).toContain("border-t-gb-accent-red");
+    expect(
+      renderer.root.findAllByProps({ "data-testid": "effect-modal-waiting-dots" })
+    ).toHaveLength(1);
+    expect(
+      renderer.root.findAllByProps({ "data-testid": "effect-modal-actions" })
+    ).toHaveLength(0);
+    expect(text(renderer)).toContain("Opponent is choosing");
+    expect(text(renderer)).toContain("Opponent's Character effect");
+    const buttons = renderer.root.findAllByType("button");
+    const look = buttons.find((b) => b.props["data-action"] === "look-at-board");
+    expect(look).toBeDefined();
+    act(() => look!.props.onClick());
+    expect(onToggleHidden).toHaveBeenCalledTimes(1);
+  });
+
+  it("a Life Trigger shows only Opponent is deciding", async () => {
+    const { WaitingEffectModal } = await import("./waiting-effect-modal");
+    const renderer = render(
+      <WaitingEffectModal
+        view={{ respondingPlayer: 1, kind: "LIFE_TRIGGER" }}
+        cardDb={cardDb}
+        myIndex={0}
+        hidden={false}
+        onToggleHidden={vi.fn()}
+      />
+    );
+    expect(
+      renderer.root.findAllByProps({ "data-testid": "effect-modal-source" })
+    ).toHaveLength(0);
+    expect(text(renderer)).toContain("Opponent is deciding");
+    expect(text(renderer)).not.toMatch(/Trigger/);
+  });
+});

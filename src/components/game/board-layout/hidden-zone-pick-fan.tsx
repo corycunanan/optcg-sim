@@ -11,7 +11,11 @@ import { AnimatePresence, motion } from "motion/react";
 import type { CardDb } from "@shared/game-types";
 import { useZonePosition } from "@/contexts/zone-position-context";
 import { fanSlotPoses, type FanSlotPose } from "@/lib/game/deck-look";
-import { HIDDEN_PICK_FAN_MAX, type HiddenZone } from "@/lib/game/hidden-zone-pick";
+import {
+  HIDDEN_PICK_FAN_MAX,
+  pickCardZoneKey,
+  type HiddenZone,
+} from "@/lib/game/hidden-zone-pick";
 import { cardEligibleLift, cardTransitions, pickIneligibleOpacity } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Card } from "../card";
@@ -201,6 +205,7 @@ export function PickFanCard({
   onToggle,
   onKeyDown,
   onPointerDown,
+  labelFor = "all",
 }: {
   slot: HiddenPickSlot;
   cardDb: CardDb;
@@ -215,8 +220,31 @@ export function PickFanCard({
   onToggle: () => void;
   onKeyDown?: (event: React.KeyboardEvent<HTMLElement>) => boolean;
   onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void;
+  /** Which cards show their label: every card (fan), or only those that
+   *  cannot be picked (grid, Prompt Spec §6.2). */
+  labelFor?: "all" | "ineligible";
 }) {
   const descriptionId = useId();
+  const zonePos = useZonePosition();
+  const instanceId = slot.card.instanceId;
+  // A card picked from the trash leaves from where it was shown (OPT-1097):
+  // the registry keeps its box after the pick closes. Only a staged trash
+  // pick registers, so no other card's later move starts here.
+  const registers = slot.state === "selected" && slot.card.zone === "TRASH";
+  const registerRef = useCallback(
+    (node: HTMLButtonElement | null) => {
+      if (!registers) return;
+      const key = pickCardZoneKey(instanceId);
+      if (node) {
+        zonePos.register(key, node);
+        zonePos.registerCard(instanceId, key);
+      } else {
+        zonePos.unregister(key);
+        zonePos.unregisterCard(instanceId);
+      }
+    },
+    [instanceId, registers, zonePos]
+  );
   const { card, state } = slot;
   const faceUp = !slot.faceDown && card.cardId !== "hidden";
   const name = faceUp ? (cardDb[card.cardId]?.name ?? card.cardId) : "Face-down card";
@@ -247,6 +275,7 @@ export function PickFanCard({
       transition={{ duration: 0.15, ease: "easeOut" }}
     >
       <button
+        ref={registerRef}
         type="button"
         data-testid="hidden-pick-card"
         data-pick-state={orderStep ? (kept ? "kept" : "order") : state}
@@ -263,7 +292,8 @@ export function PickFanCard({
         }}
         onPointerDown={reorderable ? onPointerDown : undefined}
         className={cn(
-          "rounded-card pointer-events-auto relative block h-full w-full touch-none border-0 bg-transparent p-0 select-none focus-visible:ring-4 focus-visible:ring-gb-signal-eligible focus-visible:outline-none",
+          "rounded-card pointer-events-auto relative block h-full w-full border-0 bg-transparent p-0 select-none focus-visible:ring-4 focus-visible:ring-gb-signal-eligible focus-visible:outline-none",
+          orderStep ? "touch-none" : "touch-pan-y",
           ineligible && "cursor-default grayscale",
           eligible && "cursor-pointer",
           !orderStep && selected && "cursor-pointer",
@@ -291,7 +321,9 @@ export function PickFanCard({
           </span>
         )}
       </button>
-      {slot.label && !orderStep && (
+      {slot.label &&
+        !orderStep &&
+        (labelFor === "all" || state === "ineligible") && (
         <span
           aria-hidden="true"
           data-testid="hidden-pick-label"

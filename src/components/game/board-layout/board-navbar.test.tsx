@@ -69,15 +69,11 @@ describe("BoardNavbar accessibility", () => {
     expect(root.findByType("nav").props["aria-label"]).toBe(
       "Game board status and controls"
     );
+    // Turn and phase moved to the middle strip's turn bar (OPT-1070).
     expect(
-      root.findByProps({ role: "group", "aria-label": "Turn and phase status" })
-    ).toBeDefined();
-    expect(srOnlySpanText(root)).toEqual([
-      "Turn 3",
-      "Your Turn",
-      "Current phase: MAIN",
-      "You are Player 1",
-    ]);
+      root.findAllByProps({ role: "group", "aria-label": "Turn and phase status" })
+    ).toHaveLength(0);
+    expect(srOnlySpanText(root)).toEqual(["You are Player 1"]);
 
     const connection = root.findByProps({
       role: "status",
@@ -126,7 +122,6 @@ describe("BoardNavbar accessibility", () => {
       ]
     ).toBe("false");
     expect(announcementText(root)).toBe("Turn 3. Watching. MAIN");
-    expect(srOnlySpanText(root)).toContain("Watching");
     expect(
       root.findByProps({ "aria-label": "Game menu" }).props["data-spectator"]
     ).toBe("true");

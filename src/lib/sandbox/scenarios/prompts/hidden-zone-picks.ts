@@ -168,3 +168,94 @@ export const trashPickScenario: Scenario = {
     hint: "Pick up to one eligible card from the trash",
   },
 };
+
+// OPT-1097: picks of more than 7 cards open in the scrolling grid.
+
+const BIG_TRASH_IDS = [
+  "OP01-025", "OP01-030", "OP05-010", "OP09-060", "P-028", "OP11-003", "OP01-010",
+  "ST01-006", "OP02-060", "OP03-052", "OP01-036", "OP02-033", "OP01-030", "OP09-025",
+];
+const BIG_TRASH: CardInstance[] = BIG_TRASH_IDS.map((cardId, i) =>
+  makeCard({ instanceId: `p0-trash-big-${i}`, cardId, zone: "TRASH", controller: 0 }),
+);
+// Characters with a cost of 4 or less.
+const BIG_TRASH_VALID = BIG_TRASH.filter((card) =>
+  ["OP01-025", "OP05-010", "P-028", "OP01-010", "ST01-006", "OP02-060", "OP03-052", "OP01-036", "OP02-033", "OP09-025"].includes(card.cardId),
+).map((card) => card.instanceId);
+
+export const trashGridPickScenario: Scenario = {
+  id: "trash-grid-pick",
+  title: "Pick from a large trash (grid)",
+  category: "prompts",
+  description:
+    "Add up to 1 Character with a cost of 4 or less from a 14-card trash. Over 7 cards, the trash opens as a grid: 8 per row, newest first, type filters and a count of eligible cards.",
+  inputMode: "interactive",
+  cardsUsed: [...new Set(["OP01-001", "OP01-060", ...BIG_TRASH_IDS])],
+  initialState: baseState(BIG_TRASH),
+  script: [
+    {
+      type: "prompt",
+      prompt: {
+        promptType: "SELECT_TARGET",
+        cards: BIG_TRASH,
+        validTargets: BIG_TRASH_VALID,
+        sourceCard: { cardId: "OP01-001", instanceId: "p0-leader" },
+        effectDescription:
+          "Add up to 1 Character card with a cost of 4 or less from your trash to your hand.",
+        instruction: "Add up to 1 Character with a cost of 4 or less to your hand.",
+        countMin: 0,
+        countMax: 1,
+        ctaLabel: "Confirm",
+      },
+    },
+  ],
+  expectedResponse: {
+    allowedActionTypes: ["SELECT_TARGET"],
+    predicate: (action) =>
+      action.type === "SELECT_TARGET" &&
+      action.selectedInstanceIds.every((id) => BIG_TRASH_VALID.includes(id)),
+    hint: "Pick up to one eligible card from the grid",
+  },
+};
+
+const DECK_SEARCH_IDS = [
+  "OP01-025", "OP05-010", "P-028", "OP11-003", "OP01-010", "ST01-006", "OP02-060",
+  "OP03-052", "OP01-036", "OP02-033", "OP09-025", "OP01-030", "OP09-060",
+];
+const DECK_SEARCH: CardInstance[] = DECK_SEARCH_IDS.map((cardId, i) =>
+  makeCard({ instanceId: `p0-search-${i}`, cardId, zone: "DECK", controller: 0 }),
+);
+
+export const deckSearchGridScenario: Scenario = {
+  id: "deck-search-grid",
+  title: "Search the whole deck (grid)",
+  category: "prompts",
+  description:
+    "Search your deck for up to 1 card and add it to your hand. The deck grid is sorted by card type, then cost, never in deck order; the rest rejoin the deck, so there is no order step.",
+  inputMode: "interactive",
+  cardsUsed: ["OP01-001", "OP01-060", ...DECK_SEARCH_IDS],
+  initialState: baseState(),
+  script: [
+    {
+      type: "prompt",
+      prompt: {
+        promptType: "ARRANGE_TOP_CARDS",
+        cards: DECK_SEARCH,
+        sourceCard: { cardId: "OP01-001", instanceId: "p0-leader" },
+        actionLabel: "Search Deck",
+        effectDescription:
+          "Search your deck for up to 1 card and add it to your hand. Then, shuffle your deck.",
+        canSendToBottom: true,
+        restDestination: "BOTTOM",
+        validTargets: DECK_SEARCH.map((card) => card.instanceId),
+        maxKeep: 1,
+        restOrderMatters: false,
+      },
+    },
+  ],
+  expectedResponse: {
+    allowedActionTypes: ["ARRANGE_TOP_CARDS"],
+    predicate: (action) => action.type === "ARRANGE_TOP_CARDS",
+    hint: "Pick up to one card from the deck grid",
+  },
+};
