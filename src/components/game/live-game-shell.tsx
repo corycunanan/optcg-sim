@@ -394,7 +394,10 @@ function GameSessionView({
     eventLog: game.gameState.eventLog,
     activeEffects: game.gameState.activeEffects,
     prohibitions: game.gameState.prohibitions,
+    boardEffects: game.gameState.boardEffects,
+    battlePreview: game.gameState.battlePreview ?? null,
     effectAvailability: game.gameState.effectAvailability,
+    waitingPrompt: game.gameState.waitingPrompt ?? null,
     activePrompt,
     activePromptId,
     matchClosed: game.matchClosed,
@@ -649,6 +652,7 @@ function GameSessionView({
         currentUserId={game.me?.playerId ?? null}
         opponentUserId={game.opp?.playerId ?? null}
         gameStartedAtMs={gameStartedAtMs}
+        players={game.gameState.players}
         enterReserved={Boolean(activePrompt)}
       />
     </GameErrorBoundary>

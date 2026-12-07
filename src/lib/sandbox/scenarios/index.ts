@@ -44,11 +44,16 @@ import { donReturnToDonDeckScenario } from "./movement/don-return-to-don-deck";
 import { givenDonLayoutScenario } from "./movement/given-don-layout";
 import { playCharacterRestedScenario } from "./playground/play-character-rested";
 import { playCharacterScenario } from "./playground/play-character";
+import { defendAttackScenario } from "./playground/defend-attack";
 import { playCharacterFullAreaScenario } from "./playground/play-character-full-area";
 import { playEventTransformScenario } from "./playground/play-event-transform";
 import { arrangeTopFourScenario } from "./prompts/arrange-top-4";
 import { donIdentityFixedScenario, donIdentityVariableScenario, donIdentityLongLabelsScenario, donIdentityDuplicateHostsScenario, donIdentityDuplicateFallbackScenario } from "./prompts/don-identity-return";
 import { optionalEffectScenario } from "./prompts/optional-effect";
+import {
+  waitingLifeTriggerScenario,
+  waitingOpponentEffectScenario,
+} from "./prompts/waiting-prompt";
 import { playerChoiceThreeOptionsScenario } from "./prompts/player-choice-3-options";
 import { revealTriggerScenario } from "./prompts/reveal-trigger";
 import {
@@ -60,11 +65,24 @@ import {
   playerChoiceChooseOneScenario,
 } from "./prompts/player-choice-options";
 import { activateEffectRowScenario } from "./prompts/activate-effect-row";
-import { selectTargetScenario } from "./prompts/select-target";
+import {
+  selectTargetScenario,
+  selectTargetTotalScenario,
+} from "./prompts/select-target";
+import {
+  deckSearchGridScenario,
+  handOrTrashPickScenario,
+  deckAndTrashPickScenario,
+  blindHandPickScenario,
+  lookTopFivePickScenario,
+  trashGridPickScenario,
+  trashPickScenario,
+} from "./prompts/hidden-zone-picks";
 
 export const scenarios: Scenario[] = [
   playCharacterScenario,
   playCharacterRestedScenario,
+  defendAttackScenario,
   playCharacterFullAreaScenario,
   playEventTransformScenario,
   drawOneScenario,
@@ -103,6 +121,14 @@ export const scenarios: Scenario[] = [
   publicRevealSpotlightScenario,
   waitingRevealSpotlightScenario,
   selectTargetScenario,
+  lookTopFivePickScenario,
+  trashPickScenario,
+  trashGridPickScenario,
+  deckSearchGridScenario,
+  handOrTrashPickScenario,
+  deckAndTrashPickScenario,
+  selectTargetTotalScenario,
+  blindHandPickScenario,
   arrangeTopFourScenario,
   playerChoiceThreeOptionsScenario,
   playerChoiceTopBottomScenario,
@@ -116,6 +142,8 @@ export const scenarios: Scenario[] = [
   donIdentityDuplicateHostsScenario,
   donIdentityDuplicateFallbackScenario,
   optionalEffectScenario,
+  waitingOpponentEffectScenario,
+  waitingLifeTriggerScenario,
   revealTriggerScenario,
 ];
 

@@ -29,6 +29,8 @@ interface BoardModalsProps {
   me: PlayerState | null;
   opp: PlayerState | null;
   selectTargetInPlace?: boolean;
+  /** A hidden-zone pick answers in the board center (OPT-1093). */
+  centerPickActive?: boolean;
   /** A DON!! PLAYER_CHOICE is answered on the board (Prompt Spec §8). */
   donPickInPlace?: boolean;
 }
@@ -45,6 +47,7 @@ export function BoardModals({
   me,
   opp,
   selectTargetInPlace = false,
+  centerPickActive = false,
   donPickInPlace = false,
 }: BoardModalsProps) {
   const handleZonePreviewOpenChange = useCallback(
@@ -58,6 +61,7 @@ export function BoardModals({
     <>
       {/* ── Interruption Modals ─────────────────────────────────────── */}
       {activePrompt?.promptType === "ARRANGE_TOP_CARDS" &&
+        !centerPickActive &&
         activePrompt.cards.length > 0 && (
           <ArrangeTopCardsModal
             key={
@@ -82,6 +86,7 @@ export function BoardModals({
 
       {activePrompt?.promptType === "SELECT_TARGET" &&
         !selectTargetInPlace &&
+        !centerPickActive &&
         activePrompt.cards.length > 0 && (
           <SelectTargetModal
             key={selectTargetPromptKey(activePrompt)}
@@ -97,6 +102,7 @@ export function BoardModals({
             uniquenessConstraint={activePrompt.uniquenessConstraint}
             namedDistribution={activePrompt.namedDistribution}
             dualTargets={activePrompt.dualTargets}
+            skipDeclinesEffect={activePrompt.skipDeclinesEffect}
             cardDb={cardDb}
             isHidden={isPromptHidden}
             onHide={onHide}
@@ -122,7 +128,9 @@ export function BoardModals({
             choices={activePrompt.choices}
             donReturn={activePrompt.donReturn}
             donIdentityReturn={activePrompt.donIdentityReturn}
-            confirmOrSkip={activePrompt.confirmOrSkip}
+            confirmOrSkip={
+              activePrompt.confirmOrSkip || activePrompt.skipDeclinesEffect
+            }
             cardDb={cardDb}
             isHidden={isPromptHidden}
             onHide={onHide}

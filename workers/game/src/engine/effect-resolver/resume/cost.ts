@@ -475,6 +475,30 @@ function handleAwaitingCostSelectionCore(
     return { kind: "waiting", state, events: [], resolved: false };
   }
   const { sourceCardInstanceId, controller } = topFrame;
+  // OPT-1080 (PROMPT-SPEC §4, §6.4): this cost prompt opened the optional
+  // effect, so Skip on it declines the effect — the same outcome as declining
+  // the old "Use this effect?" step, including rule 10-2-13: the [Once Per
+  // Turn] is not used up unless the block is authored lock_on_decline. The
+  // staged payment was already rolled back before the prompt suspended, so
+  // nothing has to be undone here.
+  if (
+    topFrame.costDeclineAbandonsEffect &&
+    (action.type === "PASS" ||
+      (action.type === "PLAYER_CHOICE" && action.choiceId === "skip"))
+  ) {
+    const declinedBlock = topFrame.effectBlock;
+    let declined = withdrawUnactivatedTrashMain(popFrame(state), topFrame);
+    if (declinedBlock.flags?.lock_on_decline) {
+      declined = markOncePerTurnUsed(declined, declinedBlock.id, sourceCardInstanceId);
+    }
+    return abandonedResume(services.reportTriggers(
+      declined,
+      topFrame.pendingTriggers,
+      cardDb,
+      [],
+      topFrame.triggerOrderingGroup,
+    ));
+  }
   const cost = topFrame.costs[topFrame.currentCostIndex];
   // Reader-first identity-plan choices use the existing cost frame. The
   // encoded choice must be bound to that frame, then follows the same exact

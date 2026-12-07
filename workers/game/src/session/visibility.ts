@@ -21,6 +21,9 @@ import {
   isProhibitionOverridden,
 } from "../engine/prohibitions.js";
 import { getEffectiveCounterValue } from "../engine/counter-value.js";
+import { buildBoardEffectSummaries } from "../engine/board-effects.js";
+import { buildWaitingPromptView } from "../engine/waiting-prompt.js";
+import { buildBattlePreview } from "../engine/battle-preview.js";
 import {
   filterStateForPlayer,
   obfuscatePlayersDecksAndFaceDownLife,
@@ -339,6 +342,21 @@ function withVisibleFieldPower(
   };
 }
 
+/**
+ * Attach the board's buff and debuff list (OPT-1074). Derived last, from the
+ * fully filtered view, so it can never name a card the view hides.
+ */
+function withBoardEffects(
+  visible: GameState,
+  authoritative: GameState,
+  cardDb: Map<string, CardData>,
+): GameState {
+  return {
+    ...visible,
+    boardEffects: buildBoardEffectSummaries(visible, authoritative, cardDb),
+  };
+}
+
 /** Build the only state representation allowed to cross the socket boundary. */
 export function visibleStateForPlayer(
   state: GameState,
@@ -369,11 +387,21 @@ export function visibleStateForPlayer(
         : card;
     }),
   };
-  return withVisibleFieldPower(
-    withResolvedFieldEffectTargets({ ...visible, players }, state, cardDb),
-    state,
-    cardDb,
-  );
+  const waitingPrompt = buildWaitingPromptView(state, playerIndex, cardDb);
+  const battlePreview = buildBattlePreview(state, playerIndex, cardDb);
+  return {
+    ...withBoardEffects(
+      withVisibleFieldPower(
+        withResolvedFieldEffectTargets({ ...visible, players }, state, cardDb),
+        state,
+        cardDb,
+      ),
+      state,
+      cardDb,
+    ),
+    ...(waitingPrompt ? { waitingPrompt } : {}),
+    ...(battlePreview ? { battlePreview } : {}),
+  };
 }
 
 /**
@@ -404,12 +432,16 @@ export function visibleStateForSpectator(
   const playerZeroView = filterStateForPlayer(stripped, 0);
   const playerOneView = filterStateForPlayer(stripped, 1);
 
-  return withVisibleFieldPower(
-    withResolvedFieldEffectTargets(
-      mergePlayerViewsForSpectator(
-        stripped,
-        playerZeroView,
-        playerOneView,
+  return withBoardEffects(
+    withVisibleFieldPower(
+      withResolvedFieldEffectTargets(
+        mergePlayerViewsForSpectator(
+          stripped,
+          playerZeroView,
+          playerOneView,
+        ),
+        state,
+        cardDb,
       ),
       state,
       cardDb,
@@ -521,7 +553,12 @@ export function mergePlayerViewsForSpectator(
     endReasonCode: stripped.endReasonCode,
     engineActionCount: stripped.engineActionCount,
   } satisfies GameState & Record<
-    keyof Omit<GameState, "effectAvailability" | "pendingEventActivationEvents" | "schemaVersion" | "costSemanticsVersion" | "fieldTrashSemanticsVersion">,
+    // `boardEffects` (OPT-1074) is derived from this merged view by
+    // withBoardEffects after it returns, like effectAvailability at broadcast
+    // time. `waitingPrompt` (OPT-1076) and `battlePreview` (OPT-1077) are
+    // per-seat fields: a spectator waits on nobody, holds no hand, and reads
+    // the merged observer prompt instead.
+    keyof Omit<GameState, "effectAvailability" | "boardEffects" | "waitingPrompt" | "battlePreview" | "pendingEventActivationEvents" | "schemaVersion" | "costSemanticsVersion" | "fieldTrashSemanticsVersion">,
     unknown
   >;
 }

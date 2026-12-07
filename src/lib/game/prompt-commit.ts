@@ -18,7 +18,10 @@ export type PromptButtonWord =
   | "Skip"
   | "Pass"
   | "Back"
-  | "Add to hand";
+  | "Add to hand"
+  /** Where the rest of a look goes (Prompt Spec §6.6): commits on click. */
+  | "Top"
+  | "Bottom";
 
 /** Reset clears a staged selection. It sits outside the modal, under
  * "Look at board", so it is not one of the modal's button words. */
@@ -199,6 +202,26 @@ export function enterConfirms(
   // falls back to toggling the card when Confirm is disabled.
   if (owner && !owner.matches(PICK_TARGET)) return false;
   return true;
+}
+
+/** Elements where the player is typing (chat): a prompt never takes focus
+ * from them (OPT-1114). */
+export const TEXT_ENTRY =
+  "input, textarea, select, [contenteditable=''], [contenteditable='true']";
+
+export function isTextEntry(element: Element | null | undefined): boolean {
+  return !!element && typeof element.closest === "function"
+    ? !!element.closest(TEXT_ENTRY)
+    : false;
+}
+
+/** What a screen reader hears once when a prompt opens: "Character effect,
+ * Cost: Choose up to 1 of your opponent's Characters". */
+export function promptAnnouncement(
+  origin: { label: string; cost: boolean },
+  headline: string
+): string {
+  return `${origin.label}${origin.cost ? ", Cost" : ""}: ${headline}`;
 }
 
 /** Prompt types the player answers by dragging on the board, so the drag
