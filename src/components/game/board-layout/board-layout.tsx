@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type {
   ActiveEffect,
   ActiveProhibition,
@@ -88,6 +88,14 @@ import { useBoardModalRouting } from "./use-board-modal-routing";
 import { mergeDonCountAdjustments } from "./don-count-adjustments";
 import { BoardEffectModal } from "../effect-modal/board-effect-modal";
 import { usesEffectModal } from "@/lib/game/effect-modal";
+import { interruptDrop, type PendingDrop } from "@/lib/game/interruption-drop";
+import {
+  HeldDropCard,
+  InterruptionDialog,
+  placeHeldCard,
+  type HeldCardPlace,
+} from "./interruption-dialog";
+import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 
 // Transient pulse hooks intentionally produce no pulses under reduced motion,
 // but their empty collections can be recreated on a parent render. Reuse one
@@ -335,7 +343,7 @@ function BoardLayoutInner({
           clear: donMove.clear,
         }
       : null;
-  const targetSelectionById = modalRouting.isPromptHidden
+  const promptSelectionById = modalRouting.isPromptHidden
     ? undefined
     : donMoveActive
       ? donMove.model?.byId
@@ -370,6 +378,75 @@ function BoardLayoutInner({
     [dropDonMove],
   );
 
+  // A drop the interruption dialog holds until the player answers it
+  // (Prompt Spec §2): the card hovers over its target and nothing is sent.
+  const [heldDrop, setPendingDrop] = useState<
+    (PendingDrop & { place: HeldCardPlace | null }) | null
+  >(null);
+  const boardRootRef = useRef<HTMLDivElement>(null);
+  const dropQuestionsOpen = boardInputEnabled && !boardBlocked && !boardPrompt;
+  const handleDropAction = useCallback(
+    (action: GameAction) => {
+      const pending = interruptDrop(action, me, cardDb);
+      if (!pending) {
+        dispatchBoardAction(action);
+        return;
+      }
+      // Nothing to ask while a prompt holds the board: the server would
+      // refuse the play anyway, and a stored drop would pop up later.
+      if (!dropQuestionsOpen) return;
+      const zone = zoneRegistry.getCardZone(pending.targetInstanceId);
+      const place = placeHeldCard(
+        zone ? zoneRegistry.getRect(zone) : null,
+        boardRootRef.current?.getBoundingClientRect() ?? null,
+        outerScale,
+        computeBoardScaling(viewport).boardScale,
+      );
+      setPendingDrop({ ...pending, place });
+    },
+    [
+      me,
+      cardDb,
+      dispatchBoardAction,
+      zoneRegistry,
+      outerScale,
+      viewport,
+      dropQuestionsOpen,
+    ],
+  );
+  // The board moved on under the dialog (the card left the hand, the target
+  // left the field, a prompt or the opponent took over): drop the question.
+  const pendingDrop =
+    heldDrop &&
+    dropQuestionsOpen &&
+    interruptDrop(heldDrop.action, me, cardDb)?.targetInstanceId ===
+      heldDrop.targetInstanceId
+      ? heldDrop
+      : null;
+  const confirmPendingDrop = useCallback(() => {
+    if (!pendingDrop) return;
+    setPendingDrop(null);
+    dispatchBoardAction(pendingDrop.action);
+  }, [pendingDrop, dispatchBoardAction]);
+  const cancelPendingDrop = useCallback(() => setPendingDrop(null), []);
+  // Once the board moves on, the held drop is gone for good: it must not
+  // come back when the prompt that hid it closes.
+  if (heldDrop && !pendingDrop) setPendingDrop(null);
+  const pendingDropCard = pendingDrop
+    ? (me?.hand.find((card) => card.instanceId === pendingDrop.cardInstanceId) ?? null)
+    : null;
+  // The held drop's target wears the selected ring while the dialog asks.
+  const targetSelectionById = useMemo(() => {
+    if (!pendingDrop) return promptSelectionById;
+    const byId = new Map<string, TargetCardSelectionState>(promptSelectionById);
+    byId.set(pendingDrop.targetInstanceId, {
+      selected: true,
+      eligible: false,
+      disabledReason: null,
+    });
+    return byId;
+  }, [pendingDrop, promptSelectionById]);
+
   /* ── Derived state from extracted hooks ───────────────────────────── */
 
   const { boardScale, boardTop, playerHandTop } = computeBoardScaling(viewport);
@@ -391,7 +468,7 @@ function BoardLayoutInner({
   const drag = useBoardDragState({
     cardDb,
     battle: bs.battle,
-    onAction: dispatchBoardAction,
+    onAction: handleDropAction,
     onRedistributeDrop,
     onHandReorder: reorderPlayerHand,
     // A prompt response by drag (OPT-1107) is still a response, so it works
@@ -401,7 +478,8 @@ function BoardLayoutInner({
       modalRouting.targetSelectionActive ||
       modalRouting.donPickActive ||
       (donMoveActive && !donMoveDragEnabled) ||
-      boardBlocked,
+      boardBlocked ||
+      !!pendingDrop,
     boardScale,
     outerScale,
   });
@@ -630,7 +708,7 @@ function BoardLayoutInner({
       onDragEnd={drag.handleDragEnd}
       onDragCancel={drag.handleDragCancel}
     >
-    <div className="relative h-full w-full overflow-hidden bg-gb-board">
+    <div ref={boardRootRef} className="relative h-full w-full overflow-hidden bg-gb-board">
       {/* ── Navbar ──────────────────────────────────────────────────── */}
       <BoardNavbar
         turnNumber={turn?.number ?? null}
@@ -885,7 +963,14 @@ function BoardLayoutInner({
                 : undefined
             }
             zoneKey={boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "hand")}
-            inFlightInstanceIds={playerHandAnim.inFlightInstanceIds}
+            inFlightInstanceIds={
+              pendingDrop
+                ? new Set([
+                    ...(playerHandAnim.inFlightInstanceIds ?? []),
+                    pendingDrop.cardInstanceId,
+                  ])
+                : playerHandAnim.inFlightInstanceIds
+            }
             departures={playerHandAnim.departures}
             sleeveUrl={bottomPlayer?.sleeveUrl}
             targetSelectionById={
@@ -965,6 +1050,51 @@ function BoardLayoutInner({
             selectTargetInPlace={modalRouting.targetSelectionActive}
             donPickInPlace={modalRouting.donPickActive}
           />
+
+          {pendingDrop && (
+            <>
+              {/* Blocks the board while the interruption dialog asks. */}
+              <div
+                aria-hidden="true"
+                data-testid="interruption-scrim"
+                className="bg-gb-board-dark/40 pointer-events-auto absolute inset-0 z-40"
+              />
+              <div
+                className="pointer-events-none absolute inset-x-0 z-50 flex justify-center"
+                style={{ top: boardTop }}
+              >
+                <div
+                  className="relative shrink-0"
+                  style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+                >
+                  <div
+                    className="absolute"
+                    style={{
+                      top: midTop,
+                      left: FIELD_W / 2,
+                      transform: "translate(-50%, -100%)",
+                    }}
+                  >
+                    <InterruptionDialog
+                      key={`${pendingDrop.cardInstanceId}:${pendingDrop.targetInstanceId}`}
+                      eyebrow={pendingDrop.eyebrow}
+                      question={pendingDrop.question}
+                      onConfirm={confirmPendingDrop}
+                      onBack={cancelPendingDrop}
+                    />
+                  </div>
+                </div>
+              </div>
+              {pendingDropCard && pendingDrop.place && (
+                <HeldDropCard
+                  card={pendingDropCard}
+                  cardDb={cardDb}
+                  place={pendingDrop.place}
+                  boardScale={boardScale}
+                />
+              )}
+            </>
+          )}
 
           <BoardDragOverlay
             activeDrag={drag.activeDrag}
