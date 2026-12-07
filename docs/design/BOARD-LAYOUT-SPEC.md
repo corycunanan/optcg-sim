@@ -10,7 +10,7 @@ Reference mock: [Board layout iteration](https://claude.ai/artifact/CTZcqstPcgwM
 
 - Use prod's `computeBoardScaling` at 1920×1080. The field scales **1.269×**, its top sits at **y 180** (stage px), the opponent's hand strip spans **y 0–150**, and the player's hand spans **y 910–1060**. That leaves 30px between each hand and the field. The old mocks used 1.12× with the field at y 269, which left too much space under the opponent's hand.
 - Row spacing (vertical) is unchanged from prod: rows 112 tall, `ROW_GAP` 20, `MID_ZONE_H` 64.
-- The top-center effect modal sits just under the navbar (board y 92 in the mock), not at board y 6.
+- The top-center effect modal sits just under the navbar (board y 88; see the Prompt Spec §2), not at board y 6.
 
 ## 2. Horizontal spacing (wider than prod)
 
@@ -32,7 +32,7 @@ Reference mock: [Board layout iteration](https://claude.ai/artifact/CTZcqstPcgwM
 
 ## 5. Cost area
 
-- **Active DON!!** are packed from the left edge of the cost area, and **rested DON!!** from the right edge. The opponent is mirrored (active right, rested left). Resting a DON!! slides it to the rested group.
+- **Active DON!!** are packed from the left edge of the cost area, and **rested DON!!** from the right edge. The opponent is mirrored (active right, rested left). Resting a DON!! slides it to the rested group. A DON!! added by an effect joins the group that matches its state, so one added rested lands on the rested side.
 
 ## 6. Count badges
 
@@ -52,6 +52,7 @@ Reference mock: [Board layout iteration](https://claude.ai/artifact/CTZcqstPcgwM
 - One column per player in their own corner: the **opponent's at top right**, **yours at bottom right**. No header label.
 - Rows, each an icon plus a number: **Life, cards in hand, trash, deck, active DON!!**. "DON!! on the field" was removed.
 - Live counts: a number that changes flashes gold, and Life at 1 or 0 turns red.
+- The trash number stays at the true total while trash cards are laid out in a pick fan or grid. The badge on the pile may show what is left on the pile.
 
 ## 9. Event log and chat (bottom-left corner)
 

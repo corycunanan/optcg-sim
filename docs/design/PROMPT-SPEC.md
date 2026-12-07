@@ -1,6 +1,6 @@
 # OPTCG Simulator — Prompt Spec
 
-_Created 2026-12-06. Decisions by Cory, 2026-11-29 to 2026-12-06. Last checked against the design threads 2026-12-06._
+_Created 2026-12-06. Decisions by Cory, 2026-11-29 to 2026-12-06. Last checked against the design threads 2026-12-06. The [consolidated mock](https://claude.ai/artifact/JjY8PFaDf4ztn5ccTM9Hnc) of every prompt was approved by Cory on 2026-12-06._
 
 This is the single source of truth for every prompt a player answers during a game: effect targets, costs, choices, Life Triggers, the Block Step, the Counter Step and DON!! picks. It describes the **target design**. Most of it is not built yet; "Today on main" at the end says what the code does now.
 
@@ -19,13 +19,13 @@ Where another document disagrees with this one, this one wins. See "What this re
 
 - **Frame.** All sizes in this document and in new design work use the board's 1920 × 1080 design frame (`ScaledBoard`). The modal is part of the scaled board, so it scales with it and follows the inside-board floor: `text-base` (16px) for labels, `text-lg` (18px) for body text, `ring-4` focus (`BRANDING-GUIDELINES.md` §13).
 - **Position and size** (settled in the [consolidated mock](https://claude.ai/artifact/JjY8PFaDf4ztn5ccTM9Hnc), Cory, 2026-12-06). Top center, centered on the field, where the opponent's hand strip sits; the strip is hidden while a prompt is open. The top is at board y 88, just under the navbar. The width is a fixed 860 board px in every state. Values here are board px in the 1920 frame.
-- **Compact at rest.** The modal shows the source line, the headline and the helper line, with the source card art at 52 px an 8 px gap between the source line and the headline, and an 8 px gap between the headline (or the effect text, when it is open) and the helper line. The full effect text opens on hover or focus; a small info icon after the source line hints at it. Opening the text makes the modal taller, never wider.
+- **Compact at rest.** The modal shows the source line, the headline and the helper line, with the source card art at 52 × 73, an 8 px gap between the source line and the headline, and an 8 px gap between the headline (or the effect text, when it is open) and the helper line. The full effect text opens on hover or focus; a small info icon after the source line hints at it. Opening the text makes the modal taller, never wider. The waiting view (§10) follows the same rule.
 - **Overlap.** Most prompts end at or just into the top of the opponent's back row. Two-line headlines and number rows overlap it slightly, and the opened effect text overlaps it more. The Hide button is the answer to that; the modal does not move or shrink by itself.
 - **Canvas values.** The older design canvases were drawn on a 1440-wide frame and are visual reference only. The sizes above replace them.
 - **Turn bar.** There is no top banner. Whose turn it is, the phase and the turn number sit in the full-width middle strip: whose-turn switch on the left, phase in the center, turn number on the right (Cory, 2026-12-03; OPT-1070).
 - **Opponent's hand count.** The hand strip is hidden while the modal is open; the count stays readable in the match stats corner ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §8).
 
-**Reset.** On prompts that stage a selection, the Reset button (§4) sits under the Hide button, outside the modal, with a reset icon. Both follow the modal's right edge, 12 px out.
+**Reset.** On prompts that stage a selection, the Reset button (§4) sits under the Hide button, outside the modal, with a reset icon. Both follow the modal's right edge, 12 px out: Hide at board y 88, level with the modal's top, and Reset at y 136.
 
 **Interruption dialog.** A small dialog in the center of the board that asks the player to confirm a drop they just made, with one question and Confirm + Back. It is used in exactly two places: a Counter dropped on a card that is not being attacked (§7.3) and a card dropped onto a Character when the Character area is full (§6.7). The dropped card hovers over its target until the player answers.
 
