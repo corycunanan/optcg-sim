@@ -589,6 +589,10 @@ export interface EffectStackFrame {
   costArrangeStage?: boolean;
   // Hand identity locked while the controller chooses the rule-trash victim.
   namedPlayCostTargetId?: string;
+  // OPT-1080: this cost frame's prompt is the step that opens an optional
+  // effect, so a PASS on it declines the effect (rule 8-3-1-4) instead of
+  // being rejected. Only ever set on the first cost, before anything is paid.
+  costDeclineAbandonsEffect?: boolean;
 }
 
 export interface QueuedSourceSnapshot {
