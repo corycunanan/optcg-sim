@@ -93,4 +93,11 @@ describe("waitingModalView (Prompt Spec §10)", () => {
       )
     );
   });
+
+  it("two prompts in a row from the same source get different keys", () => {
+    const source = { cardId: "OP01-016", instanceId: "p1-nami", originLabel: "Character effect" as const, controller: 1 as const };
+    expect(waitingPromptKey(view({ source, promptId: "a" }))).not.toBe(
+      waitingPromptKey(view({ source, promptId: "b" }))
+    );
+  });
 });
