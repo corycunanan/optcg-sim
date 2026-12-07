@@ -158,6 +158,24 @@ describe("buildTargetSelectionModel", () => {
       "Adding this would exceed 4 cost"
     );
     expect(aggregate.aggregateLabel).toBe("Total cost: 2 <= 4");
+    expect(aggregate.aggregateTotal).toEqual({
+      property: "cost",
+      operator: "<=",
+      current: 2,
+      limit: 4,
+      met: true,
+    });
+
+    const minimum = buildTargetSelectionModel(
+      prompt([alpha, beta], {
+        countMax: 2,
+        aggregateConstraint: { property: "cost", operator: ">=", value: 4 },
+      }),
+      new Set([alpha.instanceId]),
+      cardDb
+    );
+    expect(minimum.aggregateTotal?.met).toBe(false);
+    expect(minimum.canConfirm).toBe(false);
 
     const unique = buildTargetSelectionModel(
       prompt([alpha, gamma], {
