@@ -12,7 +12,9 @@ import {
   cardEntry,
   cardReject,
   cardRejectReduced,
+  cardEligibleLift,
   cardWinnerPulse,
+  pickIneligibleOpacity,
 } from "@/lib/motion";
 import { Card } from "../card";
 import { SQUARE, type AttackerDrag, type RedistributeDonDrag } from "./constants";
@@ -341,7 +343,14 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
     : {
         scale: 1,
         x: winnerFeedbackActive ? cardWinnerPulse.x : 0,
-        opacity: isDragging ? 0.3 : targetSelection?.disabledReason ? 0.35 : 1,
+        // Pick states (Prompt Spec §6.1): eligible cards lift, cards that
+        // cannot be picked fade to about a third and desaturate.
+        y: targetSelection?.eligible ? cardEligibleLift.y : 0,
+        opacity: isDragging
+          ? 0.3
+          : targetSelection?.disabledReason
+            ? pickIneligibleOpacity
+            : 1,
       };
   const wrapperTransition = rejectionSequence
     ? rejectionAnimation.transition
@@ -490,7 +499,11 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
               tooltipNotice: targetSelection?.disabledReason ?? undefined,
             }}
             motionDelay={animationDelay}
-            className={cn("relative z-[1]", arrivalPending && "invisible")}
+            className={cn(
+              "relative z-[1] transition-[filter] duration-200",
+              arrivalPending && "invisible",
+              targetSelection?.disabledReason && "saturate-30",
+            )}
           />
           {canRedistribute && (
             <div
@@ -671,7 +684,8 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
       animate={{
         ...ENTRY_ANIMATE,
         x: winnerFeedbackActive ? cardWinnerPulse.x : 0,
-        opacity: targetSelection?.disabledReason ? 0.35 : 1,
+        y: targetSelection?.eligible ? cardEligibleLift.y : 0,
+        opacity: targetSelection?.disabledReason ? pickIneligibleOpacity : 1,
       }}
       transition={
         winnerFeedbackActive
@@ -725,7 +739,11 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
           tooltipNotice: targetSelection?.disabledReason ?? undefined,
         }}
         motionDelay={animationDelay}
-        className={cn("relative z-[1]", arrivalPending && "invisible")}
+        className={cn(
+          "relative z-[1] transition-[filter] duration-200",
+          arrivalPending && "invisible",
+          targetSelection?.disabledReason && "saturate-30",
+        )}
       />
       {disabledReason && (
         <span id={descriptionId} className="sr-only">

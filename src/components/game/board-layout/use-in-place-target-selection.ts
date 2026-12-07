@@ -72,31 +72,17 @@ export function useInPlaceTargetSelection({
     setSelectionState({ promptKey, selectedIds: EMPTY_SELECTION });
   }, [promptKey]);
 
+  // Escape clears the staged pick, as Reset does. A click elsewhere no
+  // longer clears it: Reset is the one explicit control (Prompt Spec §4).
   useEffect(() => {
     if (!inPlacePrompt) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") clear();
     };
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (
-        target.closest(
-          "[data-target-selection], [data-target-selection-control]"
-        )
-      ) {
-        return;
-      }
-      clear();
-    };
 
     document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("pointerdown", handlePointerDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("pointerdown", handlePointerDown);
-    };
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, [clear, inPlacePrompt]);
 
   const toggle = useCallback(
@@ -132,5 +118,6 @@ export function useInPlaceTargetSelection({
     toggle,
     confirm,
     skip,
+    clear,
   };
 }

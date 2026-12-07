@@ -10,6 +10,8 @@ import {
   effectModalOrigin,
   effectModalSource,
   isOpponentCard,
+  pickCountText,
+  pickHelperLine,
   usesEffectModal,
 } from "./effect-modal";
 
@@ -178,5 +180,64 @@ describe("isOpponentCard", () => {
 describe("effectModalHeadline", () => {
   it("asks a single optional effect as a question", () => {
     expect(effectModalHeadline(optional())).toBe("Activate this effect?");
+  });
+});
+
+describe("on-board pick copy (OPT-1091)", () => {
+  const me = player({
+    leader: instance("my-leader", "OP01-001", 0),
+    characters: [instance("my-char", "OP01-016", 0)],
+    donCostArea: [{ instanceId: "my-don", state: "ACTIVE" }],
+  } as unknown as Partial<PlayerState>);
+  const opp = player({
+    leader: instance("opp-leader", "OP01-001", 1),
+    characters: [instance("opp-char", "OP01-016", 1), null],
+    donCostArea: [],
+  } as unknown as Partial<PlayerState>);
+  const pick = (validTargets: string[], countMin = 0, countMax = 1) => ({
+    validTargets,
+    countMin,
+    countMax,
+  });
+
+  it("names the count and the zone", () => {
+    expect(pickHelperLine(pick(["opp-char"]), me, opp)).toBe(
+      "Select up to 1 from your opponent's Characters"
+    );
+    expect(pickHelperLine(pick(["my-char"], 1, 1), me, opp)).toBe(
+      "Select 1 from your Characters"
+    );
+    expect(pickHelperLine(pick(["my-leader", "my-char"], 2, 2), me, opp)).toBe(
+      "Select 2 from your Leader or Characters"
+    );
+    expect(pickHelperLine(pick(["my-don"], 1, 3), me, opp)).toBe(
+      "Select 1 to 3 from your DON!! cards"
+    );
+  });
+
+  it("reads a pick across both sides as cards on the field", () => {
+    expect(pickHelperLine(pick(["my-char", "opp-char"]), me, opp)).toBe(
+      "Select up to 1 from Characters on the field"
+    );
+  });
+
+  it("heads the prompt with the worker's instruction, else the count", () => {
+    const base = {
+      promptType: "SELECT_TARGET" as const,
+      effectDescription: "",
+      cards: [],
+      validTargets: [],
+      countMin: 0,
+      countMax: 2,
+      ctaLabel: "Confirm",
+    };
+    expect(
+      effectModalHeadline({
+        ...base,
+        instruction: "KO up to 2 of your opponent's Characters.",
+      })
+    ).toBe("KO up to 2 of your opponent's Characters");
+    expect(effectModalHeadline(base)).toBe("Select up to 2");
+    expect(pickCountText(1, 3)).toBe("1 to 3");
   });
 });

@@ -343,3 +343,68 @@ describe("Enter confirms (OPT-1090)", () => {
     act(() => renderer.unmount());
   });
 });
+
+describe("BoardEffectModal for an on-board pick (OPT-1091)", () => {
+  const prompt = {
+    promptType: "SELECT_TARGET" as const,
+    effectDescription: "[On Play] K.O. up to 1 of your opponent's Characters.",
+    cards: [],
+    validTargets: ["opp-char"],
+    countMin: 0,
+    countMax: 1,
+    ctaLabel: "Confirm",
+  };
+  const pick = (selectedCount: number) => ({
+    selectedCount,
+    canConfirm: true,
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+  });
+
+  it("holds Skip and Confirm, enabling Confirm once a card is staged", () => {
+    const empty = effectModalActions(prompt, vi.fn(), pick(0));
+    expect(empty.map((a) => [a.word, a.disabled])).toEqual([
+      ["Skip", false],
+      ["Confirm", true],
+    ]);
+    const staged = pick(1);
+    const actions = effectModalActions(prompt, vi.fn(), staged);
+    expect(actions[1].disabled).toBe(false);
+    actions[1].onSelect();
+    actions[0].onSelect();
+    expect(staged.confirm).toHaveBeenCalledTimes(1);
+    expect(staged.skip).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows Confirm only on a mandatory exact pick", () => {
+    expect(
+      effectModalActions({ ...prompt, countMin: 1 }, vi.fn(), pick(0)).map(
+        (a) => a.word
+      )
+    ).toEqual(["Confirm"]);
+  });
+
+  it("offers Reset, disabled until something is staged", () => {
+    const staged = pick(1);
+    const renderer = render(
+      <BoardEffectModal
+        prompt={prompt}
+        cardDb={cardDb}
+        myIndex={0}
+        me={null}
+        opp={null}
+        onAction={vi.fn()}
+        hidden={false}
+        onToggleHidden={vi.fn()}
+        pick={staged}
+      />
+    );
+    const reset = renderer.root.findAll(
+      (node) => node.type === "button" && node.props["data-action"] === "reset"
+    )[0];
+    expect(reset.props.disabled).toBe(false);
+    act(() => reset.props.onClick());
+    expect(staged.clear).toHaveBeenCalledTimes(1);
+  });
+});
