@@ -8,12 +8,16 @@ import {
 } from "@dnd-kit/core";
 import { motion, type MotionValue } from "motion/react";
 import type { CardDb } from "@shared/game-types";
+import { cn } from "@/lib/utils";
 import { Card } from "../card";
 import { DonCard } from "./don-zone";
 import type { DragPayload } from "./constants";
 
 interface BoardDragOverlayProps {
   activeDrag: DragPayload | null;
+  /** A dragged Counter card's tag: the power the battle target would have
+   *  with it played, from the worker (Prompt Spec §7.3, OPT-1102). */
+  counterTag?: string | null;
   cardDb: CardDb;
   donArtUrl?: string | null;
   overlayScale: number;
@@ -36,6 +40,7 @@ const DON_RETURN: DropAnimation = {
  * and the existing card/DON variants for every drag verb. */
 export function BoardDragOverlay({
   activeDrag,
+  counterTag = null,
   cardDb,
   donArtUrl,
   overlayScale,
@@ -65,11 +70,29 @@ export function BoardDragOverlay({
             }}
           >
             {activeDrag.type === "hand-card" && (
-              <Card
-                variant="hand"
-                data={{ cardDb, card: activeDrag.card }}
-                interaction={{ tooltipDisabled: true }}
-              />
+              <div className="relative">
+                <Card
+                  variant="hand"
+                  data={{ cardDb, card: activeDrag.card }}
+                  interaction={{ tooltipDisabled: true }}
+                />
+                {counterTag && (
+                  <span
+                    data-testid="counter-drag-tag"
+                    className={cn(
+                      "bg-gb-surface-info gb-edge-info absolute -top-10 left-1/2 -translate-x-1/2",
+                      "rounded px-2 py-1 text-base font-bold whitespace-nowrap tabular-nums",
+                      counterTag.startsWith("▼")
+                        ? "text-gb-accent-red"
+                        : counterTag.startsWith("▲")
+                          ? "text-gb-accent-green"
+                          : "text-gb-text-bright",
+                    )}
+                  >
+                    {counterTag}
+                  </span>
+                )}
+              </div>
             )}
             {(activeDrag.type === "active-don" ||
               activeDrag.type === "redistribute-don") && (

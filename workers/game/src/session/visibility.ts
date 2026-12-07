@@ -23,6 +23,7 @@ import {
 import { getEffectiveCounterValue } from "../engine/counter-value.js";
 import { buildBoardEffectSummaries } from "../engine/board-effects.js";
 import { buildWaitingPromptView } from "../engine/waiting-prompt.js";
+import { buildBattlePreview } from "../engine/battle-preview.js";
 import {
   filterStateForPlayer,
   obfuscatePlayersDecksAndFaceDownLife,
@@ -387,6 +388,7 @@ export function visibleStateForPlayer(
     }),
   };
   const waitingPrompt = buildWaitingPromptView(state, playerIndex, cardDb);
+  const battlePreview = buildBattlePreview(state, playerIndex, cardDb);
   return {
     ...withBoardEffects(
       withVisibleFieldPower(
@@ -398,6 +400,7 @@ export function visibleStateForPlayer(
       cardDb,
     ),
     ...(waitingPrompt ? { waitingPrompt } : {}),
+    ...(battlePreview ? { battlePreview } : {}),
   };
 }
 
@@ -550,11 +553,12 @@ export function mergePlayerViewsForSpectator(
     endReasonCode: stripped.endReasonCode,
     engineActionCount: stripped.engineActionCount,
   } satisfies GameState & Record<
-    // `boardEffects` is derived from this merged view by withBoardEffects, and
-    // `waitingPrompt` (OPT-1076) is a player-only field: a spectator waits on
-    // nobody and reads the merged observer prompt instead.
-    // (OPT-1074), after it returns, like effectAvailability at broadcast time.
-    keyof Omit<GameState, "effectAvailability" | "boardEffects" | "waitingPrompt" | "pendingEventActivationEvents" | "schemaVersion" | "costSemanticsVersion" | "fieldTrashSemanticsVersion">,
+    // `boardEffects` (OPT-1074) is derived from this merged view by
+    // withBoardEffects after it returns, like effectAvailability at broadcast
+    // time. `waitingPrompt` (OPT-1076) and `battlePreview` (OPT-1077) are
+    // per-seat fields: a spectator waits on nobody, holds no hand, and reads
+    // the merged observer prompt instead.
+    keyof Omit<GameState, "effectAvailability" | "boardEffects" | "waitingPrompt" | "battlePreview" | "pendingEventActivationEvents" | "schemaVersion" | "costSemanticsVersion" | "fieldTrashSemanticsVersion">,
     unknown
   >;
 }

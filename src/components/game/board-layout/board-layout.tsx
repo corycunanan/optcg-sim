@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ActiveEffect,
   ActiveProhibition,
+  BattlePreview,
   BoardEffectSummary,
   CardDb,
   EffectAvailability,
@@ -124,6 +125,12 @@ import {
 import { useCounterStep } from "./use-counter-step";
 import { interruptDrop, type PendingDrop } from "@/lib/game/interruption-drop";
 import {
+  battleLineModel,
+  counterDragTag,
+  plainBattleLine,
+  type BattleLineModel,
+} from "@/lib/game/battle-line";
+import {
   HeldDropCard,
   InterruptionDialog,
   placeHeldCard,
@@ -156,6 +163,8 @@ export interface BoardLayoutProps {
   prohibitions?: ActiveProhibition[];
   /** Server-built buff/debuff list for the diamonds (OPT-1074, OPT-1088). */
   boardEffects?: BoardEffectSummary[];
+  /** Server-built battle line values: powers, changes, outcome (OPT-1077, OPT-1102). */
+  battlePreview?: BattlePreview | null;
   effectAvailability?: Record<string, EffectAvailability[]>;
   activePrompt: PromptOptions | null;
   activePromptId: string | null;
@@ -222,6 +231,7 @@ function BoardLayoutInner({
   eventLog,
   prohibitions = [],
   boardEffects,
+  battlePreview = null,
   activePrompt,
   activePromptId,
   actionRejection = null,
@@ -510,6 +520,20 @@ function BoardLayoutInner({
           ? battleStepView(battleKind, "attacker")
           : null
       : null;
+  // The battle line (§7.4, OPT-1102): the worker's preview when it matches
+  // this battle, else names and powers only.
+  const livePreview =
+    battlePreview && bs.battle && battlePreview.battleId === bs.battle.battleId
+      ? battlePreview
+      : null;
+  const battleLine: BattleLineModel | null = useMemo(() => {
+    if (livePreview) return battleLineModel(livePreview, myIndex, cardDb);
+    if (!bs.battleInfo) return null;
+    return plainBattleLine(
+      { name: bs.battleInfo.attackerName, power: bs.battleInfo.attackerPower },
+      { name: bs.battleInfo.defenderName, power: bs.battleInfo.defenderPower },
+    );
+  }, [livePreview, myIndex, cardDb, bs.battleInfo]);
   const battleStepKey = battleStep
     ? `${bs.battle?.battleId ?? ""}:${battleStep.kind}`
     : null;
@@ -1459,20 +1483,7 @@ function BoardLayoutInner({
                     key={battleStepKey ?? undefined}
                     view={battleStep}
                     cardDb={cardDb}
-                    battleLine={
-                      bs.battleInfo
-                        ? {
-                            attacker: {
-                              name: bs.battleInfo.attackerName,
-                              power: bs.battleInfo.attackerPower,
-                            },
-                            target: {
-                              name: bs.battleInfo.defenderName,
-                              power: bs.battleInfo.defenderPower,
-                            },
-                          }
-                        : null
-                    }
+                    battleLine={battleLine}
                     canConfirm={
                       battleStep.kind === "COUNTER_STEP"
                         ? counterStepActive && counterStep.canConfirm
@@ -1599,6 +1610,9 @@ function BoardLayoutInner({
 
           <BoardDragOverlay
             activeDrag={drag.activeDrag}
+            counterTag={
+              counterDrag ? counterDragTag(livePreview, counterDrag.instanceId) : null
+            }
             cardDb={cardDb}
             donArtUrl={me?.donArtUrl}
             overlayScale={drag.overlayScale}
