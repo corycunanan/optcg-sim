@@ -1456,9 +1456,20 @@ export type SimpleCost = {
             ? AddCharacterToLifeCostFields
             : Type extends "LIFE_TO_HAND" | "TRASH_FROM_LIFE"
               ? LifeCostFields
-              : unknown
+              : Type extends "REST_CARDS"
+                ? RestCardsCostFields
+                : unknown
   );
 }[SimpleCostType];
+
+/**
+ * OPT-1105: "rest 4 of your cards" (OP17-038) counts DON!! cards too. With
+ * `include_don`, the active DON!! in the cost area join the field cards the
+ * filter allows, in one pick of `amount`.
+ */
+interface RestCardsCostFields {
+  include_don?: boolean;
+}
 
 /**
  * OPT-798: "place 1 Character ... at the bottom of the owner's deck" (no

@@ -195,7 +195,7 @@ type CostType =
   | "PLAY_NAMED_CARD_FROM_HAND" // Play a specific named card as cost
 
   // Field costs
-  | "REST_CARDS"              // Rest N of your cards (optional filter)
+  | "REST_CARDS"              // Rest N of your cards (optional filter; include_don adds active DON!!, OPT-1105)
   | "REST_NAMED_CARD"         // Rest a specific named card
   | "KO_OWN_CHARACTER"        // K.O. one of your characters (optional filter)
   | "TRASH_OWN_CHARACTER"     // Trash character from field (not K.O.)

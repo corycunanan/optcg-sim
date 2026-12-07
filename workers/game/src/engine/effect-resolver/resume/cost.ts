@@ -1470,7 +1470,11 @@ function handleAwaitingCostSelectionCore(
     // (via CARD_STATE_CHANGED) for each character transitioned ACTIVE → RESTED. Valid
     // cost targets are guaranteed active by computeCostValidTargets.
     if (cost.type === "REST_CARDS" || cost.type === "REST_NAMED_CARD") {
+      // OPT-1105: DON!! rested by an include_don pick are not Characters and
+      // publish no state change, like a REST_DON cost.
+      const restedDon = new Set(state.players[controller].donCostArea.map((d) => d.instanceId));
       for (const id of selected) {
+        if (restedDon.has(id)) continue;
         events.push({
           type: "CARD_STATE_CHANGED",
           playerIndex: controller,
