@@ -113,16 +113,17 @@ export function resolveHandCardDropAction(
 
   // A Counter Event that targets one of your own cards drops on that card,
   // which answers its "up to 1 of your Leader or Character" pick (§7.3).
+  // A card that is not being attacked is confirmed first (OPT-1101).
   if (
     battle &&
     counterEventTargetsOwnCard(cardData) &&
     dropData.type === "counter-target" &&
-    dropData.targetInstanceId === battle.targetInstanceId
+    typeof dropData.targetInstanceId === "string"
   ) {
     return {
       type: "USE_COUNTER_EVENT",
       cardInstanceId: dragData.card.instanceId,
-      counterTargetInstanceId: battle.targetInstanceId,
+      counterTargetInstanceId: dropData.targetInstanceId,
     };
   }
 
@@ -144,17 +145,19 @@ export function resolveHandCardDropAction(
   }
 
   // OPT-1046: a Stage with a granted Counter (OP18-021) counters like a
-  // Character; the server rejects one whose effective value is 0.
+  // Character; the server rejects one whose effective value is 0. Any of the
+  // defender's Leader or Characters is legal (rule 7-1-3-1-1); a card that is
+  // not being attacked is confirmed first (OPT-1101).
   if (
     (cardData.type === "Character" || cardData.type === "Stage") &&
     dropData.type === "counter-target" &&
     battle &&
-    dropData.targetInstanceId === battle.targetInstanceId
+    typeof dropData.targetInstanceId === "string"
   ) {
     return {
       type: "USE_COUNTER",
       cardInstanceId: dragData.card.instanceId,
-      counterTargetInstanceId: battle.targetInstanceId,
+      counterTargetInstanceId: dropData.targetInstanceId,
     };
   }
 

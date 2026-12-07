@@ -308,9 +308,9 @@ function PlayerFieldComponent({
             oncePerTurnUsed={oncePerTurnUsed}
             targetSelection={targetSelectionById?.get(char.instanceId)}
             onTargetToggle={() => onTargetToggle?.(char.instanceId)}
-            counterTarget={
-              characterCounterDragActive && defenderInstanceId === char.instanceId
-            }
+            // Any of your cards takes a Counter; one that is not being
+            // attacked is confirmed first (OPT-1101).
+            counterTarget={characterCounterDragActive}
             counterDragActive={characterCounterDragActive}
             eventDropTarget={eventFieldDropActive}
             onSelect={
@@ -364,9 +364,7 @@ function PlayerFieldComponent({
           powerMod={powerModPulses?.get(me.leader.instanceId)}
           effectsNegatedPulseNonce={effectsNegatedPulses?.get(me.leader.instanceId)}
           attackRedirectedPulseNonce={attackRedirectedPulses?.get(me.leader.instanceId)}
-          counterTarget={
-            characterCounterDragActive && defenderInstanceId === me.leader.instanceId
-          }
+          counterTarget={characterCounterDragActive}
           eventDropTarget={eventFieldDropActive}
           counterPulse={counterPulseIds?.has(me.leader.instanceId)}
           canActivateMain={canActivateMain}

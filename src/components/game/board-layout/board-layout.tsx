@@ -379,7 +379,6 @@ function BoardLayoutInner({
     me,
     cardDb,
     stageCounterGranted,
-    onCommit: playCounter,
   });
 
   const { orderedHand: playerOrderedHand, reorder: reorderPlayerHand } = useHandOrder(
@@ -406,7 +405,7 @@ function BoardLayoutInner({
   const boardRootRef = useRef<HTMLDivElement>(null);
   const handleDropAction = useCallback(
     (action: GameAction) => {
-      const pending = interruptDrop(action, me, cardDb);
+      const pending = interruptDrop(action, me, cardDb, bs.battle);
       if (!pending) {
         playCounterOrDispatch(action);
         return;
@@ -420,7 +419,7 @@ function BoardLayoutInner({
       );
       setPendingDrop({ ...pending, place });
     },
-    [me, cardDb, playCounterOrDispatch, zoneRegistry, outerScale, viewport],
+    [me, cardDb, bs.battle, playCounterOrDispatch, zoneRegistry, outerScale, viewport],
   );
   // The board moved on under the dialog (the card left the hand, the target
   // left the field, a prompt or the opponent took over): drop the question.
@@ -429,7 +428,7 @@ function BoardLayoutInner({
     boardInputEnabled &&
     !boardBlocked &&
     !boardPrompt &&
-    interruptDrop(heldDrop.action, me, cardDb)?.targetInstanceId ===
+    interruptDrop(heldDrop.action, me, cardDb, bs.battle)?.targetInstanceId ===
       heldDrop.targetInstanceId
       ? heldDrop
       : null;
@@ -471,11 +470,10 @@ function BoardLayoutInner({
       availableDon: defenderActiveDon,
     }).usable;
     if (!usable) return null;
-    const onCard = data?.type !== "Event" || counterEventTargetsOwnCard(data);
+    // Every Counter drops on one of your own cards (a card that is not
+    // being attacked is confirmed first, OPT-1101).
     const droppable = new Set(
-      onCard
-        ? [bs.battle.targetInstanceId]
-        : ownCounterTargets(me).map((card) => card.instanceId),
+      ownCounterTargets(me).map((card) => card.instanceId),
     );
     const byId = new Map<string, TargetCardSelectionState>();
     for (const player of [me, opp]) {
@@ -1059,7 +1057,10 @@ function BoardLayoutInner({
                     }
                     onConfirm={
                       battleStep.kind === "COUNTER_STEP"
-                        ? counterStep.confirm
+                        ? () => {
+                            const action = counterStep.takeAction();
+                            if (action) handleDropAction(action);
+                          }
                         : declareSelectedBlocker
                     }
                     onPass={
