@@ -47,6 +47,7 @@ import { optionalEffectScenario } from "./prompts/optional-effect";
 import { playerChoiceThreeOptionsScenario } from "./prompts/player-choice-3-options";
 import { revealTriggerScenario } from "./prompts/reveal-trigger";
 import { selectTargetScenario } from "./prompts/select-target";
+import { lookTopFivePickScenario, trashPickScenario } from "./prompts/hidden-zone-picks";
 
 export const scenarios: Scenario[] = [
   playCharacterScenario,
@@ -86,6 +87,8 @@ export const scenarios: Scenario[] = [
   publicRevealSpotlightScenario,
   waitingRevealSpotlightScenario,
   selectTargetScenario,
+  lookTopFivePickScenario,
+  trashPickScenario,
   arrangeTopFourScenario,
   playerChoiceThreeOptionsScenario,
   donIdentityFixedScenario,

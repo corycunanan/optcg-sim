@@ -32,6 +32,8 @@ interface BoardModalsProps {
   redistributeTransfers: RedistributeTransfer[];
   onRedistributeUndo: () => void;
   selectTargetInPlace?: boolean;
+  /** A hidden-zone pick answers in the board center (OPT-1093). */
+  centerPickActive?: boolean;
 }
 
 export function BoardModals({
@@ -48,6 +50,7 @@ export function BoardModals({
   redistributeTransfers,
   onRedistributeUndo,
   selectTargetInPlace = false,
+  centerPickActive = false,
 }: BoardModalsProps) {
   const handleZonePreviewOpenChange = useCallback(
     (open: boolean) => {
@@ -60,6 +63,7 @@ export function BoardModals({
     <>
       {/* ── Interruption Modals ─────────────────────────────────────── */}
       {activePrompt?.promptType === "ARRANGE_TOP_CARDS" &&
+        !centerPickActive &&
         activePrompt.cards.length > 0 && (
           <ArrangeTopCardsModal
             key={
@@ -84,6 +88,7 @@ export function BoardModals({
 
       {activePrompt?.promptType === "SELECT_TARGET" &&
         !selectTargetInPlace &&
+        !centerPickActive &&
         activePrompt.cards.length > 0 && (
           <SelectTargetModal
             key={selectTargetPromptKey(activePrompt)}

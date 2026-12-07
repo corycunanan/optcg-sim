@@ -1,0 +1,253 @@
+import type {
+  ArrangeTopCardsPrompt,
+  CardInstance,
+  PromptOptions,
+  SelectTargetPrompt,
+} from "@shared/game-types";
+import { pickCountText } from "./effect-modal";
+
+/**
+ * Picks from a hidden zone (docs/design/PROMPT-SPEC.md §6.2): deck, Life,
+ * trash, or face-down cards from the opponent's hand. Their cards are laid
+ * out in the board center, in the look-at-top-N fan for up to
+ * `HIDDEN_PICK_FAN_MAX` cards, while the effect modal keeps the headline and
+ * buttons. Pure functions, so the board and the tests read one model.
+ */
+
+/** Most cards the fan holds; more open in the scrolling grid (OPT-1097). */
+export const HIDDEN_PICK_FAN_MAX = 7;
+
+export type HiddenZone = "deck" | "trash" | "life" | "opponent-hand";
+
+export type HiddenZonePickKind =
+  /** `SELECT_TARGET`: pick, then Confirm. */
+  | "select"
+  /** `ARRANGE_TOP_CARDS`: pick, then (when it matters) order the rest. */
+  | "arrange";
+
+export interface HiddenZonePick {
+  kind: HiddenZonePickKind;
+  /** Candidate cards, in the order the fan lays them out. */
+  cards: CardInstance[];
+  /** Hidden zones the cards come from, in `cards` order of first sight. */
+  zones: HiddenZone[];
+  layout: "fan" | "grid";
+  /** The picking player cannot see the faces (rule 8-4-4-1). */
+  blind: boolean;
+}
+
+/** The hidden zone a prompt card sits in, or null for a visible zone. */
+export function hiddenZoneOf(
+  card: Pick<CardInstance, "zone">,
+  blind: boolean
+): HiddenZone | null {
+  switch (card.zone) {
+    case "DECK":
+      return "deck";
+    case "TRASH":
+      return "trash";
+    case "LIFE":
+      return "life";
+    case "HAND":
+      // Only a blind hand pick is hidden: it is the opponent's hand. The
+      // viewer's own hand is picked in the hand (Prompt Spec §6.1).
+      return blind ? "opponent-hand" : null;
+    default:
+      return null;
+  }
+}
+
+function zonesOf(cards: readonly CardInstance[], blind: boolean): HiddenZone[] {
+  const zones: HiddenZone[] = [];
+  for (const card of cards) {
+    const zone = hiddenZoneOf(card, blind);
+    if (zone && !zones.includes(zone)) zones.push(zone);
+  }
+  return zones;
+}
+
+/**
+ * Whether the prompt is a hidden-zone pick the board center answers, and
+ * how. `visibleIds` are the cards a pick can offer in place (both fields
+ * and the viewer's hand); a prompt whose cards all sit there is an on-board
+ * pick instead. A prompt that mixes visible and hidden zones is a two-zone
+ * pick (Prompt Spec §6.3) and is left to its own route.
+ */
+export function classifyHiddenZonePick(
+  prompt: PromptOptions | null | undefined,
+  visibleIds: ReadonlySet<string>
+): HiddenZonePick | null {
+  if (!prompt) return null;
+  if (prompt.promptType === "ARRANGE_TOP_CARDS") {
+    if (prompt.cards.length === 0) return null;
+    return {
+      kind: "arrange",
+      cards: prompt.cards,
+      zones: ["deck"],
+      layout: prompt.cards.length > HIDDEN_PICK_FAN_MAX ? "grid" : "fan",
+      blind: false,
+    };
+  }
+  if (prompt.promptType !== "SELECT_TARGET") return null;
+  if (prompt.cards.length === 0 || prompt.dualTargets) return null;
+  const blind = !!prompt.blindSelection;
+  const hidden = prompt.cards.filter(
+    (card) => !visibleIds.has(card.instanceId) && hiddenZoneOf(card, blind)
+  );
+  // Every card must sit in a hidden zone; mixed pools are two-zone picks.
+  if (hidden.length !== prompt.cards.length) return null;
+  return {
+    kind: "select",
+    cards: prompt.cards,
+    zones: zonesOf(prompt.cards, blind),
+    // A blind pick always opens in the fan, in rows of at most 7
+    // (OPT-1098); position says nothing about a face-down card.
+    layout:
+      !blind && prompt.cards.length > HIDDEN_PICK_FAN_MAX ? "grid" : "fan",
+    blind,
+  };
+}
+
+const ZONE_WORDS: Record<HiddenZone, string> = {
+  deck: "deck",
+  trash: "trash",
+  life: "Life cards",
+  "opponent-hand": "hand",
+};
+
+/**
+ * Helper line of a hidden-zone pick (Prompt Spec §5): "Select up to 1 from
+ * the top 5 of your deck", "Select 1 from your trash", "Select 2 from your
+ * opponent's hand".
+ */
+export function hiddenPickHelperLine({
+  zones,
+  countMin,
+  countMax,
+  lookCount,
+  owner = "self",
+}: {
+  zones: readonly HiddenZone[];
+  countMin: number;
+  countMax: number;
+  /** A look at the top N of the deck: names the N. */
+  lookCount?: number;
+  /** Whose zone it is. The opponent's hand is always the opponent's. */
+  owner?: "self" | "opponent";
+}): string {
+  const count = pickCountText(countMin, countMax);
+  if (zones.length === 1 && zones[0] === "opponent-hand") {
+    return `Select ${count} from your opponent's hand`;
+  }
+  const whose = owner === "opponent" ? "your opponent's" : "your";
+  if (zones.length === 1 && zones[0] === "deck" && lookCount !== undefined) {
+    return `Select ${count} from the top ${lookCount} of ${whose} deck`;
+  }
+  const words = zones.map((zone) => ZONE_WORDS[zone]);
+  const joined =
+    words.length <= 1
+      ? (words[0] ?? "cards")
+      : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
+  return `Select ${count} from ${whose} ${joined}`;
+}
+
+/** Helper line of the order step (Prompt Spec §6.2). */
+export const ORDER_STEP_HELPER =
+  "Drag to set the order. The left card ends up on top.";
+
+/**
+ * The label under a fan card (Prompt Spec §6.2). The worker does not send
+ * the filter's own words yet ("Straw Hat Crew" / "Not Straw Hat Crew"), so
+ * the label falls back to plain eligibility.
+ */
+export function eligibilityLabel(eligible: boolean): string {
+  return eligible ? "Eligible" : "Not eligible";
+}
+
+/**
+ * Whether a hidden-zone pick shows Skip (Prompt Spec §6.2): an "up to N"
+ * pick does. A blind pick of an exact number is mandatory and shows
+ * Confirm only (rule 8-4-4-1).
+ */
+export function hiddenPickCanSkip(
+  prompt: Pick<SelectTargetPrompt, "countMin"> & { blindSelection?: boolean }
+): boolean {
+  return prompt.countMin === 0;
+}
+
+/** Where the rest of an arrange prompt may go, in button order. */
+export function arrangeDestinations(
+  prompt: Pick<ArrangeTopCardsPrompt, "restDestination" | "canSendToBottom">
+): ("top" | "bottom")[] {
+  if (prompt.restDestination?.toUpperCase() === "TOP_OR_BOTTOM") {
+    return ["top", "bottom"];
+  }
+  return [prompt.canSendToBottom ? "bottom" : "top"];
+}
+
+/** The ids an arrange prompt lets the player keep. */
+export function arrangePickable(
+  prompt: Pick<ArrangeTopCardsPrompt, "validTargets" | "cards">
+): ReadonlySet<string> {
+  return new Set(
+    prompt.validTargets ?? prompt.cards.map((card) => card.instanceId)
+  );
+}
+
+/**
+ * The next pick list after a click (Prompt Spec §6.3): toggles the card, and
+ * when the list is already full, drops the earliest pick to make room.
+ */
+export function togglePick(
+  picks: readonly string[],
+  instanceId: string,
+  limit: number
+): string[] {
+  if (picks.includes(instanceId)) {
+    return picks.filter((id) => id !== instanceId);
+  }
+  if (limit <= 0) return [...picks];
+  const next = [...picks, instanceId];
+  return next.length > limit ? next.slice(next.length - limit) : next;
+}
+
+/** Moves one id within an order list by `delta` places, clamped. */
+export function moveInOrder(
+  order: readonly string[],
+  instanceId: string,
+  toIndex: number
+): string[] {
+  const from = order.indexOf(instanceId);
+  if (from === -1) return [...order];
+  const to = Math.max(0, Math.min(order.length - 1, toIndex));
+  if (to === from) return [...order];
+  const next = [...order];
+  next.splice(from, 1);
+  next.splice(to, 0, instanceId);
+  return next;
+}
+
+/**
+ * The open look-at-top-N fan that already holds a pick's cards, if any
+ * (OPT-1056): the pick then answers in place of that fan, and the fan's
+ * slots keep the cards' flights. Returns the look and each card's slot.
+ */
+export function matchPickLook<
+  L extends { id: string; instanceIds: readonly (string | null)[] },
+>(
+  looks: readonly L[],
+  cards: readonly Pick<CardInstance, "instanceId">[]
+): { look: L; slotOf: ReadonlyMap<string, number> } | null {
+  if (cards.length === 0) return null;
+  for (let i = looks.length - 1; i >= 0; i -= 1) {
+    const look = looks[i];
+    const slotOf = new Map<string, number>();
+    for (const card of cards) {
+      const index = look.instanceIds.indexOf(card.instanceId);
+      if (index === -1) break;
+      slotOf.set(card.instanceId, index);
+    }
+    if (slotOf.size === cards.length) return { look, slotOf };
+  }
+  return null;
+}

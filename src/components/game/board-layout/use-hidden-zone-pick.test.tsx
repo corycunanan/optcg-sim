@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+/**
+ * OPT-1093: hidden-zone picks answer in the board-center fan. The hook owns
+ * the staged picks, the order step of a look, and the modal's buttons.
+ */
+import React from "react";
+import { act, create } from "react-test-renderer";
+import { describe, expect, it, vi } from "vitest";
+import type {
+  ArrangeTopCardsPrompt,
+  CardDb,
+  CardInstance,
+  GameAction,
+  PromptOptions,
+  SelectTargetPrompt,
+} from "@shared/game-types";
+import {
+  useHiddenZonePick,
+  type HiddenZonePickState,
+} from "./use-hidden-zone-pick";
+
+const cardDb = {} as CardDb;
+const NO_VISIBLE: ReadonlySet<string> = new Set();
+
+function card(instanceId: string, zone: CardInstance["zone"], owner: 0 | 1 = 0): CardInstance {
+  return {
+    instanceId,
+    cardId: "OP01-010",
+    zone,
+    state: "ACTIVE",
+    attachedDon: [],
+    turnPlayed: null,
+    controller: owner,
+    owner,
+  };
+}
+
+function renderPick(prompt: PromptOptions) {
+  const onAction = vi.fn<(action: GameAction) => void>();
+  const resultRef: { current: HiddenZonePickState | null } = { current: null };
+  const report = (state: HiddenZonePickState | null) => {
+    resultRef.current = state;
+  };
+  function Probe({ onState }: { onState: typeof report }) {
+    onState(
+      useHiddenZonePick({
+        prompt,
+        visibleIds: NO_VISIBLE,
+        cardDb,
+        onAction,
+        viewerIndex: 0,
+      })
+    );
+    return null;
+  }
+  act(() => {
+    create(<Probe onState={report} />);
+  });
+  const press = (word: string) =>
+    act(() => {
+      const button = resultRef.current?.buttons.find((b) => b.word === word);
+      if (!button) throw new Error(`no ${word} button`);
+      button.onSelect();
+    });
+  return { result: resultRef, onAction, press };
+}
+
+describe("useHiddenZonePick: SELECT_TARGET from the trash", () => {
+  const trash = [card("t1", "TRASH"), card("t2", "TRASH"), card("t3", "TRASH")];
+  const prompt: SelectTargetPrompt = {
+    promptType: "SELECT_TARGET",
+    cards: trash,
+    validTargets: ["t1", "t3"],
+    effectDescription: "",
+    countMin: 0,
+    countMax: 1,
+    ctaLabel: "Confirm",
+  };
+
+  it("labels each card and shows Skip + Confirm for an up to N pick", () => {
+    const { result } = renderPick(prompt);
+    expect(result.current?.slots.map((s) => [s.state, s.label])).toEqual([
+      ["eligible", "Eligible"],
+      ["ineligible", "Not eligible"],
+      ["eligible", "Eligible"],
+    ]);
+    expect(result.current?.helper).toBe("Select up to 1 from your trash");
+    expect(result.current?.buttons.map((b) => [b.word, b.disabled])).toEqual([
+      ["Skip", false],
+      ["Confirm", true],
+    ]);
+  });
+
+  it("drops the earlier pick past the limit and confirms the latest", () => {
+    const { result, onAction, press } = renderPick(prompt);
+    act(() => result.current?.toggle("t1"));
+    act(() => result.current?.toggle("t3"));
+    act(() => result.current?.toggle("t2"));
+    expect(result.current?.slots.map((s) => s.state)).toEqual([
+      "eligible",
+      "ineligible",
+      "selected",
+    ]);
+    press("Confirm");
+    expect(onAction).toHaveBeenCalledWith({
+      type: "SELECT_TARGET",
+      selectedInstanceIds: ["t3"],
+    });
+  });
+
+  it("Skip sends an empty pick", () => {
+    const { onAction, press } = renderPick(prompt);
+    press("Skip");
+    expect(onAction).toHaveBeenCalledWith({ type: "SELECT_TARGET", selectedInstanceIds: [] });
+  });
+});
+
+describe("useHiddenZonePick: ARRANGE_TOP_CARDS (look at the top 4)", () => {
+  const deck = ["d1", "d2", "d3", "d4"].map((id) => card(id, "DECK"));
+  const prompt: ArrangeTopCardsPrompt = {
+    promptType: "ARRANGE_TOP_CARDS",
+    cards: deck,
+    effectDescription: "",
+    canSendToBottom: true,
+    restDestination: "BOTTOM",
+    validTargets: ["d2", "d4"],
+    maxKeep: 1,
+  };
+
+  it("picks, then orders the rest and confirms both at once", () => {
+    const { result, onAction, press } = renderPick(prompt);
+    expect(result.current?.helper).toBe("Select up to 1 from the top 4 of your deck");
+    act(() => result.current?.toggle("d4"));
+    press("Confirm");
+    expect(result.current?.step).toBe("order");
+    expect(result.current?.helper).toBe(
+      "Drag to set the order. The left card ends up on top."
+    );
+    expect(result.current?.order).toEqual(["d1", "d2", "d3"]);
+    expect(result.current?.buttons.map((b) => b.word)).toEqual(["Back", "Confirm"]);
+    act(() => result.current?.move("d3", 0));
+    press("Confirm");
+    expect(onAction).toHaveBeenCalledWith({
+      type: "ARRANGE_TOP_CARDS",
+      keptCardInstanceId: "d4",
+      keptCardInstanceIds: ["d4"],
+      orderedInstanceIds: ["d3", "d1", "d2"],
+      destination: "bottom",
+    });
+  });
+
+  it("Back returns to the pick with the pick kept", () => {
+    const { result, press } = renderPick(prompt);
+    act(() => result.current?.toggle("d2"));
+    press("Confirm");
+    press("Back");
+    expect(result.current?.step).toBe("pick");
+    expect(result.current?.slots.find((s) => s.card.instanceId === "d2")?.state).toBe(
+      "selected"
+    );
+  });
+
+  it("offers Top and Bottom as click buttons when the rest may go either way", () => {
+    const { result, onAction, press } = renderPick({
+      ...prompt,
+      restDestination: "TOP_OR_BOTTOM",
+    });
+    press("Skip");
+    expect(result.current?.buttons.map((b) => b.word)).toEqual(["Back", "Top", "Bottom"]);
+    press("Top");
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({ destination: "top", keptCardInstanceIds: [] })
+    );
+  });
+
+  it("commits at once when the rest's order is discarded", () => {
+    const { result, onAction, press } = renderPick({ ...prompt, restOrderMatters: false });
+    act(() => result.current?.toggle("d2"));
+    press("Confirm");
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({ keptCardInstanceIds: ["d2"] })
+    );
+  });
+});

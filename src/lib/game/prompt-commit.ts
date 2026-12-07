@@ -16,7 +16,10 @@ export type PromptButtonWord =
   | "Skip"
   | "Pass"
   | "Back"
-  | "Add to hand";
+  | "Add to hand"
+  /** Where the rest of a look goes (Prompt Spec §6.6): commits on click. */
+  | "Top"
+  | "Bottom";
 
 /** Reset clears a staged selection. It sits outside the modal, under
  * "Look at board", so it is not one of the modal's button words. */

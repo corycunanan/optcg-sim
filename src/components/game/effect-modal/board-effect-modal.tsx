@@ -34,6 +34,18 @@ export interface BoardEffectModalProps {
   onToggleHidden: () => void;
   /** The staged on-board pick of a `SELECT_TARGET` prompt. */
   pick?: StagedPick | null;
+  /** A step the board center answers (a hidden-zone pick, OPT-1093): its
+   * copy, buttons and Reset replace the prompt's own. */
+  centerStep?: CenterStep | null;
+}
+
+/** What the modal shows for a step answered in the board center. */
+export interface CenterStep {
+  /** Overrides the prompt's headline when set. */
+  headline?: string | null;
+  helper: string;
+  actions: EffectModalAction[];
+  reset?: { onReset: () => void; disabled?: boolean };
 }
 
 /** What the modal needs from an on-board pick it does not own. */
@@ -103,6 +115,7 @@ export function BoardEffectModal({
   hidden,
   onToggleHidden,
   pick = null,
+  centerStep = null,
 }: BoardEffectModalProps) {
   const source = effectModalSource(prompt);
   const origin = effectModalOrigin({
@@ -120,20 +133,26 @@ export function BoardEffectModal({
       cardDb={cardDb}
       source={source}
       origin={origin}
-      headline={effectModalHeadline(prompt)}
+      headline={centerStep?.headline || effectModalHeadline(prompt)}
       effectText={effectText || undefined}
       helper={
-        isPick && prompt.promptType === "SELECT_TARGET"
-          ? pickHelperLine(prompt, me, opp)
-          : undefined
+        centerStep
+          ? centerStep.helper
+          : isPick && prompt.promptType === "SELECT_TARGET"
+            ? pickHelperLine(prompt, me, opp)
+            : undefined
       }
-      actions={effectModalActions(prompt, onAction, pick)}
+      actions={
+        centerStep ? centerStep.actions : effectModalActions(prompt, onAction, pick)
+      }
       hidden={hidden}
       onToggleHidden={onToggleHidden}
       reset={
-        isPick && pick
-          ? { onReset: pick.clear, disabled: pick.selectedCount === 0 }
-          : undefined
+        centerStep
+          ? centerStep.reset
+          : isPick && pick
+            ? { onReset: pick.clear, disabled: pick.selectedCount === 0 }
+            : undefined
       }
     />
   );
