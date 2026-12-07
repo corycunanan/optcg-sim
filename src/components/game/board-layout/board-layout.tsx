@@ -95,6 +95,7 @@ import {
   answersCounterEventPick,
   counterEventTargetsOwnCard,
   counterUsability,
+  counterNeedsTarget,
   ownCounterTargets,
   type CounterEventTarget,
 } from "@/lib/game/counter-step";
@@ -490,9 +491,14 @@ function BoardLayoutInner({
     }).usable;
     if (!usable) return null;
     // Every Counter drops on one of your own cards (a card that is not
-    // being attacked is confirmed first, OPT-1101).
+    // being attacked is confirmed first, OPT-1101). A Counter Event that
+    // names its target takes only that kind (a Leader-only Event lights the
+    // Leader alone).
     const droppable = new Set(
-      ownCounterTargets(me).map((card) => card.instanceId),
+      ownCounterTargets(
+        me,
+        counterNeedsTarget(data) ? data : undefined,
+      ).map((card) => card.instanceId),
     );
     const byId = new Map<string, TargetCardSelectionState>();
     for (const player of [me, opp]) {
