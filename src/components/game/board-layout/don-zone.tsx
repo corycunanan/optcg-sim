@@ -409,6 +409,7 @@ export const DonZone = React.memo(function DonZone({
   targetSelectionById,
   onTargetToggle,
   arrivingDonIds,
+  mirrored = false,
 }: {
   player: PlayerState | null;
   style: React.CSSProperties;
@@ -429,6 +430,9 @@ export const DonZone = React.memo(function DonZone({
   /** DON!! still flying in from the DON!! deck (OPT-1057); each stays
    *  invisible in its slot until its flight lands. */
   arrivingDonIds?: ReadonlySet<string>;
+  /** The opponent's cost area (BOARD-LAYOUT-SPEC §5): active DON!! pack from
+   *  the right edge and rested DON!! from the left. */
+  mirrored?: boolean;
 }) {
   const zonePos = useZonePosition();
   const reducedMotion = useReducedMotion();
@@ -494,7 +498,14 @@ export const DonZone = React.memo(function DonZone({
       style={style}
     >
       {hasAny && (
-        <div className="flex items-center w-full">
+        // Active DON!! pack from the left edge and rested from the right; the
+        // opponent's row is reversed, so its active group sits on the right.
+        <div
+          className={cn(
+            "flex items-center w-full",
+            mirrored && "flex-row-reverse",
+          )}
+        >
           {/* Active DON group */}
           <div className="flex items-center">
             {activeDon.map((don, i) => {
@@ -559,7 +570,12 @@ export const DonZone = React.memo(function DonZone({
 
           {/* Rested DON group — pushed to opposite end */}
           {restedDon.length > 0 && (
-            <div className="flex items-center ml-auto">
+            <div
+              className={cn(
+                "flex items-center",
+                mirrored ? "mr-auto" : "ml-auto",
+              )}
+            >
               {restedDon.map((don, i) => {
                 const entering = arrivals.has(don.instanceId) && !reducedMotion;
                 const flying =

@@ -284,6 +284,7 @@ function OpponentFieldComponent({
         style={{ left: zone2Right - stgDonWidth, top: oppLeaderTop, width: stgDonWidth, height: SQUARE }}
         motionDelayById={refreshDelays}
         hiddenDonIds={hiddenDonIds}
+        mirrored
       />
 
       {/* Zone 2: Character row */}
