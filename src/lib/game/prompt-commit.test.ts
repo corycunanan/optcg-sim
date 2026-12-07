@@ -1,7 +1,9 @@
+import type { PromptOptions } from "@shared/game-types";
 import { describe, expect, it } from "vitest";
 import {
   commitModeFor,
   enterConfirms,
+  isPromptAnsweredByDrag,
   PICK_TARGET,
   promptButtonId,
   promptButtons,
@@ -218,5 +220,17 @@ describe("enterConfirms", () => {
     });
     expect(enterConfirms(onPickCard, confirmButtons(false))).toBe(true);
     expect(enterConfirms(onPickCard, confirmButtons(true))).toBe(false);
+  });
+});
+
+describe("isPromptAnsweredByDrag (OPT-1112)", () => {
+  it("keeps the drag layer on only for prompts answered by a drag", () => {
+    expect(
+      isPromptAnsweredByDrag({ promptType: "REDISTRIBUTE_DON" } as PromptOptions)
+    ).toBe(true);
+    expect(
+      isPromptAnsweredByDrag({ promptType: "OPTIONAL_EFFECT" } as PromptOptions)
+    ).toBe(false);
+    expect(isPromptAnsweredByDrag(null)).toBe(false);
   });
 });
