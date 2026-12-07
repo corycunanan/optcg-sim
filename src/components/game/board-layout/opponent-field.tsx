@@ -9,7 +9,8 @@ import { EmptySlot } from "./empty-slot";
 import {
   SQUARE,
   SIDE_ZONE_GAP,
-  DON_DECK_CLEARANCE,
+  LIFE_COLUMN_H,
+  FIELD_H,
   FIELD_W,
 } from "./constants";
 import {
@@ -283,6 +284,7 @@ function OpponentFieldComponent({
         style={{ left: zone2Right - stgDonWidth, top: oppLeaderTop, width: stgDonWidth, height: SQUARE }}
         motionDelayById={refreshDelays}
         hiddenDonIds={hiddenDonIds}
+        mirrored
       />
 
       {/* Zone 2: Character row */}
@@ -320,15 +322,17 @@ function OpponentFieldComponent({
         );
       })}
 
-      {/* Zone 1 (right), under Life from the opponent's seat: DON!! deck */}
+      {/* Zone 1 (right): DON!! deck fan on top, beside the cost area and
+          top-aligned with it; Life below (mirrored, OPT-1085) */}
       <DonDeckPile
         count={opp?.donDeck.length ?? 0}
         arrivingCount={pileArrivingCounts?.get(zoneKey("don-deck"))}
         zoneKey={zoneKey("don-deck")}
+        mirrored
         style={{
           position: "absolute",
-          left: FIELD_W - SQUARE + sideCardOffsetX,
-          top: oppCharTop,
+          left: FIELD_W - SQUARE,
+          top: oppLeaderTop,
         }}
       />
 
@@ -343,11 +347,11 @@ function OpponentFieldComponent({
         damagePulseNonce={lifeDamagePulseNonce}
         scryPulseNonce={lifeScriedPulseNonce}
         onInspect={opp ? handlePreviewLife : undefined}
-        maxStackSpread={DON_DECK_CLEARANCE}
+        mirrored
         style={{
           position: "absolute",
-          left: FIELD_W - SQUARE + sideCardOffsetX,
-          top: oppTop,
+          left: FIELD_W - SQUARE,
+          top: oppTop + FIELD_H - LIFE_COLUMN_H,
         }}
       />
     </>
