@@ -43,6 +43,11 @@ const ALLOWED: Record<string, { count: number; reason: string }> = {
     reason:
       "OPT-1074 diamond polarity: a SET_POWER/SET_COST value is a buff or a debuff against the card's printed value, which is what the player compares it with.",
   },
+  "engine/battle-preview.ts": {
+    count: 1,
+    reason:
+      "OPT-1077: the DON!!/Counter/effect split of a combatant's power is measured against its printed power, which is the baseline the preview itemizes.",
+  },
   "engine/setup.ts": { count: 1, reason: "Leader Life fallback at setup, not a cost read." },
   "engine/battle.ts": { count: 1, reason: "costReducedAmount compares the printed cost with the cost paid." },
   "engine/execute.ts": { count: 1, reason: "costReducedAmount compares the printed cost with the cost paid." },
