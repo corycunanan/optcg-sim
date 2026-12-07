@@ -1003,6 +1003,9 @@ function BoardLayoutInner({
                         : blockStepInputEnabled)
                         ? () => {
                             counterStep.reset();
+                            // A Blocker staged before Pass must not carry
+                            // into the next Block Step.
+                            bs.setSelectedBlockerId(null);
                             dispatchBoardAction({ type: "PASS" });
                           }
                         : undefined
