@@ -69,8 +69,8 @@ import {
 export const scenarios: Scenario[] = [
   playCharacterScenario,
   playCharacterRestedScenario,
-  playCharacterFullAreaScenario,
   defendAttackScenario,
+  playCharacterFullAreaScenario,
   playEventTransformScenario,
   drawOneScenario,
   drawTwoScenario,
