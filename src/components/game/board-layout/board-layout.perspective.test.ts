@@ -183,27 +183,22 @@ vi.mock("./board-navbar", () => ({
     }),
 }));
 vi.mock("./mid-zone", () => ({
+  turnSides: () => ({ bottomActive: true, labels: ["You", "Them"], whose: "Your turn" }),
   MidZone: ({
     activePrompt,
-    blockerMode,
     canEndPhase,
-    canPass,
     canUndo,
     onAction,
   }: {
     activePrompt: { promptType: string } | null;
-    blockerMode?: unknown;
     canEndPhase: boolean;
-    canPass: boolean;
     canUndo: boolean;
     onAction: (action: { type: "PASS" }) => void;
   }) =>
     React.createElement("button", {
       "data-testid": "mid-zone",
       "data-active-prompt": activePrompt?.promptType ?? "none",
-      "data-blocker-mode": String(!!blockerMode),
       "data-can-end-phase": String(canEndPhase),
-      "data-can-pass": String(canPass),
       "data-can-undo": String(canUndo),
       onClick: () => onAction({ type: "PASS" }),
     }),
@@ -414,9 +409,7 @@ describe("BoardLayout bottom-player perspective", () => {
       expect(
         renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
       ).toMatchObject({
-        "data-blocker-mode": "false",
         "data-can-end-phase": "false",
-        "data-can-pass": "false",
         "data-can-undo": "false",
       });
       expect(
@@ -520,10 +513,7 @@ describe("BoardLayout bottom-player perspective", () => {
     expect(
       renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
     ).toMatchObject({
-      "data-blocker-mode": "false",
       "data-can-end-phase": "true",
-      // The Counter Step's Pass moved into the effect modal (OPT-1099).
-      "data-can-pass": "false",
       "data-can-undo": "true",
     });
     expect(
@@ -684,7 +674,6 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
 
     const pending = blockStepProps();
     expect(pending.mid["data-active-prompt"]).toBe("SELECT_TARGET");
-    expect(pending.mid["data-blocker-mode"]).toBe("false");
     expect(pending.field["data-in-block-step"]).toBe("false");
     expect(
       renderer!.root.findAllByProps({ "data-testid": "battle-step-modal" }),
@@ -703,7 +692,6 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
 
     const resolved = blockStepProps();
     expect(resolved.mid["data-active-prompt"]).toBe("none");
-    expect(resolved.mid["data-blocker-mode"]).toBe("false");
     expect(resolved.field["data-in-block-step"]).toBe("true");
   });
 
@@ -868,11 +856,6 @@ describe("BoardLayout Counter Step in the effect modal (OPT-1099)", () => {
       "data-can-confirm": "false",
       "data-can-pass": "true",
     });
-    expect(
-      renderer!.root.findByProps({ "data-testid": "mid-zone" }).props[
-        "data-can-pass"
-      ],
-    ).toBe("false");
     act(() => modal.onPass());
     expect(onAction).toHaveBeenCalledWith({ type: "PASS" });
   });
