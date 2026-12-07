@@ -40,6 +40,7 @@ import {
 } from "./constants";
 import { donSlotZoneKey, handSlotZoneKey, lifeZoneRotate } from "./board-geometry";
 import { isLookSlotZoneKey } from "@/lib/game/deck-look";
+import { GIVEN_DON_H, GIVEN_DON_W } from "@/lib/game/given-don-layout";
 
 const DON_TOKEN_W = 50;
 const DON_TOKEN_H = 70;
@@ -210,6 +211,47 @@ function BeneathCard({
 }
 
 /**
+ * A given DON!!'s own place under its card, as a flight box: the portrait
+ * DON!! card centered on that place, and the turn that lays it the way the
+ * stack draws it (OPT-1069). `fromEnd` counts from the last DON!! (1 = last).
+ * Read live, so a stack that re-centers as it grows pulls the flight along.
+ */
+export function givenDonPlace(
+  hostId: string | undefined,
+  fromEnd: number,
+  boardScale: number,
+): { box: GhostBox; rotate: number } | null {
+  if (!hostId || typeof document === "undefined") return null;
+  const stack = document.querySelector(
+    `[data-given-don-host="${CSS.escape(hostId)}"]`,
+  );
+  if (!stack) return null;
+  const places = Array.from(
+    stack.querySelectorAll<HTMLElement>(
+      "[data-given-don-index]:not([data-given-don-preview])",
+    ),
+  );
+  const place = places[places.length - fromEnd];
+  if (!place) return null;
+  const rect = place.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return null;
+  // The art lies a quarter turn from its group, which turns with the card.
+  const turn = (Number(stack.getAttribute("data-given-don-rotation")) || 0) + 90;
+  const rotate = ((turn % 360) + 360) % 360;
+  const w = GIVEN_DON_H * boardScale;
+  const h = GIVEN_DON_W * boardScale;
+  return {
+    box: {
+      x: rect.left + rect.width / 2 - w / 2,
+      y: rect.top + rect.height / 2 - h / 2,
+      w,
+      h,
+    },
+    rotate: rotate > 180 ? rotate - 360 : rotate,
+  };
+}
+
+/**
  * A travelling card (OPT-1054): flips where it stands when its destination
  * needs the other side, then flies a shallow arc to its destination. The
  * pose is a pure function of eased progress (`flightPose`), and the
@@ -233,6 +275,7 @@ function TravelGhost({
   fromRotate = 0,
   dipPx = 0,
   settleTo,
+  instantExit = false,
 }: {
   transition: CardTransition;
   from: GhostBox;
@@ -259,6 +302,9 @@ function TravelGhost({
   /** After landing, hold, then shrink onto this box before completing
    *  (a Counter reveal on the trash, OPT-1103). */
   settleTo?: () => GhostBox;
+  /** Leave in the frame the resting card appears, with no fade: a DON!!
+   *  hands off to the DON!! already drawn in its place (OPT-1069). */
+  instantExit?: boolean;
 }) {
   const plan = planFlight(transition);
   const endRotate = endRotateOverride ?? (transition.playedRested ? 90 : 0);
@@ -407,7 +453,9 @@ function TravelGhost({
         opacity: 1,
         transition: { duration: 0, delay: hiddenUntil },
       }}
-      exit={{ opacity: 0 }}
+      exit={
+        instantExit ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }
+      }
       transition={cardTransitions.zoneExit}
       style={{
         position: "fixed",
@@ -532,6 +580,17 @@ function FlyingCardNow({
       ? lookSlotRotate(transition.fromZoneKey)
       : lifeZoneRotate(transition.fromZoneKey),
   );
+  // A given DON!! lands in, and a returning one leaves, its own place in its
+  // card's given stack, turned the way the stack draws it (OPT-1069).
+  const [donPlace] = React.useState(() =>
+    isDonUnder
+      ? givenDonPlace(
+          transition.targetInstanceId,
+          transition.donStackFromEnd ?? 1,
+          boardScale,
+        )
+      : null,
+  );
   // A card landing in Life turns sideways on the way (OPT-1085).
   const lifeLandingRotate = lifeZoneRotate(transition.toZoneKey);
   // The flight takes over from the fan slot in the same frame it appears.
@@ -594,11 +653,13 @@ function FlyingCardNow({
   const destinationRect = toRect ?? fromRect;
 
   if (isDonUnder) {
-    // DON!! tokens fly the shared arc at a fixed pace with a lower cap
-    // (OPT-1054). A given DON!! slides under its card: it is clipped out
-    // wherever it overlaps the card, so it disappears beneath the card's
-    // edge (OPT-1058). A Refresh return slides out from under its card the
-    // same way, to its own slot in the cost area, and lands rested.
+    // A given DON!! flies straight into its own place in the card's given
+    // stack, where the stack keeps an empty slot for it, and the flight
+    // hands off to it in the frame it lands: one DON!! the whole way, with
+    // no sink, no fade and no stand-in (Prompt Spec §8, OPT-1069). It is
+    // clipped out wherever it overlaps the card, so it passes beneath it
+    // (OPT-1058). A Refresh return leaves from its place the same way, to
+    // its own slot in the cost area, and lands rested.
     const cardRect = isDonReturn ? fromRect : destinationRect;
     const cardRested =
       !!transition.targetInstanceId &&
@@ -611,6 +672,7 @@ function FlyingCardNow({
       w: tokenW,
       h: tokenH,
     });
+    const placeFromEnd = transition.donStackFromEnd ?? 1;
     const resolveTarget = isDonReturn
       ? () => {
           // The returning DON!! renders hidden in its cost-area slot until
@@ -622,27 +684,31 @@ function FlyingCardNow({
             : null;
           return measured(slot) ? centered(slot) : centered(destinationRect);
         }
-      : () => centered(destinationRect);
+      : () =>
+          givenDonPlace(transition.targetInstanceId, placeFromEnd, boardScale)
+            ?.box ?? centered(destinationRect);
     return (
       <BeneathCard
         rect={cardFootprint(cardRect, cardRested, boardScale)}
       >
         <TravelGhost
           transition={transition}
-          from={centered(fromRect)}
+          from={isDonReturn && donPlace ? donPlace.box : centered(fromRect)}
           resolveTarget={resolveTarget}
           variant="field"
           cardDb={cardDb}
           onComplete={onComplete}
           boardScale={boardScale}
-          profile={isDonReturn ? donReturnFlight : cardTransitions.donAttach}
-          endRotate={isDonReturn ? 90 : 0}
-          lean={!isDonReturn}
+          profile={isDonReturn ? donReturnFlight : cardTransitions.donGive}
+          fromRotate={isDonReturn ? (donPlace?.rotate ?? 0) : 0}
+          endRotate={isDonReturn ? 90 : (donPlace?.rotate ?? 0)}
+          lean={!isDonReturn && !donPlace}
+          instantExit
           content={
             <Card
               variant="don"
               state="in-flight"
-              artUrl={donArtUrl ?? undefined}
+              artUrl={donArtUrl || DEFAULT_DON_IMG}
               style={FILL_TRANSITION_FRAME}
             />
           }
@@ -687,6 +753,7 @@ function FlyingCardNow({
         onComplete={onComplete}
         boardScale={boardScale}
         profile={cardTransitions.donAttach}
+        instantExit
         content={
           <Card
             variant="don"
