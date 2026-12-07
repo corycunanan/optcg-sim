@@ -22,7 +22,6 @@ import {
   BOARD_CONTENT_H,
   MID_ZONE_H,
   EFFECT_MODAL_FIELD_OFFSET_Y,
-  EFFECT_MODAL_W,
 } from "./constants";
 import {
   boardZoneKey,
@@ -215,6 +214,7 @@ function BoardLayoutInner({
   );
   const modalRouting = useBoardModalRouting({
     activePrompt,
+    activePromptId,
     promptBlocked:
       !interactiveBoardOverlaysEnabled || boardBlocked,
     me,
@@ -605,7 +605,8 @@ function BoardLayoutInner({
                   }
                 : undefined
             }
-            isPromptHidden={modalRouting.isPromptHidden}
+            // The effect modal carries its own "Show prompt" button.
+            isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
             onShowPrompt={modalRouting.showPrompt}
             canUndo={
               boardInputEnabled && canUndo && !boardBlocked
@@ -737,8 +738,8 @@ function BoardLayoutInner({
                   className="absolute"
                   style={{
                     top: EFFECT_MODAL_FIELD_OFFSET_Y,
-                    left: (FIELD_W - EFFECT_MODAL_W) / 2,
-                    width: EFFECT_MODAL_W,
+                    left: FIELD_W / 2,
+                    transform: "translateX(-50%)",
                   }}
                 >
                   <BoardEffectModal
@@ -749,6 +750,12 @@ function BoardLayoutInner({
                     me={me}
                     opp={opp}
                     onAction={dispatchBoardAction}
+                    hidden={modalRouting.isPromptHidden}
+                    onToggleHidden={
+                      modalRouting.isPromptHidden
+                        ? modalRouting.showPrompt
+                        : modalRouting.hidePrompt
+                    }
                   />
                 </div>
               </div>

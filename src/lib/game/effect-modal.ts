@@ -19,7 +19,7 @@ const EFFECT_MODAL_PROMPT_TYPES: ReadonlySet<PromptOptions["promptType"]> =
   new Set<PromptOptions["promptType"]>(["OPTIONAL_EFFECT"]);
 
 export function usesEffectModal(
-  prompt: PromptOptions | null | undefined,
+  prompt: PromptOptions | null | undefined
 ): boolean {
   return !!prompt && EFFECT_MODAL_PROMPT_TYPES.has(prompt.promptType);
 }
@@ -60,11 +60,11 @@ export function isOpponentCard(
   instanceId: string | undefined,
   myIndex: 0 | 1 | null,
   me: PlayerState | null,
-  opp: PlayerState | null,
+  opp: PlayerState | null
 ): boolean {
   if (!instanceId || myIndex === null) return false;
   const card = [...zoneCards(me), ...zoneCards(opp)].find(
-    (candidate) => candidate.instanceId === instanceId,
+    (candidate) => candidate.instanceId === instanceId
   );
   return !!card && card.controller !== myIndex;
 }
@@ -90,7 +90,8 @@ export function effectModalOrigin({
   const base =
     prompt.promptType === "REVEAL_TRIGGER"
       ? "Trigger effect"
-      : (ORIGIN_BY_CARD_TYPE[cardDb[source.cardId]?.type ?? ""] ?? "Card effect");
+      : (ORIGIN_BY_CARD_TYPE[cardDb[source.cardId]?.type ?? ""] ??
+        "Card effect");
   if (!opponentSource) {
     return { label: base, opponent: false, cost };
   }
@@ -103,8 +104,8 @@ export function effectModalOrigin({
 
 /** The card whose effect is asking, if the prompt names one. */
 export function effectModalSource(
-  prompt: PromptOptions,
-): Pick<PromptSourceCard, "cardId"> & { instanceId?: string } | null {
+  prompt: PromptOptions
+): (Pick<PromptSourceCard, "cardId"> & { instanceId?: string }) | null {
   if ("sourceCard" in prompt && prompt.sourceCard) return prompt.sourceCard;
   if (prompt.promptType === "OPTIONAL_EFFECT") {
     const card = prompt.cards?.[0];

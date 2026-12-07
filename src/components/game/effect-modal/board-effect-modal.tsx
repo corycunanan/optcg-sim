@@ -22,18 +22,26 @@ export interface BoardEffectModalProps {
   me: PlayerState | null;
   opp: PlayerState | null;
   onAction: (action: GameAction) => void;
+  /** "Look at board" state, owned by the board's prompt routing so the
+   * overlays a prompt lays over the board center can hide with it. */
+  hidden: boolean;
+  onToggleHidden: () => void;
 }
 
 /** Actions for a prompt rendered in the modal, left to right, primary last. */
 export function effectModalActions(
   prompt: PromptOptions,
-  onAction: (action: GameAction) => void,
+  onAction: (action: GameAction) => void
 ): EffectModalAction[] {
   switch (prompt.promptType) {
     case "OPTIONAL_EFFECT":
       // Nothing to pick, so Activate commits on one click (Prompt Spec §3).
       return [
-        { id: "skip", label: "Skip", onSelect: () => onAction({ type: "PASS" }) },
+        {
+          id: "skip",
+          label: "Skip",
+          onSelect: () => onAction({ type: "PASS" }),
+        },
         {
           id: "activate",
           label: "Activate",
@@ -55,6 +63,8 @@ export function BoardEffectModal({
   me,
   opp,
   onAction,
+  hidden,
+  onToggleHidden,
 }: BoardEffectModalProps) {
   const source = effectModalSource(prompt);
   const origin = effectModalOrigin({
@@ -73,6 +83,8 @@ export function BoardEffectModal({
       headline={effectModalHeadline(prompt)}
       effectText={effectText || undefined}
       actions={effectModalActions(prompt, onAction)}
+      hidden={hidden}
+      onToggleHidden={onToggleHidden}
     />
   );
 }

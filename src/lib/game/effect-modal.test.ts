@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { CardDb, CardInstance, PlayerState, PromptOptions } from "@shared/game-types";
+import type {
+  CardDb,
+  CardInstance,
+  PlayerState,
+  PromptOptions,
+} from "@shared/game-types";
 import {
   effectModalHeadline,
   effectModalOrigin,
@@ -44,7 +49,7 @@ describe("usesEffectModal", () => {
         promptType: "PLAYER_CHOICE",
         effectDescription: "",
         choices: [],
-      }),
+      })
     ).toBe(false);
     expect(usesEffectModal(null)).toBe(false);
   });
@@ -57,16 +62,18 @@ describe("effectModalSource", () => {
         optional({
           sourceCard: { cardId: "OP01-016", instanceId: "i-nami" },
           cards: [instance("i-zoro", "OP01-001", 0)],
-        } as Partial<PromptOptions>),
-      ),
+        } as Partial<PromptOptions>)
+      )
     ).toEqual({ cardId: "OP01-016", instanceId: "i-nami" });
   });
 
   it("falls back to the optional effect's card", () => {
     expect(
       effectModalSource(
-        optional({ cards: [instance("i-zoro", "OP01-001", 0)] } as Partial<PromptOptions>),
-      ),
+        optional({
+          cards: [instance("i-zoro", "OP01-001", 0)],
+        } as Partial<PromptOptions>)
+      )
     ).toEqual({ cardId: "OP01-001", instanceId: "i-zoro" });
   });
 
@@ -77,26 +84,46 @@ describe("effectModalSource", () => {
 
 describe("effectModalOrigin", () => {
   const withSource = (cardId: string) =>
-    optional({ sourceCard: { cardId, instanceId: "x" } } as Partial<PromptOptions>);
+    optional({
+      sourceCard: { cardId, instanceId: "x" },
+    } as Partial<PromptOptions>);
 
   it("names the source card's type", () => {
     expect(
-      effectModalOrigin({ prompt: withSource("OP01-001"), cardDb, opponentSource: false }),
+      effectModalOrigin({
+        prompt: withSource("OP01-001"),
+        cardDb,
+        opponentSource: false,
+      })
     ).toEqual({ label: "Leader effect", opponent: false, cost: false });
     expect(
-      effectModalOrigin({ prompt: withSource("OP01-016"), cardDb, opponentSource: false })
-        .label,
+      effectModalOrigin({
+        prompt: withSource("OP01-016"),
+        cardDb,
+        opponentSource: false,
+      }).label
     ).toBe("Character effect");
     expect(
-      effectModalOrigin({ prompt: withSource("OP01-086"), cardDb, opponentSource: false })
-        .label,
+      effectModalOrigin({
+        prompt: withSource("OP01-086"),
+        cardDb,
+        opponentSource: false,
+      }).label
     ).toBe("Event effect");
   });
 
   it("prefixes the opponent's cards and flags them", () => {
     expect(
-      effectModalOrigin({ prompt: withSource("OP01-001"), cardDb, opponentSource: true }),
-    ).toEqual({ label: "Opponent's Leader effect", opponent: true, cost: false });
+      effectModalOrigin({
+        prompt: withSource("OP01-001"),
+        cardDb,
+        opponentSource: true,
+      })
+    ).toEqual({
+      label: "Opponent's Leader effect",
+      opponent: true,
+      cost: false,
+    });
   });
 
   it("reads Trigger effect for a Life Trigger and Battle with no source", () => {
@@ -112,10 +139,11 @@ describe("effectModalOrigin", () => {
         },
         cardDb,
         opponentSource: false,
-      }).label,
+      }).label
     ).toBe("Trigger effect");
     expect(
-      effectModalOrigin({ prompt: optional(), cardDb, opponentSource: false }).label,
+      effectModalOrigin({ prompt: optional(), cardDb, opponentSource: false })
+        .label
     ).toBe("Battle");
   });
 
@@ -126,7 +154,7 @@ describe("effectModalOrigin", () => {
         cardDb,
         opponentSource: false,
         cost: true,
-      }).cost,
+      }).cost
     ).toBe(true);
   });
 });
