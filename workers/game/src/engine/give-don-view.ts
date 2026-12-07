@@ -9,11 +9,15 @@
  * which opponent DON!! to give (`giveDonIdentity`) is not a recipient pick.
  */
 import type { GameState, PendingPromptState } from "../types.js";
+import { GIVE_DON_IDENTITY_PREFIX } from "./effect-resolver/actions/don.js";
 
 export function withGiveDonDetail(state: GameState, prompt: PendingPromptState): PendingPromptState {
   if (prompt.options.promptType !== "SELECT_TARGET") return prompt;
   const frame = state.effectStack.find((f) => f.id === prompt.resumeContext) ?? state.effectStack.at(-1);
   if (!frame || frame.giveDonIdentity) return prompt;
+  // Saves from before `giveDonIdentity` mark the DON!! pick with a marker in
+  // validTargets instead (resume/target.ts still reads it).
+  if (frame.validTargets?.some((id) => id.startsWith(GIVE_DON_IDENTITY_PREFIX))) return prompt;
 
   let giveDon: { amount: number; donState: "ACTIVE" | "RESTED" } | undefined;
   const action = frame.pausedAction;

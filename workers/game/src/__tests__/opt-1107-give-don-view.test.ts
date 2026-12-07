@@ -56,6 +56,22 @@ describe("OPT-1107 giveDon on recipient picks", () => {
     expect(options.giveDon).toEqual({ amount: 1, donState: "ACTIVE" });
   });
 
+  it("a legacy DON!! identity pick (marker in validTargets) carries nothing", () => {
+    const r = setup({
+      id: "give_legacy", category: "activate", trigger: { keyword: "ACTIVATE_MAIN" },
+      actions: [{ type: "GIVE_DON", target: { type: "LEADER_OR_CHARACTER", controller: "SELF", count: { up_to: 1 } }, params: { amount: 1 } }],
+    } as EffectBlock);
+    const top = r.state.effectStack.at(-1)!;
+    // A save from before giveDonIdentity: the frame names the pick by marker.
+    r.state = {
+      ...r.state,
+      effectStack: [...r.state.effectStack.slice(0, -1), { ...top, validTargets: ["give-don-identity:0:opt1107-ally", ...top.validTargets] }],
+    };
+    const options = sent(r.state);
+    if (options.promptType !== "SELECT_TARGET") throw new Error("expected a target pick");
+    expect(options.giveDon).toBeUndefined();
+  });
+
   it("other target picks carry nothing", () => {
     const r = setup({
       id: "ko", category: "activate", trigger: { keyword: "ACTIVATE_MAIN" },
