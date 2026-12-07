@@ -15,11 +15,14 @@ import type {
 import { DndContext, MeasuringStrategy } from "@dnd-kit/core";
 import { useReducedMotion } from "motion/react";
 import { TooltipProvider } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import {
   HAND_CARD_H,
   FIELD_W,
   BOARD_CONTENT_H,
   MID_ZONE_H,
+  EFFECT_MODAL_FIELD_OFFSET_Y,
+  EFFECT_MODAL_W,
 } from "./constants";
 import {
   boardZoneKey,
@@ -80,6 +83,8 @@ import { BoardDragOverlay } from "./board-drag-overlay";
 import { useBoardModalRouting } from "./use-board-modal-routing";
 import { useRedistributionState } from "./use-redistribution-state";
 import { mergeDonCountAdjustments } from "./don-count-adjustments";
+import { BoardEffectModal } from "../effect-modal/board-effect-modal";
+import { usesEffectModal } from "@/lib/game/effect-modal";
 
 // Transient pulse hooks intentionally produce no pulses under reduced motion,
 // but their empty collections can be recreated on a parent render. Reuse one
@@ -218,6 +223,12 @@ function BoardLayoutInner({
     onAction: dispatchBoardAction,
   });
   const boardPrompt = modalRouting.prompt;
+  // The top-center effect modal (Prompt Spec §2) takes the prompt types that
+  // have moved into it; the opponent's hand strip is hidden while it is open.
+  const effectModalPrompt =
+    interactiveBoardOverlaysEnabled && usesEffectModal(boardPrompt)
+      ? boardPrompt
+      : null;
 
   const redistribution = useRedistributionState(boardPrompt);
 
@@ -486,7 +497,14 @@ function BoardLayoutInner({
       />
 
       {/* ── Opponent Hand Layer ─────────────────────────────────────── */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center">
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center transition-opacity duration-200 ease-out",
+          effectModalPrompt && "opacity-0",
+        )}
+        data-testid="opponent-hand-strip"
+        data-hidden={effectModalPrompt ? "true" : "false"}
+      >
         <div
           className="relative flex items-end justify-center"
           style={{
@@ -705,6 +723,38 @@ function BoardLayoutInner({
 
       {interactiveBoardOverlaysEnabled && (
         <>
+          {/* ── Effect modal (top center, Prompt Spec §2) ──────────────── */}
+          {effectModalPrompt && (
+            <div
+              className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+              style={{ top: boardTop }}
+            >
+              <div
+                className="relative shrink-0"
+                style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+              >
+                <div
+                  className="absolute"
+                  style={{
+                    top: EFFECT_MODAL_FIELD_OFFSET_Y,
+                    left: (FIELD_W - EFFECT_MODAL_W) / 2,
+                    width: EFFECT_MODAL_W,
+                  }}
+                >
+                  <BoardEffectModal
+                    key={activePromptId ?? effectModalPrompt.promptType}
+                    prompt={effectModalPrompt}
+                    cardDb={cardDb}
+                    myIndex={myIndex}
+                    me={me}
+                    opp={opp}
+                    onAction={dispatchBoardAction}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           <SpotlightOverlay
             presentation={spotlight.presentation}
             cardDb={cardDb}
