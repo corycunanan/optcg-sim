@@ -169,6 +169,27 @@ function permanentModifierParam(
 }
 
 /**
+ * The number a MODIFY/SET modifier applies right now, resolving a dynamic
+ * amount (OP18-005's PER_COUNT aura) the same way the value layers do.
+ * Returns undefined instead of throwing when the value cannot be resolved,
+ * for readers that describe a modifier rather than apply it (OPT-1074).
+ */
+export function resolveModifierParam(
+  modifier: Modifier,
+  key: "amount" | "value",
+  state: GameState,
+  controller: 0 | 1,
+  cardDb: Map<string, CardData> | undefined,
+  sourceLabel: string,
+): number | undefined {
+  try {
+    return permanentModifierParam(modifier, key, state, controller, cardDb, sourceLabel);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Check whether a card is targeted by a permanent effect's modifiers.
  * For SELF targets (or no target), uses the static appliesTo array.
  * For non-SELF targets (e.g., CHARACTER with filter), dynamically resolves
