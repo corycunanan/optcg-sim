@@ -1,7 +1,10 @@
+import type { PromptOptions } from "@shared/game-types";
 import { describe, expect, it } from "vitest";
 import {
   commitModeFor,
   enterConfirms,
+  isPromptAnsweredByDrag,
+  PICK_TARGET,
   promptButtonId,
   promptButtons,
   stagesSelection,
@@ -202,8 +205,32 @@ describe("enterConfirms", () => {
 
   it("leaves Enter to inputs and focused buttons", () => {
     const inInput = key({
-      target: { closest: () => ({}) } as unknown as EventTarget,
+      target: {
+        closest: () => ({ matches: () => false }),
+      } as unknown as EventTarget,
     });
     expect(enterConfirms(inInput, confirmButtons(false))).toBe(false);
+  });
+
+  it("confirms from a focused pick target while Confirm is enabled (OPT-1111)", () => {
+    const onPickCard = key({
+      target: {
+        closest: () => ({ matches: (selector: string) => selector === PICK_TARGET }),
+      } as unknown as EventTarget,
+    });
+    expect(enterConfirms(onPickCard, confirmButtons(false))).toBe(true);
+    expect(enterConfirms(onPickCard, confirmButtons(true))).toBe(false);
+  });
+});
+
+describe("isPromptAnsweredByDrag (OPT-1112)", () => {
+  it("keeps the drag layer on only for prompts answered by a drag", () => {
+    expect(
+      isPromptAnsweredByDrag({ promptType: "REDISTRIBUTE_DON" } as PromptOptions)
+    ).toBe(true);
+    expect(
+      isPromptAnsweredByDrag({ promptType: "OPTIONAL_EFFECT" } as PromptOptions)
+    ).toBe(false);
+    expect(isPromptAnsweredByDrag(null)).toBe(false);
   });
 });
