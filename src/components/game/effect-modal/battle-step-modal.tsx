@@ -61,6 +61,7 @@ export function BattleStepModal({
         hidden={hidden}
         onToggleHidden={onToggleHidden}
         waiting={view.waiting}
+        takeFocus={!view.waiting}
         reset={view.waiting ? undefined : reset}
       />
     </div>

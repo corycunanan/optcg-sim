@@ -58,12 +58,6 @@ export function BoardNavbar({
       : connectionStatus === "connecting"
         ? "bg-gb-accent-amber"
         : "bg-gb-accent-red";
-  const turnLabel =
-    interactionMode === "spectator"
-      ? "Watching"
-      : isMyTurn
-        ? "Your Turn"
-        : "Opponent\u2019s Turn";
   const announcement = getBoardStatusAnnouncement({
     turnNumber,
     isMyTurn,
@@ -82,38 +76,9 @@ export function BoardNavbar({
         OPTCG SIM
       </span>
 
-      <div
-        className="flex flex-1 items-center justify-center gap-2"
-        role="group"
-        aria-label="Turn and phase status"
-      >
-        <span className="text-gb-text-bright text-sm font-semibold tabular-nums">
-          <span className="sr-only">
-            {turnNumber === null ? "Turn unavailable" : `Turn ${turnNumber}`}
-          </span>
-          <span aria-hidden="true">Turn {turnNumber ?? "\u2014"}</span>
-        </span>
-        <div
-          aria-hidden="true"
-          className={cn(
-            "h-2 w-2 shrink-0 rounded-full",
-            isMyTurn ? "bg-gb-accent-green" : "bg-gb-accent-amber"
-          )}
-        />
-        <span
-          className={cn(
-            "text-sm font-semibold",
-            isMyTurn ? "text-gb-accent-green" : "text-gb-text-dim"
-          )}
-        >
-          <span className="sr-only">{turnLabel}</span>
-          <span aria-hidden="true">{turnLabel}</span>
-        </span>
-        <span className="text-gb-accent-blue text-sm font-semibold">
-          <span className="sr-only">Current phase: {phaseLabel}</span>
-          <span aria-hidden="true">{phaseLabel}</span>
-        </span>
-      </div>
+      {/* Turn, whose turn and phase live in the middle strip's turn bar
+          (OPT-1070); the navbar keeps only their live announcement. */}
+      <div className="flex-1" />
 
       <div
         className="flex shrink-0 items-center gap-3"
