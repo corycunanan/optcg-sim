@@ -68,6 +68,7 @@ export async function GET(
       winReason: true,
       player1Id: true,
       player2Id: true,
+      startedAt: true,
     },
   });
 
@@ -90,6 +91,8 @@ export async function GET(
         ? getWinnerPerspective(game.winnerId, userId)
         : "NONE",
       canFallbackConcede: isPlayer && game.status === "IN_PROGRESS",
+      // OPT-1072: the in-game chat shows messages sent since this time.
+      startedAt: game.startedAt.toISOString(),
       ...(playerIndex !== undefined ? { playerIndex } : {}),
     },
     200,
