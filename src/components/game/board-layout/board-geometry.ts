@@ -58,6 +58,15 @@ export function boardZoneKey(
   return `${boardZonePrefix(playerIndex, bottomPlayerIndex)}-${zone}`;
 }
 
+/** Rotation a card has while it lies in a Life zone (OPT-1085): Life is
+ *  landscape, yours turned a quarter clockwise and the opponent's a quarter
+ *  counter-clockwise. Flights to and from Life start or end at this angle so
+ *  the card turns on the way instead of snapping. 0 for every other zone. */
+export function lifeZoneRotate(zoneKey: string): number {
+  if (!/^[po]-life$/.test(zoneKey)) return 0;
+  return zoneKey.startsWith("o-") ? -90 : 90;
+}
+
 /** Registry key for one card's slot inside a hand zone (OPT-1054). Flights
  *  to and from a hand use it to leave from, and land in, the card's own
  *  place in the fan instead of the hand container's edge. */
