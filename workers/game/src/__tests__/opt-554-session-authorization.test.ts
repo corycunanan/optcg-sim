@@ -1100,12 +1100,18 @@ for (const freshWriter of [false, true]) it(`OPT-969 ${freshWriter ? "ordinary s
   const done = convertPersistedGameState((await durableState.storage.get<{ state: GameState }>("session"))!.state, "state");
   expect(messages(socket).some(m => m.type === "action:rejected")).toBe(false);
   expect(done.pendingPrompt).toBeNull(); expect(done.effectStack).toEqual([]);
-  expect(done.turn.actionsPerformedThisTurn).toEqual(history);
+  // OPT-1078: the defender's last card was the Counter Event, so the live
+  // session passes the Counter Step for them after it resolves.
+  expect(done.turn.actionsPerformedThisTurn.slice(0, history.length)).toEqual(history);
+  expect(done.eventLog.some(e => e.type === "PROMPT_AUTO_RESOLVED")).toBe(done.players[1].hand.length === 0);
   expect(done.turn.actionsPerformedThisTurn.filter(a => a.actionType === "USE_COUNTER_EVENT")).toHaveLength(1);
   expect(evaluateCondition(done, { type: "ACTION_PERFORMED_THIS_TURN", controller: "SELF", action: "ACTIVATED_EVENT", filter: { base_cost_min: 1 } }, { controller: 1, sourceCardInstanceId: done.players[1].leader.instanceId, cardDb: second.cardDb })).toBe(true);
   expect(done.players[1].donDeck.filter(d => d.instanceId === donor)).toHaveLength(1);
   expect(done.players[1].trash.filter(c => c.cardId === "ST04-016")).toHaveLength(1);
-  expect(getEffectivePower(done.players[1].leader, second.cardDb.get(done.players[1].leader.cardId)!, done, second.cardDb)).toBe(9000);
+  // The +4000 Counter held: with the battle auto-passed to its end, the
+  // Leader took no damage (OPT-1078), or the battle is still open at 9000.
+  if (done.turn.battle) expect(getEffectivePower(done.players[1].leader, second.cardDb.get(done.players[1].leader.cardId)!, done, second.cardDb)).toBe(9000);
+  else expect(done.players[1].life).toHaveLength(before.players[1].life.length);
   await second.webSocketMessage(ws, targetReply);
   expect(messages(socket).some(m => m.type === "action:rejected")).toBe(true);
   expect(convertPersistedGameState((await durableState.storage.get<{ state: GameState }>("session"))!.state, "state")).toEqual(done);

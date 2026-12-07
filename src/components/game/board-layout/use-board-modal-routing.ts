@@ -58,12 +58,14 @@ export function useBoardModalRouting({
   );
   const showPrompt = useCallback(() => setHiddenPromptKey(null), []);
   const closeZonePreview = useCallback(() => setZonePreview(null), []);
+  const isPromptHidden = promptKey !== null && hiddenPromptKey === promptKey;
   const targetSelection = useInPlaceTargetSelection({
     prompt: prompt?.promptType === "SELECT_TARGET" ? prompt : null,
     me,
     opp,
     cardDb,
     onAction,
+    promptHidden: isPromptHidden,
   });
 
   // DON!! PLAYER_CHOICE prompts are answered on the board (Prompt Spec §8).
@@ -75,7 +77,7 @@ export function useBoardModalRouting({
     prompt,
     /** "Look at board" is on for the current prompt. Overlays a prompt lays
      * over the board center (fan, grid, option cards, effect row) hide too. */
-    isPromptHidden: promptKey !== null && hiddenPromptKey === promptKey,
+    isPromptHidden,
     hidePrompt,
     showPrompt,
     zonePreview,
