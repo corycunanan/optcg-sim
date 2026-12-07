@@ -5,11 +5,21 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { CardData, CardInstance, GameState, PendingPromptState } from "../types.js";
+import type {
+  CardData,
+  CardInstance,
+  GameState,
+  PendingPromptState,
+  ResumeContext,
+} from "../types.js";
 import { visibleStateForPlayer } from "../session/visibility.js";
 import { buildWaitingPromptView } from "../engine/waiting-prompt.js";
 import { revealTriggerPromptOptions } from "../engine/damage-frames.js";
-import { CARDS, createBattleReadyState, createTestCardDb } from "./factories.js";
+import {
+  CARDS,
+  createBattleReadyState,
+  createTestCardDb,
+} from "./factories.js";
 
 function battleState(): { state: GameState; cardDb: Map<string, CardData> } {
   const cardDb = createTestCardDb();
@@ -23,7 +33,7 @@ function withPrompt(state: GameState, prompt: PendingPromptState): GameState {
 function selectTargetPrompt(
   respondingPlayer: 0 | 1,
   cards: CardInstance[],
-  sourceInstanceId: string,
+  sourceInstanceId: string
 ): PendingPromptState {
   return {
     options: {
@@ -36,13 +46,16 @@ function selectTargetPrompt(
       ctaLabel: "Confirm",
     },
     respondingPlayer,
-    resumeContext: { effectSourceInstanceId: sourceInstanceId },
+    // Only the source id matters to the waiting-prompt view.
+    resumeContext: {
+      effectSourceInstanceId: sourceInstanceId,
+    } as unknown as ResumeContext,
   };
 }
 
 function firstCharacter(state: GameState, player: 0 | 1): CardInstance {
   const card = state.players[player].characters.find(
-    (character): character is CardInstance => character !== null,
+    (character): character is CardInstance => character !== null
   );
   if (!card) throw new Error(`player ${player} has no character`);
   return card;
@@ -55,7 +68,7 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
     const target = firstCharacter(state, 0);
     const withEffectPrompt = withPrompt(
       state,
-      selectTargetPrompt(1, [target], source.instanceId),
+      selectTargetPrompt(1, [target], source.instanceId)
     );
 
     const view = buildWaitingPromptView(withEffectPrompt, 0, cardDb);
@@ -78,7 +91,7 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
     const view = buildWaitingPromptView(
       withPrompt(state, selectTargetPrompt(1, [target], source.instanceId)),
       0,
-      cardDb,
+      cardDb
     );
 
     expect(view?.kind).toBe("EFFECT");
@@ -100,17 +113,17 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
     players[1] = {
       ...players[1],
       characters: players[1].characters.map((card) =>
-        card && card.instanceId === blocker.instanceId ? blocker : card,
+        card && card.instanceId === blocker.instanceId ? blocker : card
       ),
     };
 
     const view = buildWaitingPromptView(
       withPrompt(
         { ...state, players },
-        selectTargetPrompt(1, [firstCharacter(state, 0)], blocker.instanceId),
+        selectTargetPrompt(1, [firstCharacter(state, 0)], blocker.instanceId)
       ),
       0,
-      cardDb,
+      cardDb
     );
     expect(view?.effectText).toBe(CARDS.BLOCKER.effectText);
   });
@@ -125,7 +138,7 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
         resumeContext: "frame-1",
       }),
       0,
-      cardDb,
+      cardDb
     );
 
     expect(view).toEqual({ respondingPlayer: 1, kind: "LIFE_TRIGGER" });
@@ -140,10 +153,10 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
     const view = buildWaitingPromptView(
       withPrompt(
         state,
-        selectTargetPrompt(1, handCards, state.players[1].leader.instanceId),
+        selectTargetPrompt(1, handCards, state.players[1].leader.instanceId)
       ),
       0,
-      cardDb,
+      cardDb
     );
 
     expect(view?.faceDownCount).toBe(3);
@@ -162,11 +175,11 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
         selectTargetPrompt(
           1,
           [firstCharacter(state, 0)],
-          state.players[1].leader.instanceId,
-        ),
+          state.players[1].leader.instanceId
+        )
       ),
       0,
-      cardDb,
+      cardDb
     );
     expect(view?.faceDownCount).toBeUndefined();
   });
@@ -186,7 +199,7 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
         resumeContext: null,
       }),
       0,
-      cardDb,
+      cardDb
     );
 
     expect(view).toEqual({ respondingPlayer: 1, kind: "BATTLE" });
@@ -209,7 +222,7 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
         resumeContext: null,
       }),
       0,
-      cardDb,
+      cardDb
     );
 
     expect(view).toEqual({ respondingPlayer: 1, kind: "DECISION" });
@@ -221,10 +234,14 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
     const view = buildWaitingPromptView(
       withPrompt(
         state,
-        selectTargetPrompt(1, [firstCharacter(state, 0)], hiddenSource.instanceId),
+        selectTargetPrompt(
+          1,
+          [firstCharacter(state, 0)],
+          hiddenSource.instanceId
+        )
       ),
       0,
-      cardDb,
+      cardDb
     );
 
     expect(view).toEqual({ respondingPlayer: 1, kind: "DECISION" });
@@ -246,10 +263,10 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
     const view = buildWaitingPromptView(
       withPrompt(
         { ...state, players },
-        selectTargetPrompt(1, [firstCharacter(state, 0)], event.instanceId),
+        selectTargetPrompt(1, [firstCharacter(state, 0)], event.instanceId)
       ),
       0,
-      cardDb,
+      cardDb
     );
 
     expect(view?.kind).toBe("EFFECT");
@@ -263,7 +280,11 @@ describe("OPT-1076 waiting prompt view — transport", () => {
     const { state, cardDb } = battleState();
     const withEffectPrompt = withPrompt(
       state,
-      selectTargetPrompt(1, [firstCharacter(state, 0)], state.players[1].leader.instanceId),
+      selectTargetPrompt(
+        1,
+        [firstCharacter(state, 0)],
+        state.players[1].leader.instanceId
+      )
     );
 
     const waiting = visibleStateForPlayer(withEffectPrompt, cardDb, 0);
@@ -278,17 +299,27 @@ describe("OPT-1076 waiting prompt view — transport", () => {
   it("is absent with no prompt pending", () => {
     const { state, cardDb } = battleState();
     expect(buildWaitingPromptView(state, 0, cardDb)).toBeNull();
-    expect(visibleStateForPlayer(state, cardDb, 0).waitingPrompt).toBeUndefined();
+    expect(
+      visibleStateForPlayer(state, cardDb, 0).waitingPrompt
+    ).toBeUndefined();
   });
 
   it("carries no valid-target list and no staged selection", () => {
     const { state, cardDb } = battleState();
     const target = firstCharacter(state, 0);
-    const prompt = selectTargetPrompt(1, [target], state.players[1].leader.instanceId);
+    const prompt = selectTargetPrompt(
+      1,
+      [target],
+      state.players[1].leader.instanceId
+    );
     const view = buildWaitingPromptView(withPrompt(state, prompt), 0, cardDb);
 
     expect(view).not.toHaveProperty("validTargets");
     expect(view).not.toHaveProperty("cards");
-    expect(Object.keys(view ?? {}).sort()).toEqual(["kind", "respondingPlayer", "source"]);
+    expect(Object.keys(view ?? {}).sort()).toEqual([
+      "kind",
+      "respondingPlayer",
+      "source",
+    ]);
   });
 });
