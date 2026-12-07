@@ -12,11 +12,15 @@ import {
 } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Card } from "../card";
-import { CARD_SIZES } from "../card/sizes";
 import { getBoardZoneLabel } from "./accessibility";
 import { PileReceipt } from "./pile-receipt";
-
-const LIFE_STACK_OFFSET = 20;
+import {
+  LIFE_CARD_H,
+  LIFE_CARD_W,
+  LIFE_CASCADE_MAX,
+  LIFE_COLUMN_H,
+  lifeStrip,
+} from "./constants";
 
 interface LifeStack {
   /** Each visible card's face, top first ("U"/"D"). */
@@ -81,7 +85,7 @@ export const LifeZone = React.memo(function LifeZone({
   damagePulseNonce,
   scryPulseNonce,
   onInspect,
-  maxStackSpread,
+  mirrored = false,
 }: {
   life: LifeCard[];
   cardDb: CardDb;
@@ -93,13 +97,14 @@ export const LifeZone = React.memo(function LifeZone({
   damagePulseNonce?: number;
   scryPulseNonce?: number;
   onInspect?: () => void;
-  /** Most the cards under the top one may peek out below it, in board px.
-   *  The DON!! deck sits right under Life (OPT-1057), so the stack tightens
-   *  to stay clear of it. */
-  maxStackSpread?: number;
+  /** The opponent's column (OPT-1085): the DON!! deck sits above Life, so
+   *  the top Life card is at the top and the cascade runs down. */
+  mirrored?: boolean;
 }) {
   const zonePos = useZonePosition();
   const reducedMotion = useReducedMotion();
+  // Flights to and from Life (damage, Life to hand, add to Life) resolve the
+  // zone to the top Life card's own footprint, not the whole column.
   const ref = useCallback(
     (node: HTMLDivElement | null) => {
       if (zoneKey) {
@@ -140,10 +145,37 @@ export const LifeZone = React.memo(function LifeZone({
   }, [turningDown]);
   const lifeCardId = (card: LifeCard, index: number) =>
     card.face === "UP" ? card.cardId : turningDown.get(index);
-  const stackOffset =
-    maxStackSpread !== undefined && count > 1
-      ? Math.min(LIFE_STACK_OFFSET, maxStackSpread / (count - 1))
-      : LIFE_STACK_OFFSET;
+  // Landscape cascade (OPT-1085, BOARD-LAYOUT-SPEC §4): the top Life card
+  // sits next to the DON!! deck, fully visible, and each card under it peeks
+  // one strip further away, so every card shows whether it is face up.
+  const strip = lifeStrip(count);
+  const topCardY = mirrored ? 0 : LIFE_CASCADE_MAX;
+  const cardY = (stackIndex: number) =>
+    mirrored ? topCardY + stackIndex * strip : topCardY - stackIndex * strip;
+  // Yours turns a quarter clockwise, the opponent's a quarter the other way,
+  // so each player's cards read from their own side of the table.
+  const rotateClass = mirrored ? "-rotate-90" : "rotate-90";
+  const renderLifeCard = (card: LifeCard, stackIndex: number) => (
+    <div
+      className={cn("absolute", rotateClass)}
+      style={{
+        left: (LIFE_CARD_W - LIFE_CARD_H) / 2,
+        top: (LIFE_CARD_H - LIFE_CARD_W) / 2,
+        width: LIFE_CARD_H,
+        height: LIFE_CARD_W,
+      }}
+    >
+      <Card
+        variant="life"
+        data={{
+          cardDb,
+          cardId: lifeCardId(card, stackIndex),
+        }}
+        faceDown={card.face === "DOWN"}
+        sleeveUrl={sleeveUrl}
+      />
+    </div>
+  );
   const triggerFeedbackActive = triggerPulse && !reducedMotion;
   const damageFeedbackActive =
     damagePulseNonce !== undefined && !reducedMotion;
@@ -172,7 +204,6 @@ export const LifeZone = React.memo(function LifeZone({
   return (
     <motion.div
       key={`damage:${zoneFeedback === "damage" ? damagePulseNonce : 0}`}
-      ref={ref}
       role={onInspect ? "button" : "group"}
       tabIndex={onInspect ? 0 : undefined}
       aria-label={onInspect ? `${zoneLabel}. Inspect life` : zoneLabel}
@@ -180,8 +211,8 @@ export const LifeZone = React.memo(function LifeZone({
       onKeyDown={handleKeyDown}
       style={{
         ...style,
-        width: CARD_SIZES.field.width,
-        height: CARD_SIZES.field.height,
+        width: LIFE_CARD_W,
+        height: LIFE_COLUMN_H,
       }}
       animate={
         zoneFeedback === "damage"
@@ -196,10 +227,9 @@ export const LifeZone = React.memo(function LifeZone({
           ? lifeDamageImpact.transition
           : { duration: 0 }
       }
-      // The zone box is `CARD_SIZES.field` and the top life card sits at
-      // top-0/left-0 filling it exactly, so every ring drawn here — focus,
-      // damage, and the two pulses below — traces that card's own outline.
-      // It takes the card silhouette for the same reason `CardHighlightRing`
+      // The zone box is the whole Life column, so every ring drawn here —
+      // focus, damage, and the two pulses below — frames the cascade. It
+      // takes the card silhouette for the same reason `CardHighlightRing`
       // does (SHAPE-LANGUAGE.md §The card radius).
       className={cn(
         "relative rounded-card focus-visible:outline-none",
@@ -237,30 +267,26 @@ export const LifeZone = React.memo(function LifeZone({
       )}
 
       <div
-        className="absolute top-0 left-0"
-        style={{ zIndex: Math.max(1, count) }}
+        ref={ref}
+        className="absolute left-0"
+        style={{
+          top: topCardY,
+          width: LIFE_CARD_W,
+          height: LIFE_CARD_H,
+          zIndex: Math.max(1, count),
+        }}
       >
         <PileReceipt visibleCount={count} showRemovals>
           {topCard ? (
-            <Card
-              key={`life:${epoch}:0`}
-              variant="life"
-              data={{
-                cardDb,
-                cardId: lifeCardId(topCard, 0),
-              }}
-              faceDown={topCard.face === "DOWN"}
-              sleeveUrl={sleeveUrl}
-              overlays={{ countBadge: count }}
-            />
-          ) : (
             <div
-              aria-hidden
-              style={{
-                width: CARD_SIZES.field.width,
-                height: CARD_SIZES.field.height,
-              }}
-            />
+              key={`life:${epoch}:0`}
+              className="relative"
+              style={{ width: LIFE_CARD_W, height: LIFE_CARD_H }}
+            >
+              {renderLifeCard(topCard, 0)}
+            </div>
+          ) : (
+            <div aria-hidden style={{ width: LIFE_CARD_W, height: LIFE_CARD_H }} />
           )}
         </PileReceipt>
       </div>
@@ -270,22 +296,15 @@ export const LifeZone = React.memo(function LifeZone({
         return (
           <div
             key={`life:${epoch}:${stackIndex}`}
+            className="absolute left-0"
             style={{
-              position: "absolute",
-              left: 0,
-              top: stackIndex * stackOffset,
+              top: cardY(stackIndex),
+              width: LIFE_CARD_W,
+              height: LIFE_CARD_H,
               zIndex: count - stackIndex,
             }}
           >
-            <Card
-              variant="life"
-              data={{
-                cardDb,
-                cardId: lifeCardId(card, stackIndex),
-              }}
-              faceDown={card.face === "DOWN"}
-              sleeveUrl={sleeveUrl}
-            />
+            {renderLifeCard(card, stackIndex)}
           </div>
         );
       })}

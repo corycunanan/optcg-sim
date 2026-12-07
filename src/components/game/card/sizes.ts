@@ -11,6 +11,7 @@ export const CARD_SIZES: Record<CardSize, { width: number; height: number }> = {
   modal: { width: 120, height: 168 },  // modal target picker / trash grid
   preview: { width: 200, height: 280 }, // preview page showcase + large callouts
   don: { width: 50, height: 70 },      // DON!! token in the cost area
+  donDeck: { width: 60, height: 84 },  // DON!! deck fan back (OPT-1085)
 };
 
 /** Default size token for a given variant. Consumers can override via `size`. */
