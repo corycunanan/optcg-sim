@@ -5,7 +5,9 @@ import { useReducedMotion } from "motion/react";
 import type { CardInstance, GameEvent } from "@shared/game-types";
 import type { ZonePositionRegistry } from "@/contexts/zone-position-context";
 import {
+  counterEventInstanceIds,
   findLatestSpotlight,
+  isCounterEventActivation,
   spotlightCardZoneKey,
   type SpotlightCard,
   type SpotlightPresentation,
@@ -17,7 +19,7 @@ import {
   zoneFaceDown,
   type FlightFlip,
 } from "@/lib/game/card-motion";
-import { cardStagger } from "@/lib/motion";
+import { cardStagger, cardTravel, counterReveal } from "@/lib/motion";
 import { isPickCardZoneKey } from "@/lib/game/hidden-zone-pick";
 import {
   EMPTY_DECK_LOOK_INDEX,
@@ -99,6 +101,10 @@ export interface CardTransition {
   /** The card travels face-up and turns face-down where it lands (a
    *  revealed pick joining the opponent's hand, OPT-1056). */
   landFaceDown?: boolean;
+  /** A played Counter (OPT-1103): it flies from the hand to its owner's
+   *  trash, lands enlarged, holds so both players can read it, then settles
+   *  onto the pile. Reduced motion skips the flight but keeps the hold. */
+  counterReveal?: boolean;
 }
 
 export type ReceivedHands = readonly [
@@ -124,6 +130,30 @@ const MAX_CONCURRENT = 24;
 // before the flight completes, with margin (OPT-1054). `onComplete` is the
 // normal cleanup path.
 const AUTO_EXPIRE_MS = 1500;
+/** A Counter reveal holds and settles on the trash after its flight
+ *  (OPT-1103): its safety net is that much longer. */
+const COUNTER_REVEAL_EXTRA_MS = counterReveal.holdMs + counterReveal.settleMs;
+
+/** How long one Counter reveal takes from its start, in ms. */
+export function counterRevealLengthMs(reducedMotion: boolean): number {
+  const settle = counterReveal.holdMs + counterReveal.settleMs;
+  if (reducedMotion) return settle;
+  return Math.round(FLIP_SECONDS * 1000) + cardTravel.maxMs + settle;
+}
+
+/** A Counter dropped on a card starts its reveal from that card (OPT-1103).
+ *  Only a Character Counter's event names its target. */
+export function counterFromDropTarget(
+  transition: CardTransition,
+  event: GameEvent,
+  zoneRegistry: ZonePositionRegistry | null,
+): CardTransition {
+  if (event.type !== "COUNTER_USED" || !zoneRegistry) return transition;
+  const targetId = event.payload.counterTargetInstanceId;
+  const zone = targetId ? zoneRegistry.getCardZone(targetId) : null;
+  return zone ? { ...transition, fromZoneKey: zone } : transition;
+}
+
 /** Per-token stagger inside a count-N expansion (DON!! attach, Life to deck),
  *  matching the timeline's sibling stagger (OPT-1054 `cardStagger`): DON!!
  *  tokens and draws deal `drawMs` apart, moves into a stacked pile `pileMs`
@@ -591,6 +621,7 @@ function eventToTransition(
   // The source side is unknown: plan no flip, so the ghost shows its
   // destination side for the whole move.
   let sourceSideUnknown = false;
+  let counterReveal = false;
 
   switch (type) {
     case "CARD_PLAYED": {
@@ -651,13 +682,14 @@ function eventToTransition(
       break;
     }
     case "COUNTER_USED": {
+      // OPT-1103: every Counter, Character or Event, reveals on the trash.
       const p = event.payload;
-      if (p.type !== "event" || !p.cardId) return null;
+      if (!p.cardId || p.cardId === "hidden") return null;
       cardId = p.cardId;
       cardInstanceId = p.cardInstanceId ?? null;
       from = `${prefix}-hand`;
       to = `${prefix}-trash`;
-      kind = "transform";
+      counterReveal = true;
       break;
     }
     case "CARD_DRAWN": {
@@ -773,7 +805,7 @@ function eventToTransition(
     type === "CARD_RETURNED_TO_DECK" ||
     type === "CARD_ADDED_TO_LIFE";
   const spotlightCard =
-    type === "CARD_KO"
+    type === "CARD_KO" || counterReveal
       ? null
       : matchSpotlightCard(
           spotlight,
@@ -800,6 +832,7 @@ function eventToTransition(
       : zoneFaceDown(from, { handFaceDown, lifeFaceDown }),
     destinationFaceDown: zoneFaceDown(to, { handFaceDown, lifeFaceDown }),
     playedRested: event.type === "CARD_PLAYED" ? event.payload.playedRested : undefined,
+    ...(counterReveal ? { counterReveal: true } : {}),
     waitForSpotlightId: spotlightCard ? spotlight!.id : undefined,
     spotlightSourceSize: spotlightCard
       ? spotlight!.cards.length === 1
@@ -893,6 +926,8 @@ export function useCardTransitions(
   // event cannot name its new hand instance (an opponent's redacted draw)
   // lands in the hand card that just appeared (OPT-1056).
   const handIdsRef = useRef<[Set<string>, Set<string>] | null>(null);
+  // When the last queued Counter reveal settles, in epoch ms (OPT-1103).
+  const revealBusyUntilRef = useRef(0);
 
   // Detect new events and create transitions
   useEffect(() => {
@@ -946,7 +981,11 @@ export function useCardTransitions(
       ? (timeline.offsets.get(newSpotlight.timestamp) ?? 0)
       : 0;
     const newTransitions: TimedTransition[] = [];
+    const counterIds = counterEventInstanceIds(newEvents);
+    const dropped = isDragging || dragCooldownRef.current;
     for (const event of newEvents) {
+      // A Counter Event reveals once, on the trash (OPT-1103).
+      if (isCounterEventActivation(event, counterIds)) continue;
       const offsetMs = eventOffsetMs(timeline, event);
       const waitsForSpotlight =
         batchSpotlight !== null &&
@@ -959,7 +998,13 @@ export function useCardTransitions(
         receivedHands,
         deckLooks,
       );
-      for (const transition of produced) {
+      for (const produced0 of produced) {
+        // A Counter dropped on its target leaves from there, where the drag
+        // let go of it, instead of jumping back to the hand (OPT-1103).
+        const transition =
+          dropped && produced0.counterReveal
+            ? counterFromDropTarget(produced0, event, zoneRegistry ?? null)
+            : produced0;
         newTransitions.push({
           offsetMs,
           transition:
@@ -1003,12 +1048,14 @@ export function useCardTransitions(
     // server-confirmed duplicate during the drag cooldown. Spotlight-owned
     // transforms are different: they must stay queued to reserve their pile
     // arrivals and play after the spotlight yields.
-    const presentableTransitions =
-      isDragging || dragCooldownRef.current
-        ? newTransitions.filter(
-            ({ transition }) => transition.waitForSpotlightId !== undefined
-          )
-        : newTransitions;
+    // A Counter's reveal is not the drag's visual: it always plays.
+    const presentableTransitions = dropped
+      ? newTransitions.filter(
+          ({ transition }) =>
+            transition.waitForSpotlightId !== undefined ||
+            transition.counterReveal
+        )
+      : newTransitions;
 
     if (presentableTransitions.length === 0) return;
 
@@ -1030,9 +1077,24 @@ export function useCardTransitions(
       ).slice(-MAX_CONCURRENT)
     );
 
+    // Counters played back to back each get their own reveal: a reveal
+    // waits for the one before it to settle (OPT-1103).
+    const now = Date.now();
+    const queued = staggered.map((transition) => {
+      if (!transition.counterReveal) return transition;
+      const startAt = Math.max(
+        now + (transition.delay ?? 0) * 1000,
+        revealBusyUntilRef.current,
+      );
+      revealBusyUntilRef.current =
+        startAt + counterRevealLengthMs(!!reducedMotion);
+      const delay = (startAt - now) / 1000;
+      return delay > 0 ? { ...transition, delay } : transition;
+    });
+
     queueMicrotask(() => {
       setTransitions((prev) => {
-        const combined = [...prev, ...staggered];
+        const combined = [...prev, ...queued];
         return combined.slice(-MAX_CONCURRENT);
       });
     });
@@ -1057,7 +1119,10 @@ export function useCardTransitions(
         prev.filter(
           (t) =>
             t.waitForSpotlightId !== undefined ||
-            now - t.startedAt < AUTO_EXPIRE_MS + (t.delay ?? 0) * 1000
+            now - t.startedAt <
+              AUTO_EXPIRE_MS +
+                (t.delay ?? 0) * 1000 +
+                (t.counterReveal ? COUNTER_REVEAL_EXTRA_MS : 0)
         )
       );
     }, AUTO_EXPIRE_MS);

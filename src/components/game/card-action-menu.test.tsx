@@ -56,7 +56,11 @@ const cardDb = {
 
 function renderMenu(
   effectAvailability: Record<string, EffectAvailability[]> | undefined,
-  overrides: { cardDb?: CardDb; onAction?: (action: GameAction) => void } = {}
+  overrides: {
+    cardDb?: CardDb;
+    onAction?: (action: GameAction) => void;
+    canActivate?: boolean;
+  } = {}
 ) {
   let renderer!: ReactTestRenderer;
   act(() => {
@@ -67,6 +71,7 @@ function renderMenu(
           cardDb={overrides.cardDb ?? cardDb}
           onAction={overrides.onAction ?? vi.fn()}
           onClose={vi.fn()}
+          canActivate={overrides.canActivate}
         />
       </EffectAvailabilityProvider>
     );
@@ -127,6 +132,15 @@ describe("CardActionMenuContent", () => {
       act(() => renderer.unmount());
     }
   );
+
+  it("disables a usable effect while the board can't activate (a prompt is open)", () => {
+    const renderer = renderMenu(
+      { "card-1": [{ effectId: "activate-main-1", status: "usable" }] },
+      { canActivate: false }
+    );
+    const [item] = actionItems(renderer);
+    expect(item.props.disabled).toBe(true);
+  });
 
   it("enables and dispatches an available Activate Main effect", () => {
     const onAction = vi.fn();
