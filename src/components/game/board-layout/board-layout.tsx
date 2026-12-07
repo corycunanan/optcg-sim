@@ -711,7 +711,10 @@ function BoardLayoutInner({
   const { transitions: cardAnimations, removeTransition } = useCardTransitions(
     eventLog,
     bottomPlayerIndex,
-    drag.activeDrag !== null,
+    // A drop held by the interruption dialog is still in the player's hand
+    // until Confirm: its play then leaves from where the card hovers, as a
+    // drop would (OPT-1103), however long the dialog stayed open.
+    drag.activeDrag !== null || pendingDrop !== null,
     zoneRegistry,
     spotlight.presentation,
     receivedHands,
