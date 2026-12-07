@@ -15,6 +15,7 @@ import type {
 } from "@dnd-kit/core";
 import type { CardDb, GameAction, TurnState } from "@shared/game-types";
 import { isCounterEvent } from "@/lib/game/counter-eligibility";
+import { counterEventTargetsOwnCard } from "@/lib/game/counter-step";
 import type { DragPayload } from "./constants";
 import { boardKeyboardCoordinates } from "./board-keyboard-coordinates";
 
@@ -110,6 +111,22 @@ export function resolveHandCardDropAction(
   const cardData = cardDb[dragData.card.cardId];
   if (!cardData || typeof dropData.type !== "string") return null;
 
+  // A Counter Event that targets one of your own cards drops on that card,
+  // which answers its "up to 1 of your Leader or Character" pick (§7.3).
+  // A card that is not being attacked is confirmed first (OPT-1101).
+  if (
+    battle &&
+    counterEventTargetsOwnCard(cardData) &&
+    dropData.type === "counter-target" &&
+    typeof dropData.targetInstanceId === "string"
+  ) {
+    return {
+      type: "USE_COUNTER_EVENT",
+      cardInstanceId: dragData.card.instanceId,
+      counterTargetInstanceId: dropData.targetInstanceId,
+    };
+  }
+
   if (cardData.type === "Event" && OWN_FIELD_DROP_TYPES.has(dropData.type)) {
     if (battle && isCounterEvent(cardData)) {
       return {
@@ -128,17 +145,19 @@ export function resolveHandCardDropAction(
   }
 
   // OPT-1046: a Stage with a granted Counter (OP18-021) counters like a
-  // Character; the server rejects one whose effective value is 0.
+  // Character; the server rejects one whose effective value is 0. Any of the
+  // defender's Leader or Characters is legal (rule 7-1-3-1-1); a card that is
+  // not being attacked is confirmed first (OPT-1101).
   if (
     (cardData.type === "Character" || cardData.type === "Stage") &&
     dropData.type === "counter-target" &&
     battle &&
-    dropData.targetInstanceId === battle.targetInstanceId
+    typeof dropData.targetInstanceId === "string"
   ) {
     return {
       type: "USE_COUNTER",
       cardInstanceId: dragData.card.instanceId,
-      counterTargetInstanceId: battle.targetInstanceId,
+      counterTargetInstanceId: dropData.targetInstanceId,
     };
   }
 

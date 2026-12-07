@@ -88,7 +88,7 @@ export class GameSession implements DurableObject {
   /** OPT-366: deterministic priority-roll sequence (test-only). */
   private testPriorityRolls: number[] | null = null;
   private readonly authorizer: SessionAuthorizer;
-  private readonly coordinator = new SessionCoordinator();
+  private readonly coordinator = new SessionCoordinator({ autoPassUnanswerableBattleSteps: true });
   private readonly repository: SessionRepository;
   private readonly rateLimiter = new SessionRateLimiter();
   private readonly spectatorPolicy: SpectatorPolicy;
@@ -751,7 +751,9 @@ export class GameSession implements DurableObject {
         drainPregame: (state) => this.drainPregame(state),
         advanceStartOfTurn: (state) => this.runStartOfTurnAutoPhases(state),
       });
-      return { ...resumed, state: this.coordinator.surfaceRevealTrigger(resumed.state, cardDb) };
+      // OPT-1078: an unanswerable Block or Counter Step is passed in this step.
+      const skipped = this.coordinator.passSkippedBattleSteps(this.coordinator.surfaceRevealTrigger(resumed.state, cardDb), cardDb);
+      return { ...resumed, state: skipped.state, ...(skipped.gameOver ? { gameOver: skipped.gameOver } : {}) };
     });
     if (!attempt.ok) return this.rejectAction(ws, action, ENGINE_ERROR_REJECTION);
     const result = attempt.value;
