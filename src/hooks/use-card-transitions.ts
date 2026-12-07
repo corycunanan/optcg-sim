@@ -64,6 +64,11 @@ export interface CardTransition {
    *  the card the token passes beneath. Split out from `instanceId` so a
    *  DON!! target is distinguishable from a target-zone card. */
   targetInstanceId?: string;
+  /** For `kind: "don-attach"`, where the DON!! lands in its card's given
+   *  stack, counted from the end (1 = the last DON!!). The stack already
+   *  holds every DON!! the state gave, the ones still flying drawn hidden,
+   *  so the flight lands in its own place (OPT-1069). */
+  donStackFromEnd?: number;
   /** Number of destination cards represented by this visual. Count-only
    *  transform events use one fizzle plus an aggregated pile receipt. */
   arrivalCount?: number;
@@ -194,6 +199,7 @@ export function eventToTransitions(
         kind: "don-attach",
         delay: (i * cardStagger.drawMs) / 1000,
         targetInstanceId: targetId,
+        donStackFromEnd: count - i,
       });
     }
     return out;

@@ -374,6 +374,10 @@ const board = {
      *  fixed `durationMs`, with the arc capped lower (`arcMaxPx`, design px)
      *  because tokens are small and travel in sets. */
     donAttach: { durationMs: 260, arcMaxPx: 24 },
+    /** Giving a DON!! to a card (Prompt Spec §8, OPT-1069): one flight of
+     *  about 350ms, no overshoot, straight into its own place in the card's
+     *  given stack. It replaces the sink, shift and slide-out sequence. */
+    donGive: { durationMs: 350, arcMaxPx: 24 },
     /** Refresh Phase return (OPT-1058): attached DON!! slide out from under
      *  their cards to the cost area, `staggerMs` apart, and land rested. No
      *  lean, so the token's turn to rested reads cleanly. */
