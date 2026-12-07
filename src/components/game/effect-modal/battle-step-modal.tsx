@@ -19,6 +19,8 @@ export interface BattleStepModalProps {
   onPass?: () => void;
   hidden: boolean;
   onToggleHidden: () => void;
+  /** Counter Step click path: clears the staged card and target. */
+  reset?: { onReset: () => void; disabled?: boolean };
 }
 
 /**
@@ -35,6 +37,7 @@ export function BattleStepModal({
   onPass,
   hidden,
   onToggleHidden,
+  reset,
 }: BattleStepModalProps) {
   const actions = view.waiting
     ? []
@@ -58,6 +61,7 @@ export function BattleStepModal({
         hidden={hidden}
         onToggleHidden={onToggleHidden}
         waiting={view.waiting}
+        reset={view.waiting ? undefined : reset}
       />
     </div>
   );

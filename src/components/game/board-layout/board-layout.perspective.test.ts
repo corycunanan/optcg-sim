@@ -522,7 +522,8 @@ describe("BoardLayout bottom-player perspective", () => {
     ).toMatchObject({
       "data-blocker-mode": "false",
       "data-can-end-phase": "true",
-      "data-can-pass": "true",
+      // The Counter Step's Pass moved into the effect modal (OPT-1099).
+      "data-can-pass": "false",
       "data-can-undo": "true",
     });
     expect(
@@ -828,5 +829,51 @@ describe("BoardLayout Block Step in the effect modal (OPT-1095)", () => {
       "data-headline": "Opponent is choosing",
       "data-waiting": "true",
     });
+  });
+});
+
+describe("BoardLayout Counter Step in the effect modal (OPT-1099)", () => {
+  const battle = {
+    battleId: "battle-2",
+    attackerInstanceId: "player-1-character",
+    targetInstanceId: "player-0-leader",
+    attackerPower: 6000,
+    defenderPower: 5000,
+    counterPowerAdded: 0,
+    blockerActivated: false,
+  };
+
+  it("gives the defender the Counter Step home state with Pass", () => {
+    const onAction = vi.fn();
+    battleStateOverride.current = {
+      battle,
+      inBattle: true,
+      isDefender: true,
+      inBlockStep: false,
+      canDragCounter: true,
+      canPass: true,
+    };
+    renderComposition(0, {
+      interactionMode: "full",
+      battlePhase: "COUNTER_STEP",
+      onAction,
+    });
+    const modal = renderer!.root.findByProps({
+      "data-testid": "battle-step-modal",
+    }).props;
+    expect(modal).toMatchObject({
+      "data-kind": "COUNTER_STEP",
+      "data-role": "defender",
+      "data-headline": "Play Counter cards or pass",
+      "data-can-confirm": "false",
+      "data-can-pass": "true",
+    });
+    expect(
+      renderer!.root.findByProps({ "data-testid": "mid-zone" }).props[
+        "data-can-pass"
+      ],
+    ).toBe("false");
+    act(() => modal.onPass());
+    expect(onAction).toHaveBeenCalledWith({ type: "PASS" });
   });
 });

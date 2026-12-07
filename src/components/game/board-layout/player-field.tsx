@@ -20,6 +20,7 @@ import { cardNameAliases } from "@shared/card-names";
 import { useActiveEffects } from "@/contexts/active-effects-context";
 import { useFieldArrivals } from "@/hooks/use-field-arrivals";
 import { isCounterEvent } from "@/lib/game/counter-eligibility";
+import { counterEventTargetsOwnCard } from "@/lib/game/counter-step";
 import { EmptySlot } from "./empty-slot";
 import {
   SQUARE,
@@ -215,13 +216,26 @@ function PlayerFieldComponent({
   const arrivals = useFieldArrivals(fieldIds);
   const draggedHandData =
     activeDrag?.type === "hand-card" ? cardDb[activeDrag.card.cardId] : undefined;
+  // Counter Step (Prompt Spec §7.3): a Character or Stage Counter, and a
+  // Counter Event that targets one of your own cards, drop on that card. A
+  // Counter Event with no target on your side drops anywhere on your field.
+  const targetedCounterEvent =
+    canDragCounter && counterEventTargetsOwnCard(draggedHandData);
   const eventFieldDropActive =
     draggedHandData?.type === "Event" &&
-    (canInteract || (canDragCounter && isCounterEvent(draggedHandData)));
+    (canInteract ||
+      (canDragCounter && isCounterEvent(draggedHandData) && !targetedCounterEvent));
   const characterCounterDragActive =
-    canDragCounter && (draggedHandData?.type === "Character" || draggedHandData?.type === "Stage");
+    (canDragCounter &&
+      (draggedHandData?.type === "Character" || draggedHandData?.type === "Stage")) ||
+    targetedCounterEvent;
   const playSignalActive =
     activeDrag?.type !== "hand-card" || activeDrag.affordable !== false;
+  // Empty slots and the Stage take a play only in your Main Phase, or an
+  // untargeted Counter Event in the Counter Step; a Counter drag never
+  // lights them.
+  const slotDragType =
+    canInteract || eventFieldDropActive ? activeDragType : null;
 
   return (
     <>
@@ -267,7 +281,7 @@ function PlayerFieldComponent({
               key={`plr-c${i}`}
               slotIndex={i}
               label={`C${i + 1}`}
-              activeDragType={activeDragType}
+              activeDragType={slotDragType}
               draggedCardType={draggedHandData?.type}
               playSignalActive={playSignalActive}
               eventDropTarget={eventFieldDropActive}
@@ -400,7 +414,7 @@ function PlayerFieldComponent({
       <DroppableStageZone
         card={me?.stage ?? null}
         cardDb={cardDb}
-        activeDragType={activeDragType}
+        activeDragType={slotDragType}
         draggedCardType={draggedHandData?.type}
         playSignalActive={playSignalActive}
         eventDropTarget={eventFieldDropActive}
