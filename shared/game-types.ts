@@ -1032,6 +1032,35 @@ export type PromptOptions =
   | OptionalEffectPrompt;
 
 /**
+ * Origin label of a prompt (OPT-1075, Prompt Spec §5): the source card's kind,
+ * "Battle" for the Block and Counter Steps, which have no source card, and
+ * "· Cost" appended while a cost is being paid. Never "Your effect": the
+ * client adds "Opponent's" for the other player's card.
+ */
+export type PromptOriginBase =
+  | "Leader effect"
+  | "Character effect"
+  | "Stage effect"
+  | "Event effect"
+  | "Trigger effect"
+  | "Battle";
+
+export type PromptOriginLabel = PromptOriginBase | `${PromptOriginBase} · Cost`;
+
+/**
+ * The three pieces of copy every prompt carries (OPT-1075). The worker writes
+ * them; the client renders them and falls back to `effectDescription` only for
+ * a prompt from a state saved before this.
+ */
+export interface PromptCopy {
+  originLabel?: PromptOriginLabel;
+  /** One imperative line, sentence case, under about 60 characters. */
+  headline?: string;
+  /** "Select {count} from {zone}". Card picks only. */
+  helperLine?: string;
+}
+
+/**
  * The card whose effect raised a prompt. Attached by the session right before
  * a prompt is sent so every effect modal can name its source card. Absent for
  * pregame decisions and battle-step prompts that have no effect source.
@@ -1043,6 +1072,10 @@ export interface PromptSourceCard {
 
 export interface SelectBlockerPrompt {
   promptType: "SELECT_BLOCKER";
+  /** Prompt copy written by the worker (OPT-1075). */
+  originLabel?: PromptOriginLabel;
+  headline?: string;
+  helperLine?: string;
   validTargets: string[];
   optional: boolean;
   timeoutMs: number;
@@ -1050,6 +1083,10 @@ export interface SelectBlockerPrompt {
 
 export interface RevealTriggerPrompt {
   promptType: "REVEAL_TRIGGER";
+  /** Prompt copy written by the worker (OPT-1075). */
+  originLabel?: PromptOriginLabel;
+  headline?: string;
+  helperLine?: string;
   sourceCard?: PromptSourceCard;
   /** Player-facing action the prompt is for; titles the modal (OPT-779). */
   actionLabel?: string;
@@ -1061,6 +1098,10 @@ export interface RevealTriggerPrompt {
 
 export interface ArrangeTopCardsPrompt {
   promptType: "ARRANGE_TOP_CARDS";
+  /** Prompt copy written by the worker (OPT-1075). */
+  originLabel?: PromptOriginLabel;
+  headline?: string;
+  helperLine?: string;
   sourceCard?: PromptSourceCard;
   /** Player-facing action the prompt is for; titles the modal (OPT-779). */
   actionLabel?: string;
@@ -1081,6 +1122,10 @@ export interface ArrangeTopCardsPrompt {
 
 export interface SelectTargetPrompt {
   promptType: "SELECT_TARGET";
+  /** Prompt copy written by the worker (OPT-1075). */
+  originLabel?: PromptOriginLabel;
+  headline?: string;
+  helperLine?: string;
   sourceCard?: PromptSourceCard;
   /** Player-facing action the prompt is for; titles the modal (OPT-779). */
   actionLabel?: string;
@@ -1112,6 +1157,10 @@ export interface SelectTargetPrompt {
 
 export interface RedistributeDonPrompt {
   promptType: "REDISTRIBUTE_DON";
+  /** Prompt copy written by the worker (OPT-1075). */
+  originLabel?: PromptOriginLabel;
+  headline?: string;
+  helperLine?: string;
   sourceCard?: PromptSourceCard;
   /** Player-facing action the prompt is for; titles the modal (OPT-779). */
   actionLabel?: string;
@@ -1123,6 +1172,10 @@ export interface RedistributeDonPrompt {
 
 export interface PlayerChoicePrompt {
   promptType: "PLAYER_CHOICE";
+  /** Prompt copy written by the worker (OPT-1075). */
+  originLabel?: PromptOriginLabel;
+  headline?: string;
+  helperLine?: string;
   sourceCard?: PromptSourceCard;
   /** Player-facing action the prompt is for; titles the modal (OPT-779). */
   actionLabel?: string;
@@ -1152,6 +1205,10 @@ export interface PlayerChoicePrompt {
 
 export interface OptionalEffectPrompt {
   promptType: "OPTIONAL_EFFECT";
+  /** Prompt copy written by the worker (OPT-1075). */
+  originLabel?: PromptOriginLabel;
+  headline?: string;
+  helperLine?: string;
   sourceCard?: PromptSourceCard;
   /** Player-facing action the prompt is for; titles the modal (OPT-779). */
   actionLabel?: string;
