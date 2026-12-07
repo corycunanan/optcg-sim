@@ -71,6 +71,8 @@ import {
 } from "./prompts/select-target";
 import {
   deckSearchGridScenario,
+  handOrTrashPickScenario,
+  deckAndTrashPickScenario,
   lookTopFivePickScenario,
   trashGridPickScenario,
   trashPickScenario,
@@ -122,6 +124,8 @@ export const scenarios: Scenario[] = [
   trashPickScenario,
   trashGridPickScenario,
   deckSearchGridScenario,
+  handOrTrashPickScenario,
+  deckAndTrashPickScenario,
   selectTargetTotalScenario,
   arrangeTopFourScenario,
   playerChoiceThreeOptionsScenario,

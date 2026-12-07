@@ -442,23 +442,31 @@ function BoardLayoutInner({
           clear: donMove.clear,
         }
       : null;
+  // OPT-1100: a two-zone pick also offers hand or field cards in place,
+  // under the same limit as its fan or grid (Prompt Spec §6.3).
+  const placePick = centerPick?.placeById ? centerPick : null;
   const promptSelectionById = modalRouting.isPromptHidden
     ? undefined
-    : donMoveActive
+    : placePick?.placeById
+      ? placePick.placeById
+      : donMoveActive
       ? donMove.model?.byId
       : (donPick.model?.byId ?? modalRouting.targetSelection.model?.byId);
   const { toggle: toggleTarget } = modalRouting.targetSelection;
   const { toggle: toggleDon } = donPick;
   const { toggle: toggleDonMove } = donMove;
   const donPickActive = modalRouting.donPickActive;
+  const togglePlace = placePick?.toggle ?? null;
   const onTargetToggle = useCallback(
     (instanceId: string) =>
-      donMoveActive
+      togglePlace
+        ? togglePlace(instanceId)
+        : donMoveActive
         ? toggleDonMove(instanceId)
         : donPickActive
           ? toggleDon(instanceId)
           : toggleTarget(instanceId),
-    [donMoveActive, donPickActive, toggleDon, toggleDonMove, toggleTarget],
+    [donMoveActive, donPickActive, toggleDon, toggleDonMove, togglePlace, toggleTarget],
   );
   // Step 2 of a move previews the staged DON!! under the chosen Character.
   const previewDonCountByCard = modalRouting.isPromptHidden
@@ -1178,6 +1186,10 @@ function BoardLayoutInner({
               sleeveUrl={
                 sleeveUrls[centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex]
               }
+              pilePrefix={boardZonePrefix(
+                centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
+                bottomPlayerIndex
+              )}
               hidden={modalRouting.isPromptHidden}
             />
           )}

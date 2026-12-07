@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { CardDb } from "@shared/game-types";
 import {
   HIDDEN_PICK_GRID_COLUMNS,
   gridTypeChips,
+  gridZoneTabLabel,
   gridZoneTitle,
+  hiddenZoneOf,
   sortGridCards,
+  type HiddenZone,
 } from "@/lib/game/hidden-zone-pick";
+import { useZonePosition } from "@/contexts/zone-position-context";
 import { cardTransitions } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { CARD_SIZES } from "../card/sizes";
@@ -40,12 +44,16 @@ const SCROLL_H = Math.round(VISIBLE_ROWS * ROW_H) + GRID_PAD;
  * count of eligible cards. A trash keeps its newest-first order; a deck is
  * sorted by type, then cost, so the grid never shows the deck's order.
  * Filtering keeps the staged pick.
+ *
+ * OPT-1100: a pick across two hidden zones (deck and trash) gets one tab
+ * per zone, each with a green count of the picks made there (§6.3).
  */
 export function HiddenZonePickGrid({
   pick,
   cardDb,
   top,
   sleeveUrl,
+  pilePrefix,
   hidden,
 }: {
   pick: HiddenZonePickState;
@@ -53,24 +61,60 @@ export function HiddenZonePickGrid({
   /** Board-center y in design px. */
   top: number;
   sleeveUrl?: string | null;
+  /** Zone prefix of the piles the cards come from ("player", "opponent"). */
+  pilePrefix: string;
   hidden: boolean;
 }) {
-  const zone = pick.pick.zones[0] ?? "trash";
+  const zones = pick.pick.zones;
+  const [tab, setTab] = useState<HiddenZone>(zones[0] ?? "trash");
+  const zone = zones.includes(tab) ? tab : (zones[0] ?? "trash");
   const [filter, setFilter] = useState<string | null>(null);
+  const zoneOf = (slot: HiddenPickSlot) =>
+    hiddenZoneOf(slot.card, pick.pick.blind);
+  const inZone = useMemo(
+    () =>
+      pick.slots.filter(
+        (slot) => hiddenZoneOf(slot.card, pick.pick.blind) === zone
+      ),
+    [pick.pick.blind, pick.slots, zone]
+  );
   const sorted = useMemo(
     () =>
       sortGridCards(
-        pick.slots.map((slot) => ({ ...slot.card, slot })),
+        inZone.map((slot) => ({ ...slot.card, slot })),
         zone,
         (cardId) => cardDb[cardId]
       ).map((entry) => entry.slot),
-    [cardDb, pick.slots, zone]
+    [cardDb, inZone, zone]
   );
   const typeOf = (slot: HiddenPickSlot) => cardDb[slot.card.cardId]?.type;
   const chips = gridTypeChips(sorted.map(typeOf));
-  const shown = filter ? sorted.filter((slot) => typeOf(slot) === filter) : sorted;
-  const eligible = pick.slots.filter((slot) => slot.state !== "ineligible").length;
+  const activeFilter = chips.some((chip) => chip.type === filter) ? filter : null;
+  const shown = activeFilter
+    ? sorted.filter((slot) => typeOf(slot) === activeFilter)
+    : sorted;
+  const eligible = inZone.filter((slot) => slot.state !== "ineligible").length;
   const title = gridZoneTitle(zone, pick.owner);
+
+  // A staged trash pick that is not on screen (another tab, or filtered
+  // out) leaves from its pile, not from a cell that is gone (§6.3).
+  const zonePos = useZonePosition();
+  const shownIds = new Set(shown.map((slot) => slot.card.instanceId));
+  const offscreenTrashPicks = pick.slots
+    .filter(
+      (slot) =>
+        slot.state === "selected" &&
+        slot.card.zone === "TRASH" &&
+        !shownIds.has(slot.card.instanceId)
+    )
+    .map((slot) => slot.card.instanceId)
+    .join(",");
+  useEffect(() => {
+    if (!offscreenTrashPicks) return;
+    for (const id of offscreenTrashPicks.split(",")) {
+      zonePos.registerCard(id, `${pilePrefix}-trash`);
+    }
+  }, [offscreenTrashPicks, pilePrefix, zonePos]);
 
   return (
     <div
@@ -84,7 +128,11 @@ export function HiddenZonePickGrid({
           <motion.div
             key="grid"
             role="group"
-            aria-label={`${title}: ${eligible} eligible`}
+            aria-label={
+              zones.length > 1
+                ? `${title} and more: ${eligible} eligible here`
+                : `${title}: ${eligible} eligible`
+            }
             className="bg-gb-surface/95 border-gb-border-strong pointer-events-auto absolute rounded-lg border shadow-lg"
             style={{ width: GRID_W, top: -(SCROLL_H + 56) / 2 }}
             initial={{ opacity: 0 }}
@@ -93,13 +141,58 @@ export function HiddenZonePickGrid({
             transition={cardTransitions.zoneExit}
           >
             <div className="flex items-center gap-2 px-4 pt-3 pb-2">
-              <span className="text-gb-text-bright mr-auto text-base font-semibold">
-                {title}
-                <span className="text-gb-text-subtle font-medium"> · {eligible} eligible</span>
-              </span>
+              {zones.length > 1 ? (
+                <div role="tablist" aria-label="Zones" className="mr-auto flex items-center gap-2">
+                  {zones.map((z) => {
+                    const on = z === zone;
+                    const picked = pick.slots.filter(
+                      (slot) => slot.state === "selected" && zoneOf(slot) === z
+                    ).length;
+                    return (
+                      <button
+                        key={z}
+                        type="button"
+                        role="tab"
+                        aria-selected={on}
+                        data-testid="hidden-pick-tab"
+                        data-zone={z}
+                        onClick={() => {
+                          setTab(z);
+                          setFilter(null);
+                        }}
+                        className={cn(
+                          "flex items-center gap-2 rounded-md border-b-4 px-2 text-base font-semibold whitespace-nowrap transition-colors focus-visible:ring-4 focus-visible:ring-gb-signal-eligible focus-visible:outline-none",
+                          on
+                            ? "border-gb-accent-amber text-gb-text-bright"
+                            : "text-gb-text-subtle hover:text-gb-text-bright border-transparent"
+                        )}
+                      >
+                        {gridZoneTabLabel(z)}
+                        {picked > 0 && (
+                          <span
+                            data-testid="hidden-pick-tab-count"
+                            aria-label={`${picked} picked`}
+                            className="bg-gb-signal-selected text-gb-bg rounded px-2 text-base font-semibold"
+                          >
+                            {picked}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  <span className="text-gb-text-subtle text-base font-medium">
+                    · {eligible} eligible
+                  </span>
+                </div>
+              ) : (
+                <span className="text-gb-text-bright mr-auto text-base font-semibold">
+                  {title}
+                  <span className="text-gb-text-subtle font-medium"> · {eligible} eligible</span>
+                </span>
+              )}
               <div role="group" aria-label="Filter by card type" className="flex gap-2">
                 {chips.map((chip) => {
-                  const on = filter === chip.type;
+                  const on = activeFilter === chip.type;
                   return (
                     <button
                       key={chip.label}
