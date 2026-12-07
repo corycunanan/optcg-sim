@@ -20,7 +20,10 @@ import { cardNameAliases } from "@shared/card-names";
 import { useActiveEffects } from "@/contexts/active-effects-context";
 import { useFieldArrivals } from "@/hooks/use-field-arrivals";
 import { isCounterEvent } from "@/lib/game/counter-eligibility";
-import { counterEventTargetsOwnCard } from "@/lib/game/counter-step";
+import {
+  counterEventTargetsOwnCard,
+  counterTakesTarget,
+} from "@/lib/game/counter-step";
 import { EmptySlot } from "./empty-slot";
 import {
   SQUARE,
@@ -229,6 +232,13 @@ function PlayerFieldComponent({
     (canDragCounter &&
       (draggedHandData?.type === "Character" || draggedHandData?.type === "Stage")) ||
     targetedCounterEvent;
+  // A Counter Event takes only the kind of card its text names: a
+  // Leader-only Event (OP10-019) never lights a Character, and the reverse.
+  const leaderCounterTarget =
+    characterCounterDragActive && counterTakesTarget(draggedHandData, "leader");
+  const characterCounterTarget =
+    characterCounterDragActive &&
+    counterTakesTarget(draggedHandData, "character");
   const playSignalActive =
     activeDrag?.type !== "hand-card" || activeDrag.affordable !== false;
   // Empty slots and the Stage take a play only in your Main Phase, or an
@@ -313,9 +323,9 @@ function PlayerFieldComponent({
             oncePerTurnUsed={oncePerTurnUsed}
             targetSelection={targetSelectionById?.get(char.instanceId)}
             onTargetToggle={() => onTargetToggle?.(char.instanceId)}
-            counterTarget={
-              characterCounterDragActive && defenderInstanceId === char.instanceId
-            }
+            // Any of your cards takes a Counter; one that is not being
+            // attacked is confirmed first (OPT-1101).
+            counterTarget={characterCounterTarget}
             counterDragActive={characterCounterDragActive}
             eventDropTarget={eventFieldDropActive}
             onSelect={
@@ -372,9 +382,7 @@ function PlayerFieldComponent({
           powerMod={powerModPulses?.get(me.leader.instanceId)}
           effectsNegatedPulseNonce={effectsNegatedPulses?.get(me.leader.instanceId)}
           attackRedirectedPulseNonce={attackRedirectedPulses?.get(me.leader.instanceId)}
-          counterTarget={
-            characterCounterDragActive && defenderInstanceId === me.leader.instanceId
-          }
+          counterTarget={leaderCounterTarget}
           eventDropTarget={eventFieldDropActive}
           counterPulse={counterPulseIds?.has(me.leader.instanceId)}
           canActivateMain={canActivateMain}

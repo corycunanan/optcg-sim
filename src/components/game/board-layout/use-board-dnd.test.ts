@@ -91,7 +91,7 @@ describe("resolveHandCardDropAction", () => {
     });
   });
 
-  it("uses a Character counter only when dropped on the current defender", () => {
+  it("gives a Character counter to the card it is dropped on (OPT-1101 confirms an off-target one)", () => {
     const drag = { type: "hand-card" as const, card: handCard("char-1") };
 
     expect(
@@ -113,7 +113,11 @@ describe("resolveHandCardDropAction", () => {
         db,
         battle
       )
-    ).toBeNull();
+    ).toEqual({
+      type: "USE_COUNTER",
+      cardInstanceId: "char-1-instance",
+      counterTargetInstanceId: "other-card",
+    });
   });
 
   it("OPT-1046: sends a Stage dropped on the defender as a symbol counter", () => {
