@@ -304,6 +304,54 @@ describe("OPT-1074 board effect summaries — one entry per effect kind", () => 
       ),
     ).toEqual([]);
   });
+
+  // Codex review on PR #871: every PERMANENT prohibition is removed when its
+  // source leaves the field, so it never lasts "for the rest of the game".
+  it("labels a permanent prohibition as lasting while its source is in play", () => {
+    const { state, cardDb } = battleState();
+    const target = firstCharacter(state, 0);
+    const entry = onlyEntry(
+      withProhibition(state, {
+        prohibitionType: "CANNOT_BE_KO",
+        appliesTo: [target.instanceId],
+        duration: { type: "PERMANENT" },
+      }),
+      cardDb,
+    );
+    expect(entry.duration.kind).toBe("PERMANENT");
+    expect(entry.duration.label).toBe("While the source card is in play");
+  });
+
+  // Codex review on PR #871: a dynamic amount (OP18-005's PER_COUNT aura) is
+  // resolved to what it is worth now, never shown as +0.
+  it("resolves a dynamic power amount instead of reporting +0", () => {
+    const { state, cardDb } = battleState();
+    const target = firstCharacter(state, 0);
+    const name = cardDb.get(target.cardId)!.name;
+    const entry = onlyEntry(
+      withEffect(state, {
+        modifiers: [
+          {
+            type: "MODIFY_POWER",
+            params: {
+              amount: {
+                type: "PER_COUNT",
+                source: "MATCHING_CARDS_ON_FIELD",
+                multiplier: 1000,
+                filter: { name },
+              },
+            },
+          } as Modifier,
+        ],
+        appliesTo: [target.instanceId],
+      }),
+      cardDb,
+    );
+    expect(entry.amount).toBeGreaterThan(0);
+    expect(entry.amount! % 1000).toBe(0);
+    expect(entry.label).toBe(`+${entry.amount} power`);
+    expect(entry.polarity).toBe("BUFF");
+  });
 });
 
 describe("OPT-1074 board effect summaries — grouping", () => {

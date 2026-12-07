@@ -33,6 +33,7 @@ import type {
 } from "./effect-types.js";
 import { findCardInState } from "./state.js";
 import { prohibitionCoversInstanceId } from "./prohibitions.js";
+import { resolveModifierParam } from "./modifiers.js";
 
 const PROHIBITION_KINDS: Readonly<Record<string, BoardEffectKind>> = {
   CANNOT_BE_KO: "PROTECTION",
@@ -195,11 +196,6 @@ function fieldCardsOf(player: GameState["players"][number]): CardInstance[] {
   return cards;
 }
 
-function numericParam(modifier: Modifier, key: "amount" | "value"): number | undefined {
-  const value = modifier.params?.[key];
-  return typeof value === "number" ? value : undefined;
-}
-
 function stringParam(modifier: Modifier, key: string): string | undefined {
   const value = modifier.params?.[key];
   return typeof value === "string" && value ? value : undefined;
@@ -227,10 +223,16 @@ function summarizeModifier(
   effect: RuntimeActiveEffect,
   side: 0 | 1,
   printed: { power?: number; cost?: number },
+  // Resolves a numeric or dynamic amount to what it is worth now (PER_COUNT
+  // auras such as OP18-005), so a dynamic value is never shown as +0.
+  param: (key: "amount" | "value") => number | undefined,
 ): ModifierSummary {
   switch (modifier.type) {
     case "MODIFY_POWER": {
-      const amount = numericParam(modifier, "amount") ?? 0;
+      const amount = param("amount");
+      if (amount === undefined) {
+        return { kind: "POWER_UP", polarity: "BUFF", label: "Power changes" };
+      }
       return {
         kind: amount < 0 ? "POWER_DOWN" : "POWER_UP",
         polarity: amount < 0 ? "DEBUFF" : "BUFF",
@@ -239,7 +241,10 @@ function summarizeModifier(
       };
     }
     case "SET_POWER": {
-      const amount = numericParam(modifier, "value") ?? 0;
+      const amount = param("value");
+      if (amount === undefined) {
+        return { kind: "POWER_SET", polarity: "BUFF", label: "Power is set" };
+      }
       const base = printed.power;
       return {
         kind: "POWER_SET",
@@ -249,7 +254,10 @@ function summarizeModifier(
       };
     }
     case "MODIFY_COST": {
-      const amount = numericParam(modifier, "amount") ?? 0;
+      const amount = param("amount");
+      if (amount === undefined) {
+        return { kind: "COST_DOWN", polarity: "BUFF", label: "Cost changes" };
+      }
       return {
         kind: amount > 0 ? "COST_UP" : "COST_DOWN",
         polarity: amount > 0 ? "DEBUFF" : "BUFF",
@@ -258,7 +266,10 @@ function summarizeModifier(
       };
     }
     case "SET_COST": {
-      const amount = numericParam(modifier, "value") ?? 0;
+      const amount = param("value");
+      if (amount === undefined) {
+        return { kind: "COST_SET", polarity: "BUFF", label: "Cost is set" };
+      }
       const base = printed.cost;
       return {
         kind: "COST_SET",
@@ -323,6 +334,9 @@ function printedValues(
 
 function summarizeEffects(
   visible: GameState,
+  // Resolves dynamic amounts. The resolved number reveals nothing new: the
+  // card's effective power or cost already reaches the client.
+  authoritative: GameState,
   cardDb: Map<string, CardData>,
   fieldCards: readonly CardInstance[],
 ): BoardEffectSummary[] {
@@ -344,6 +358,15 @@ function summarizeEffects(
           effect,
           side,
           printedValues(affected, cardDb),
+          (key) =>
+            resolveModifierParam(
+              modifier,
+              key,
+              authoritative,
+              effect.controller,
+              cardDb,
+              effect.sourceEffectBlockId,
+            ),
         );
         summaries.push({
           id: `${effect.id}:${modifierIndex}:${side}`,
@@ -400,7 +423,9 @@ function summarizeProhibitions(
     const kind = PROHIBITION_KINDS[prohibition.prohibitionType] ?? "OTHER";
     const label =
       PROHIBITION_LABELS[prohibition.prohibitionType] ?? "Ongoing restriction";
-    const duration = durationSummary(prohibition.duration, undefined);
+    // Every PERMANENT prohibition is removed when its source leaves the field
+    // (expireSourceLeftZone, duration-tracker.ts), so it is source-bound.
+    const duration = durationSummary(prohibition.duration, "permanent");
     const source = sourceSummary(
       visible,
       prohibition.sourceCardInstanceId,
@@ -475,7 +500,7 @@ export function buildBoardEffectSummaries(
 ): BoardEffectSummary[] {
   const fieldCards = visible.players.flatMap(fieldCardsOf);
   return [
-    ...summarizeEffects(visible, cardDb, fieldCards),
+    ...summarizeEffects(visible, authoritative, cardDb, fieldCards),
     ...summarizeProhibitions(visible, authoritative, cardDb, fieldCards),
   ];
 }
