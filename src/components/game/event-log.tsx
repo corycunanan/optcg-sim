@@ -80,12 +80,18 @@ function line(items: LineItem[], cardDb: CardDb, accent?: string): FormattedEven
   return accent ? { text, parts, accent } : { text, parts };
 }
 
-/** Every card instance either player can see, mapped to its card id. */
-export function buildInstanceLookup(
+/**
+ * Every card instance either player can see, mapped to its card id, merged
+ * over the instances remembered from earlier states. A card that changes zone
+ * gets a new instance id, so a past event (an attack whose target was then
+ * K.O.'d) can only be named from an earlier state's id.
+ */
+export function rememberInstances(
+  previous: ReadonlyMap<string, string>,
   players: readonly (PlayerState | null | undefined)[],
   cardDb: CardDb,
-): InstanceCardLookup {
-  const ids = new Map<string, string>();
+): Map<string, string> {
+  const ids = new Map(previous);
   for (const player of players) {
     if (!player) continue;
     const cards = [
@@ -100,7 +106,7 @@ export function buildInstanceLookup(
       if (card && cardDb[card.cardId]) ids.set(card.instanceId, card.cardId);
     }
   }
-  return (instanceId) => ids.get(instanceId);
+  return ids;
 }
 
 /** Human-readable line for a game event, or `null` when it is not logged. */
@@ -584,9 +590,24 @@ export function GameEventLog({
   const firstEventMs = logProps.events[0]?.timestamp ?? null;
   const [firstSeenMs, setFirstSeenMs] = useState(firstEventMs);
   if (firstSeenMs === null && firstEventMs !== null) setFirstSeenMs(firstEventMs);
-  const lookupInstance = useMemo(
-    () => buildInstanceLookup(players, logProps.cardDb),
-    [players, logProps.cardDb],
+  // Instance ids seen in any state so far, so past events keep their card
+  // names after those cards move zones (and get new instance ids).
+  const [seen, setSeen] = useState(() => ({
+    players,
+    cardDb: logProps.cardDb,
+    ids: rememberInstances(new Map(), players, logProps.cardDb),
+  }));
+  if (seen.players !== players || seen.cardDb !== logProps.cardDb) {
+    setSeen({
+      players,
+      cardDb: logProps.cardDb,
+      ids: rememberInstances(seen.ids, players, logProps.cardDb),
+    });
+  }
+  const seenIds = seen.ids;
+  const lookupInstance = useMemo<InstanceCardLookup>(
+    () => (instanceId) => seenIds.get(instanceId),
+    [seenIds],
   );
   const chat = useGameChat({
     currentUserId: currentUserId ?? "",
