@@ -6,12 +6,13 @@ import type { BattleStepView } from "@/lib/game/battle-step";
 import { promptButtons } from "@/lib/game/prompt-commit";
 import { EffectModal } from "./effect-modal";
 import { bindPromptButtons } from "./board-effect-modal";
-import { BattleLine, type BattleLineSide } from "./battle-line";
+import type { BattleLineModel } from "@/lib/game/battle-line";
+import { BattleLine } from "./battle-line";
 
 export interface BattleStepModalProps {
   view: BattleStepView;
   cardDb: CardDb;
-  battleLine: { attacker: BattleLineSide; target: BattleLineSide } | null;
+  battleLine: BattleLineModel | null;
   /** The defender's staged choice is legal: Confirm is enabled. */
   canConfirm: boolean;
   onConfirm: () => void;
@@ -53,14 +54,13 @@ export function BattleStepModal({
         origin={view.origin}
         headline={view.headline}
         battleLine={
-          battleLine ? (
-            <BattleLine attacker={battleLine.attacker} target={battleLine.target} />
-          ) : undefined
+          battleLine ? <BattleLine model={battleLine} /> : undefined
         }
         actions={actions}
         hidden={hidden}
         onToggleHidden={onToggleHidden}
         waiting={view.waiting}
+        takeFocus={!view.waiting}
         reset={view.waiting ? undefined : reset}
       />
     </div>

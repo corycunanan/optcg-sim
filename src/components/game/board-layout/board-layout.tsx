@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ActiveEffect,
   ActiveProhibition,
+  BattlePreview,
   BoardEffectSummary,
   CardDb,
   EffectAvailability,
@@ -90,6 +91,11 @@ import { BoardDragOverlay } from "./board-drag-overlay";
 import { useBoardModalRouting } from "./use-board-modal-routing";
 import { mergeDonCountAdjustments } from "./don-count-adjustments";
 import { BoardEffectModal } from "../effect-modal/board-effect-modal";
+import { WaitingEffectModal } from "../effect-modal/waiting-effect-modal";
+import {
+  waitingPromptKey,
+  type WaitingPromptView,
+} from "@/lib/game/waiting-prompt";
 import { isPromptAnsweredByDrag } from "@/lib/game/prompt-commit";
 import { usesEffectModal } from "@/lib/game/effect-modal";
 import { matchPickLook } from "@/lib/game/hidden-zone-pick";
@@ -99,6 +105,7 @@ import {
 } from "@/lib/game/target-selection";
 import { useHiddenZonePick } from "./use-hidden-zone-pick";
 import { HiddenZonePickFan } from "./hidden-zone-pick-fan";
+import { HiddenZonePickGrid } from "./hidden-zone-pick-grid";
 import { boardZonePrefix } from "./board-geometry";
 import { BattleStepModal } from "../effect-modal/battle-step-modal";
 import {
@@ -117,6 +124,12 @@ import {
 } from "@/lib/game/counter-step";
 import { useCounterStep } from "./use-counter-step";
 import { interruptDrop, type PendingDrop } from "@/lib/game/interruption-drop";
+import {
+  battleLineModel,
+  counterDragTag,
+  plainBattleLine,
+  type BattleLineModel,
+} from "@/lib/game/battle-line";
 import {
   HeldDropCard,
   InterruptionDialog,
@@ -150,6 +163,8 @@ export interface BoardLayoutProps {
   prohibitions?: ActiveProhibition[];
   /** Server-built buff/debuff list for the diamonds (OPT-1074, OPT-1088). */
   boardEffects?: BoardEffectSummary[];
+  /** Server-built battle line values: powers, changes, outcome (OPT-1077, OPT-1102). */
+  battlePreview?: BattlePreview | null;
   effectAvailability?: Record<string, EffectAvailability[]>;
   activePrompt: PromptOptions | null;
   activePromptId: string | null;
@@ -161,6 +176,9 @@ export interface BoardLayoutProps {
   actionRejection?: ActionRejection | null;
   acceptedUpdate?: AcceptedGameUpdate | null;
   promptRespondingPlayer?: 0 | 1 | null;
+  /** The waiting player's view of the opponent's prompt, as the worker sent
+   * it (Prompt Spec §10, OPT-1076). Absent for the responding player. */
+  waitingPrompt?: WaitingPromptView | null;
   /** Suppresses board-driven user input. Default `"full"` (production game).
    *  `"spectator"` is fully read-only. `"responseOnly"` is sandbox-only and
    *  leaves prompt responses usable while suppressing ordinary board input. */
@@ -213,11 +231,13 @@ function BoardLayoutInner({
   eventLog,
   prohibitions = [],
   boardEffects,
+  battlePreview = null,
   activePrompt,
   activePromptId,
   actionRejection = null,
   acceptedUpdate = null,
   promptRespondingPlayer = null,
+  waitingPrompt = null,
   onAction,
   onLeave,
   matchClosed,
@@ -297,15 +317,23 @@ function BoardLayoutInner({
       new Set(collectVisiblePickCards(me, opp).map((card) => card.instanceId)),
     [me, opp]
   );
+  // OPT-1056: "look at the top N" fans its cards out at board center.
+  const deckLooks = useMemo(() => collectDeckLooks(eventLog), [eventLog]);
   const hiddenPick = useHiddenZonePick({
     prompt: interactiveBoardOverlaysEnabled ? boardPrompt : null,
     visibleIds: visiblePickIds,
     cardDb,
     onAction: dispatchBoardAction,
     viewerIndex: myIndex,
+    looks: deckLooks,
   });
-  // More than 7 cards keep the dialog until the grid lands (OPT-1097).
-  const centerPick = hiddenPick?.pick.layout === "fan" ? hiddenPick : null;
+  // More than 7 cards open in the grid (OPT-1097). A grid has no order
+  // step, so an arrange prompt that orders its rest keeps the dialog.
+  const centerPick =
+    hiddenPick &&
+    (hiddenPick.pick.layout === "fan" || !hiddenPick.pick.ordersRest)
+      ? hiddenPick
+      : null;
   const pickActive = modalRouting.targetSelectionActive || !!centerPick;
   // The top-center effect modal (Prompt Spec §2) takes the prompt types that
   // have moved into it; the opponent's hand strip is hidden while it is open.
@@ -414,23 +442,31 @@ function BoardLayoutInner({
           clear: donMove.clear,
         }
       : null;
+  // OPT-1100: a two-zone pick also offers hand or field cards in place,
+  // under the same limit as its fan or grid (Prompt Spec §6.3).
+  const placePick = centerPick?.placeById ? centerPick : null;
   const promptSelectionById = modalRouting.isPromptHidden
     ? undefined
-    : donMoveActive
+    : placePick?.placeById
+      ? placePick.placeById
+      : donMoveActive
       ? donMove.model?.byId
       : (donPick.model?.byId ?? modalRouting.targetSelection.model?.byId);
   const { toggle: toggleTarget } = modalRouting.targetSelection;
   const { toggle: toggleDon } = donPick;
   const { toggle: toggleDonMove } = donMove;
   const donPickActive = modalRouting.donPickActive;
+  const togglePlace = placePick?.toggle ?? null;
   const onTargetToggle = useCallback(
     (instanceId: string) =>
-      donMoveActive
+      togglePlace
+        ? togglePlace(instanceId)
+        : donMoveActive
         ? toggleDonMove(instanceId)
         : donPickActive
           ? toggleDon(instanceId)
           : toggleTarget(instanceId),
-    [donMoveActive, donPickActive, toggleDon, toggleDonMove, toggleTarget],
+    [donMoveActive, donPickActive, toggleDon, toggleDonMove, togglePlace, toggleTarget],
   );
   // Step 2 of a move previews the staged DON!! under the chosen Character.
   const previewDonCountByCard = modalRouting.isPromptHidden
@@ -484,14 +520,45 @@ function BoardLayoutInner({
           ? battleStepView(battleKind, "attacker")
           : null
       : null;
+  // The battle line (§7.4, OPT-1102): the worker's preview when it matches
+  // this battle, else names and powers only.
+  const livePreview =
+    battlePreview && bs.battle && battlePreview.battleId === bs.battle.battleId
+      ? battlePreview
+      : null;
+  const battleLine: BattleLineModel | null = useMemo(() => {
+    if (livePreview) return battleLineModel(livePreview, myIndex, cardDb);
+    if (!bs.battleInfo) return null;
+    return plainBattleLine(
+      { name: bs.battleInfo.attackerName, power: bs.battleInfo.attackerPower },
+      { name: bs.battleInfo.defenderName, power: bs.battleInfo.defenderPower },
+    );
+  }, [livePreview, myIndex, cardDb, bs.battleInfo]);
   const battleStepKey = battleStep
     ? `${bs.battle?.battleId ?? ""}:${battleStep.kind}`
     : null;
   const [hiddenBattleStepKey, setHiddenBattleStepKey] = useState<
     string | null
   >(null);
+  // While the opponent answers a prompt, the waiting player gets the same
+  // modal read-only (§10). Only the worker's waiting view drives it, and the
+  // Block or Counter Step modal wins when one is open.
+  const waitingView =
+    interactiveBoardOverlaysEnabled &&
+    !effectModalPrompt &&
+    !battleStep &&
+    waitingPrompt &&
+    waitingPrompt.respondingPlayer !== myIndex
+      ? waitingPrompt
+      : null;
+  const waitingKey = waitingView ? waitingPromptKey(waitingView) : null;
+  const [hiddenWaitingKey, setHiddenWaitingKey] = useState<string | null>(
+    null
+  );
+  const waitingHidden = waitingKey !== null && hiddenWaitingKey === waitingKey;
+  const effectModalOpen = !!effectModalPrompt || !!waitingView;
   // The opponent's hand strip yields to whichever top-center modal is open.
-  const topModalOpen = !!effectModalPrompt || !!battleStep;
+  const topModalOpen = effectModalOpen || !!battleStep;
   const battleStepHidden =
     battleStepKey !== null && hiddenBattleStepKey === battleStepKey;
   const declareSelectedBlocker = () => {
@@ -736,8 +803,6 @@ function BoardLayoutInner({
     bottomPlayerIndex,
   );
 
-  // OPT-1056: "look at the top N" fans its cards out at board center.
-  const deckLooks = useMemo(() => collectDeckLooks(eventLog), [eventLog]);
   const deckLookIndex = useMemo(() => indexDeckLooks(deckLooks), [deckLooks]);
 
   const { transitions: cardAnimations, removeTransition } = useCardTransitions(
@@ -1112,7 +1177,23 @@ function BoardLayoutInner({
               className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
             />
           )}
-          {centerPick && (
+          {centerPick?.pick.layout === "grid" && (
+            <HiddenZonePickGrid
+              key={centerPick.promptKey}
+              pick={centerPick}
+              cardDb={cardDb}
+              top={midTop + MID_ZONE_H / 2}
+              sleeveUrl={
+                sleeveUrls[centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex]
+              }
+              pilePrefix={boardZonePrefix(
+                centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
+                bottomPlayerIndex
+              )}
+              hidden={modalRouting.isPromptHidden}
+            />
+          )}
+          {centerPick?.pick.layout === "fan" && (
             <HiddenZonePickFan
               key={centerPick.promptKey}
               pick={centerPick}
@@ -1310,7 +1391,7 @@ function BoardLayoutInner({
       {interactiveBoardOverlaysEnabled && (
         <>
           {/* ── Effect modal (top center, Prompt Spec §2) ──────────────── */}
-          {effectModalPrompt && (
+          {effectModalOpen && (
             <div
               className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
               style={{ top: boardTop }}
@@ -1327,41 +1408,54 @@ function BoardLayoutInner({
                     transform: "translateX(-50%)",
                   }}
                 >
-                  <BoardEffectModal
-                    key={activePromptId ?? effectModalPrompt.promptType}
-                    prompt={effectModalPrompt}
-                    cardDb={cardDb}
-                    myIndex={myIndex}
-                    me={me}
-                    opp={opp}
-                    onAction={dispatchBoardAction}
-                    pick={targetPick}
-                    centerStep={
-                      centerPick
-                        ? {
-                            headline: centerPick.headline,
-                            helper: centerPick.helper,
-                            actions: centerPick.buttons,
-                            reset: {
-                              onReset: centerPick.clear,
-                              disabled:
-                                centerPick.step === "pick" &&
-                                centerPick.selectedCount === 0,
-                            },
-                          }
-                        : null
-                    }
-                    donPick={stagedDonPick}
-                    donMove={stagedDonMove}
-                    option={optionChoice}
-                    effectRow={effectRow.choice}
-                    hidden={modalRouting.isPromptHidden}
-                    onToggleHidden={
-                      modalRouting.isPromptHidden
-                        ? modalRouting.showPrompt
-                        : modalRouting.hidePrompt
-                    }
-                  />
+                  {effectModalPrompt ? (
+                    <BoardEffectModal
+                      key={activePromptId ?? effectModalPrompt.promptType}
+                      prompt={effectModalPrompt}
+                      cardDb={cardDb}
+                      myIndex={myIndex}
+                      me={me}
+                      opp={opp}
+                      onAction={dispatchBoardAction}
+                      pick={targetPick}
+                      centerStep={
+                        centerPick
+                          ? {
+                              headline: centerPick.headline,
+                              helper: centerPick.helper,
+                              actions: centerPick.buttons,
+                              reset: {
+                                onReset: centerPick.clear,
+                                disabled:
+                                  centerPick.step === "pick" &&
+                                  centerPick.selectedCount === 0,
+                              },
+                            }
+                          : null
+                      }
+                      donPick={stagedDonPick}
+                      donMove={stagedDonMove}
+                      option={optionChoice}
+                      effectRow={effectRow.choice}
+                      hidden={modalRouting.isPromptHidden}
+                      onToggleHidden={
+                        modalRouting.isPromptHidden
+                          ? modalRouting.showPrompt
+                          : modalRouting.hidePrompt
+                      }
+                    />
+                  ) : waitingView ? (
+                    <WaitingEffectModal
+                      key={waitingKey ?? undefined}
+                      view={waitingView}
+                      cardDb={cardDb}
+                      myIndex={myIndex}
+                      hidden={waitingHidden}
+                      onToggleHidden={() =>
+                        setHiddenWaitingKey(waitingHidden ? null : waitingKey)
+                      }
+                    />
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -1389,20 +1483,7 @@ function BoardLayoutInner({
                     key={battleStepKey ?? undefined}
                     view={battleStep}
                     cardDb={cardDb}
-                    battleLine={
-                      bs.battleInfo
-                        ? {
-                            attacker: {
-                              name: bs.battleInfo.attackerName,
-                              power: bs.battleInfo.attackerPower,
-                            },
-                            target: {
-                              name: bs.battleInfo.defenderName,
-                              power: bs.battleInfo.defenderPower,
-                            },
-                          }
-                        : null
-                    }
+                    battleLine={battleLine}
                     canConfirm={
                       battleStep.kind === "COUNTER_STEP"
                         ? counterStepActive && counterStep.canConfirm
@@ -1529,6 +1610,9 @@ function BoardLayoutInner({
 
           <BoardDragOverlay
             activeDrag={drag.activeDrag}
+            counterTag={
+              counterDrag ? counterDragTag(livePreview, counterDrag.instanceId) : null
+            }
             cardDb={cardDb}
             donArtUrl={me?.donArtUrl}
             overlayScale={drag.overlayScale}

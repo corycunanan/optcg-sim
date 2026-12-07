@@ -1,8 +1,10 @@
 "use client";
 
+import type { WaitingPromptView } from "@shared/game-types";
 import type {
   ActiveEffect,
   ActiveProhibition,
+  BattlePreview,
   BoardEffectSummary,
   CardDb,
   EffectAvailability,
@@ -35,6 +37,8 @@ export interface BoardState {
   prohibitions: ActiveProhibition[];
   /** Server-built buff/debuff list for the diamonds (OPT-1074, OPT-1088). */
   boardEffects?: BoardEffectSummary[];
+  /** Server-built battle line values: powers, changes, outcome (OPT-1077, OPT-1102). */
+  battlePreview?: BattlePreview | null;
   effectAvailability?: Record<string, EffectAvailability[]>;
   activePrompt: PromptOptions | null;
   activePromptId: string | null;
@@ -44,6 +48,8 @@ export interface BoardState {
   actionRejection?: ActionRejection | null;
   acceptedUpdate?: AcceptedGameUpdate | null;
   promptRespondingPlayer?: 0 | 1 | null;
+  /** The waiting player's view of the opponent's prompt (§10, OPT-1076). */
+  waitingPrompt?: WaitingPromptView | null;
   interactionMode?: InteractionMode;
 }
 
