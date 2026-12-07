@@ -1,12 +1,9 @@
 // Interactive scenario: a REDISTRIBUTE_DON prompt with two characters as
-// valid sources and targets. Exercises the redistribute-don-overlay — Skip
-// and Confirm both produce a REDISTRIBUTE_DON action that satisfies the
-// predicate, so either path advances the runner past the prompt.
-//
-// Authored as `interactive` (the ticket lists this as `spectator`, but the
-// redistribute-don-overlay is fundamentally interactive — Skip / Confirm /
-// Undo buttons drive the action — and a spectator gate would render the
-// overlay with non-functional buttons). Noted in PR description.
+// valid sources and targets (Prompt Spec §8). Up to 2: stage given DON!! by
+// clicking, Confirm, pick the Character, Confirm (OPT-1106). The "up to 1"
+// variant also lets one given DON!! be dragged onto the other Character,
+// which commits on drop (OPT-1107). Skip and Confirm both send a
+// REDISTRIBUTE_DON action, so either path advances the runner.
 
 import type { CardInstance, DonInstance, TurnState } from "@shared/game-types";
 import {
@@ -71,7 +68,7 @@ export const redistributeDonScenario: Scenario = {
   title: "Redistribute DON",
   category: "movement",
   description:
-    "Two of your Characters share four DON between them. The REDISTRIBUTE_DON prompt opens the redistribute-don-overlay; drag DON between cards, then Confirm or Skip. The predicate accepts either path.",
+    "Two of your Characters share four DON!! between them. Move up to 2: select given DON!!, Confirm, then pick the Character and Confirm, or Skip.",
   inputMode: "interactive",
   cardsUsed: ["OP01-031", "OP13-028", "OP01-025"],
   initialState: {
@@ -126,9 +123,35 @@ export const redistributeDonScenario: Scenario = {
   ],
   expectedResponse: {
     allowedActionTypes: ["REDISTRIBUTE_DON"],
-    // The overlay's Skip sends `transfers: []`; Confirm sends a non-empty
-    // list. Both are valid completion paths for this scenario.
+    // Skip sends `transfers: []`; Confirm sends a non-empty list. Both are
+    // valid completion paths for this scenario.
     predicate: (action) => action.type === "REDISTRIBUTE_DON",
-    hint: "Drag DON between Characters, then Confirm — or Skip to end.",
+    hint: "Select given DON!!, Confirm, pick a Character, Confirm, or Skip.",
+  },
+};
+
+/** Up to 1: one DON!! and one recipient answer it, so a drag commits. */
+export const redistributeDonDragScenario: Scenario = {
+  ...redistributeDonScenario,
+  id: "redistribute-don-drag",
+  title: "Redistribute DON (drag one)",
+  description:
+    "Move up to 1 given DON!!. Drag one DON!! from under a Character onto the other Character to move it at once, or click to stage it and Confirm.",
+  script: [
+    {
+      type: "prompt",
+      prompt: {
+        promptType: "REDISTRIBUTE_DON",
+        validSourceCardIds: VALID_SOURCE_IDS,
+        validTargetCardIds: VALID_TARGET_IDS,
+        maxTransfers: 1,
+        effectDescription: "Move up to 1 DON between your Characters.",
+      },
+    },
+  ],
+  expectedResponse: {
+    allowedActionTypes: ["REDISTRIBUTE_DON"],
+    predicate: (action) => action.type === "REDISTRIBUTE_DON",
+    hint: "Drag one given DON!! onto the other Character.",
   },
 };

@@ -105,13 +105,23 @@ export function collectVisiblePickCards(
   return cards;
 }
 
-/** Cost-area DON!! of both players. DON!! given to a card is not a separate
- *  target and stays out of this list. */
+/** DON!! of both players a prompt can name by id: the cost area, and DON!!
+ *  given to a Leader or Character, which are picked where they sit under
+ *  their card (Prompt Spec §8). */
 export function collectBattlefieldDon(
   me: PlayerState | null,
   opp: PlayerState | null
 ): DonInstance[] {
-  return [me, opp].flatMap((player) => player?.donCostArea ?? []);
+  return [me, opp].flatMap((player) =>
+    player
+      ? [
+          ...player.donCostArea,
+          ...[player.leader, ...player.characters].flatMap(
+            (card) => card?.attachedDon ?? []
+          ),
+        ]
+      : []
+  );
 }
 
 /**

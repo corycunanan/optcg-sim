@@ -70,6 +70,13 @@ export interface BattleContext {
   attackerPower: number; // computed at attack declaration
   defenderPower: number; // recomputed after counters are applied
   counterPowerAdded: number;
+  /**
+   * OPT-1110: Counter power given to one of the defender's other Leader or
+   * Character cards (an off-target Counter drop). Keyed by instance id; only
+   * present once such a Counter is used, so older saved states never carry it.
+   * Power on the battle's target stays in `counterPowerAdded`.
+   */
+  counterPowerByInstance?: Record<string, number>;
   blockerActivated: boolean;
   // OPT-239: damage count locked at Damage Step entry. 2 for [Double Attack],
   // 1 otherwise. Decremented each time a damage is dealt to Leader life, so
