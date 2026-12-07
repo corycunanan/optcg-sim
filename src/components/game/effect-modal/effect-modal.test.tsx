@@ -409,6 +409,83 @@ describe("BoardEffectModal for an on-board pick (OPT-1091)", () => {
   });
 });
 
+describe("DON!! pick in the modal (Prompt Spec §8, OPT-1045)", () => {
+  const prompt = {
+    promptType: "PLAYER_CHOICE" as const,
+    effectDescription: "Choose which DON!! to return",
+    choices: [{ id: "don-return-ids:[\"d1\"]", label: "Return 1" }],
+  };
+  const donPick = (overrides: Partial<Parameters<typeof effectModalActions>[3] & object> = {}) => ({
+    selectedCount: 0,
+    canConfirm: false,
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    headline: "Return 1 DON!! to your DON!! deck",
+    helper: "Select 1 from your DON!! cards",
+    countMin: 1,
+    countMax: 1,
+    skippable: false,
+    ...overrides,
+  });
+
+  it("shows Confirm only for a mandatory return, enabled once the pick is legal", () => {
+    const empty = effectModalActions(prompt, vi.fn(), null, donPick());
+    expect(empty.map((a) => [a.word, a.disabled])).toEqual([["Confirm", true]]);
+    const staged = donPick({ selectedCount: 1, canConfirm: true });
+    const actions = effectModalActions(prompt, vi.fn(), null, staged);
+    expect(actions[0].disabled).toBe(false);
+    actions[0].onSelect();
+    expect(staged.confirm).toHaveBeenCalled();
+  });
+
+  it("adds Skip when the prompt accepts it", () => {
+    const actions = effectModalActions(prompt, vi.fn(), null, donPick({ skippable: true }));
+    expect(actions.map((a) => a.word)).toEqual(["Skip", "Confirm"]);
+  });
+});
+
+describe("moving given DON!! in the modal (Prompt Spec §8, OPT-1106)", () => {
+  const prompt = {
+    promptType: "REDISTRIBUTE_DON" as const,
+    effectDescription: "Move up to 2 given DON!!",
+    validSourceCardIds: ["leader"],
+    validTargetCardIds: ["zoro"],
+    maxTransfers: 2,
+  };
+  const donMove = (overrides: Partial<Parameters<typeof effectModalActions>[4] & object> = {}) => ({
+    step: "pick-don" as const,
+    selectedCount: 0,
+    canConfirm: false,
+    confirm: vi.fn(),
+    skip: vi.fn(),
+    clear: vi.fn(),
+    back: vi.fn(),
+    ...overrides,
+  });
+
+  it("offers Skip and Confirm while DON!! are staged", () => {
+    const actions = effectModalActions(prompt, vi.fn(), null, null, donMove());
+    expect(actions.map((a) => [a.word, a.disabled])).toEqual([
+      ["Skip", false],
+      ["Confirm", true],
+    ]);
+  });
+
+  it("offers Back and Confirm while the recipient is picked", () => {
+    const move = donMove({ step: "pick-character", selectedCount: 1, canConfirm: true });
+    const actions = effectModalActions(prompt, vi.fn(), null, null, move);
+    expect(actions.map((a) => [a.word, a.disabled])).toEqual([
+      ["Back", false],
+      ["Confirm", false],
+    ]);
+    actions[0].onSelect();
+    expect(move.back).toHaveBeenCalled();
+    actions[1].onSelect();
+    expect(move.confirm).toHaveBeenCalled();
+  });
+});
+
 describe("BoardEffectModal for button choices and Life Triggers (OPT-777)", () => {
   const props = {
     cardDb,
