@@ -36,7 +36,12 @@ function card(instanceId: string, zone: CardInstance["zone"], owner: 0 | 1 = 0):
   };
 }
 
-function renderPick(prompt: PromptOptions, looks: DeckLook[] = []) {
+function renderPick(
+  prompt: PromptOptions,
+  looks: DeckLook[] = [],
+  visibleIds: ReadonlySet<string> = NO_VISIBLE,
+  db: CardDb = cardDb
+) {
   const onAction = vi.fn<(action: GameAction) => void>();
   const resultRef: { current: HiddenZonePickState | null } = { current: null };
   const report = (state: HiddenZonePickState | null) => {
@@ -46,8 +51,8 @@ function renderPick(prompt: PromptOptions, looks: DeckLook[] = []) {
     onState(
       useHiddenZonePick({
         prompt,
-        visibleIds: NO_VISIBLE,
-        cardDb,
+        visibleIds,
+        cardDb: db,
         onAction,
         viewerIndex: 0,
         looks,
@@ -196,5 +201,66 @@ describe("useHiddenZonePick: ARRANGE_TOP_CARDS (look at the top 4)", () => {
     expect(onAction).toHaveBeenCalledWith(
       expect.objectContaining({ keptCardInstanceIds: ["d2"] })
     );
+  });
+});
+
+describe("useHiddenZonePick: two zones (Prompt Spec §6.3)", () => {
+  const cards = [card("h1", "HAND"), card("t1", "TRASH"), card("t2", "TRASH")];
+  const prompt: SelectTargetPrompt = {
+    promptType: "SELECT_TARGET",
+    cards,
+    validTargets: ["h1", "t1", "t2"],
+    effectDescription: "",
+    countMin: 1,
+    countMax: 1,
+    ctaLabel: "Confirm",
+  };
+
+  it("fans the trash, offers the hand in place, and names both zones", () => {
+    const { result } = renderPick(prompt, [], new Set(["h1"]));
+    expect(result.current?.slots.map((s) => s.card.instanceId)).toEqual(["t1", "t2"]);
+    expect(result.current?.placeById?.get("h1")).toMatchObject({ eligible: true, selected: false });
+    expect(result.current?.helper).toBe("Select 1 from your hand or trash");
+  });
+
+  it("shares one limit: a hand pick drops the trash pick", () => {
+    const { result, onAction, press } = renderPick(prompt, [], new Set(["h1"]));
+    act(() => result.current?.toggle("t1"));
+    // Full, yet the hand card stays pickable rather than greyed out.
+    expect(result.current?.placeById?.get("h1")).toMatchObject({
+      eligible: true,
+      disabledReason: null,
+    });
+    act(() => result.current?.toggle("h1"));
+    expect(result.current?.placeById?.get("h1")?.selected).toBe(true);
+    expect(result.current?.slots.find((s) => s.card.instanceId === "t1")?.state).toBe("eligible");
+    press("Confirm");
+    expect(onAction).toHaveBeenCalledWith({ type: "SELECT_TARGET", selectedInstanceIds: ["h1"] });
+  });
+
+  it("dims a card that shares a name with a pick: Same name", () => {
+    const db = {
+      "OP01-010": { name: "Koala", color: ["Blue"] },
+      "OP01-011": { name: "Nami", color: ["Blue"] },
+    } as unknown as CardDb;
+    const deck = [card("d1", "DECK"), { ...card("t1", "TRASH"), cardId: "OP01-011" }, card("t2", "TRASH")];
+    const unique: SelectTargetPrompt = {
+      ...prompt,
+      cards: deck,
+      validTargets: ["d1", "t1", "t2"],
+      countMin: 0,
+      countMax: 3,
+      uniquenessConstraint: { field: "name" },
+    };
+    const { result } = renderPick(unique, [], NO_VISIBLE, db);
+    expect(result.current?.pick.layout).toBe("grid");
+    act(() => result.current?.toggle("d1"));
+    expect(
+      result.current?.slots.map((s) => [s.card.instanceId, s.state, s.label])
+    ).toEqual([
+      ["d1", "selected", "Eligible"],
+      ["t1", "eligible", "Eligible"],
+      ["t2", "ineligible", "Same name"],
+    ]);
   });
 });

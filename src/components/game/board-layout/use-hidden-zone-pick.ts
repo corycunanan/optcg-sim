@@ -14,6 +14,7 @@ import {
   classifyHiddenZonePick,
   eligibilityLabel,
   hiddenPickCanSkip,
+  isSameNameReason,
   hiddenPickHelperLine,
   matchPickLook,
   ORDER_STEP_HELPER,
@@ -24,6 +25,7 @@ import {
 import {
   buildTargetSelectionModel,
   selectTargetPromptKey,
+  type TargetCardSelectionState,
 } from "@/lib/game/target-selection";
 import type { PromptButton, PromptButtonWord } from "@/lib/game/prompt-commit";
 import { promptButtons } from "@/lib/game/prompt-commit";
@@ -68,6 +70,9 @@ export interface HiddenZonePickState {
   helper: string;
   /** Whose zone the cards come from. */
   owner: "self" | "opponent";
+  /** Two-zone pick: pick states of the cards picked in place (hand or
+   *  field), sharing this pick's limit (Prompt Spec §6.3). Null otherwise. */
+  placeById: ReadonlyMap<string, TargetCardSelectionState> | null;
 }
 
 type LocalState = {
@@ -269,14 +274,34 @@ export function useHiddenZonePick({
       // drops the earliest pick (Prompt Spec §6.3).
       const full = cardState?.disabledReason === "Selection limit reached";
       const pickable = offered && (!cardState?.disabledReason || full);
+      const sameName = isSameNameReason(cardState?.disabledReason);
       return {
         card,
         state: selected ? "selected" : pickable ? "eligible" : "ineligible",
-        label: pick.blind ? null : eligibilityLabel(offered),
+        label: pick.blind
+          ? null
+          : sameName && offered
+            ? "Same name"
+            : eligibilityLabel(offered),
         disabledReason: pickable || selected ? null : (cardState?.disabledReason ?? null),
         faceDown: pick.blind,
       };
     });
+    // Cards picked in place read the same states, except that a full pick
+    // leaves them pickable: picking one drops the earliest pick (§6.3).
+    let placeById: Map<string, TargetCardSelectionState> | null = null;
+    if (pick.placeIds.size > 0) {
+      placeById = new Map();
+      for (const id of pick.placeIds) {
+        const cardState = selectModel.byId.get(id);
+        if (!cardState) continue;
+        const full = cardState.disabledReason === "Selection limit reached";
+        placeById.set(
+          id,
+          full ? { ...cardState, eligible: true, disabledReason: null } : cardState
+        );
+      }
+    }
     const confirm = () => {
       if (!selectModel.canConfirm) return;
       onAction({ type: "SELECT_TARGET", selectedInstanceIds: picksInOrder });
@@ -296,9 +321,11 @@ export function useHiddenZonePick({
       toggle,
       move,
       clear,
+      placeById,
       headline: null,
       helper: hiddenPickHelperLine({
         zones: pick.zones,
+        placeZones: pick.placeZones,
         countMin: selectPrompt.countMin,
         countMax: selectPrompt.countMax,
         lookCount: matchPickLook(looks, selectPrompt.cards)?.look.cardIds.length,
@@ -388,6 +415,7 @@ export function useHiddenZonePick({
       toggle,
       move,
       clear,
+      placeById: null,
       headline: `Choose ${keepCount} to keep`,
       helper: hiddenPickHelperLine({
         zones: pick.zones,
@@ -478,6 +506,7 @@ export function useHiddenZonePick({
     toggle,
     move,
     clear,
+    placeById: null,
     headline:
       destinations.length > 1
         ? `Place the rest at the top or bottom of your deck`

@@ -277,9 +277,14 @@ function BoardLayoutInner({
     : null;
   // "Look at board" lifts the pick highlights so the board reads plainly;
   // the staged pick is kept and comes back with the prompt.
+  // OPT-1100: a two-zone pick also offers hand or field cards in place,
+  // under the same limit as its fan or grid (Prompt Spec §6.3).
+  const placePick = centerPick?.placeById ? centerPick : null;
   const targetSelectionById = modalRouting.isPromptHidden
     ? undefined
-    : modalRouting.targetSelection.model?.byId;
+    : (placePick?.placeById ?? modalRouting.targetSelection.model?.byId);
+  const onTargetToggle =
+    placePick?.toggle ?? modalRouting.targetSelection.toggle;
 
   const redistribution = useRedistributionState(boardPrompt);
 
@@ -648,7 +653,7 @@ function BoardLayoutInner({
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
             targetSelectionById={targetSelectionById}
-            onTargetToggle={modalRouting.targetSelection.toggle}
+            onTargetToggle={onTargetToggle}
           />
 
           <MidZone
@@ -719,6 +724,10 @@ function BoardLayoutInner({
               sleeveUrl={
                 sleeveUrls[centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex]
               }
+              pilePrefix={boardZonePrefix(
+                centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
+                bottomPlayerIndex
+              )}
               hidden={modalRouting.isPromptHidden}
             />
           )}
@@ -795,7 +804,7 @@ function BoardLayoutInner({
             pileArrivingCounts={pileArrivingCounts}
             arrivingInstanceIds={fieldArrivingIds}
             targetSelectionById={targetSelectionById}
-            onTargetToggle={modalRouting.targetSelection.toggle}
+            onTargetToggle={onTargetToggle}
           />
         </div>
       </div>
@@ -841,7 +850,7 @@ function BoardLayoutInner({
             targetSelectionById={
               composition.bottomOwner === "me" ? targetSelectionById : undefined
             }
-            onTargetToggle={modalRouting.targetSelection.toggle}
+            onTargetToggle={onTargetToggle}
           />
         </div>
       </div>

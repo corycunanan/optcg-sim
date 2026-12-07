@@ -6,6 +6,10 @@
 //   cards, then the order step for the rest.
 // - trash-pick: up to 1 Character with a cost of 4 or less from a 6-card
 //   trash, in the fan with eligibility labels.
+// - trash-grid-pick, deck-search-grid: more than 7 cards open in the
+//   scrolling grid (OPT-1097).
+// - hand-or-trash-pick, deck-and-trash-pick: picks across two zones
+//   (OPT-1100, Prompt Spec §6.3).
 
 import type {
   CardInstance,
@@ -56,16 +60,23 @@ const OPP_HAND: CardInstance[] = Array.from({ length: 5 }, (_, i) =>
   makeCard({ instanceId: `p1-hand-${i}`, cardId: "hidden", zone: "HAND", controller: 1 }),
 );
 
-function baseState(trash: CardInstance[] = []) {
+function baseState(
+  trash: CardInstance[] = [],
+  {
+    hand = ME_HAND,
+    deck = ME_DECK,
+    leaderId = "OP01-001",
+  }: { hand?: CardInstance[]; deck?: CardInstance[]; leaderId?: string } = {},
+) {
   return {
     myIndex: 0 as const,
     turn: TURN,
     players: [
       playerSlot({
         playerId: "p0",
-        leader: makeCard({ instanceId: "p0-leader", cardId: "OP01-001", zone: "LEADER", controller: 0 }),
-        hand: ME_HAND,
-        deck: ME_DECK,
+        leader: makeCard({ instanceId: "p0-leader", cardId: leaderId, zone: "LEADER", controller: 0 }),
+        hand,
+        deck,
         trash,
         life: makeLifeStack({ count: 5, cardId: "OP01-001", prefix: "p0-life" }),
         donCostArea: makeDonStack({ count: 4, prefix: "p0-don" }),
@@ -257,5 +268,123 @@ export const deckSearchGridScenario: Scenario = {
     allowedActionTypes: ["ARRANGE_TOP_CARDS"],
     predicate: (action) => action.type === "ARRANGE_TOP_CARDS",
     hint: "Pick up to one card from the deck grid",
+  },
+};
+
+// OPT-1100: picks across two zones (Prompt Spec §6.3). The sandbox card
+// bundle does not hold Koala (EB03-042) or OP18-117, so these scenarios
+// play their prompts with bundle cards.
+
+// Modelled on Koala (EB03-042) [On K.O.]: up to 1 Character from the hand
+// or the trash.
+const KOALA_HAND: CardInstance[] = ["OP05-010", "OP02-060", "OP01-030"].map(
+  (cardId, i) => makeCard({ instanceId: `p0-koala-hand-${i}`, cardId, zone: "HAND", controller: 0 }),
+);
+const KOALA_TRASH: CardInstance[] = ["OP02-087", "OP01-036", "OP09-060", "OP02-033", "OP11-003"].map(
+  (cardId, i) => makeCard({ instanceId: `p0-koala-trash-${i}`, cardId, zone: "TRASH", controller: 0 }),
+);
+const KOALA_VALID = [
+  KOALA_HAND[0].instanceId,
+  KOALA_HAND[1].instanceId,
+  KOALA_TRASH[1].instanceId,
+  KOALA_TRASH[3].instanceId,
+];
+
+export const handOrTrashPickScenario: Scenario = {
+  id: "hand-or-trash-pick",
+  title: "Pick from your hand or trash",
+  category: "prompts",
+  description:
+    "Modelled on Koala (EB03-042) [On K.O.]: play up to 1 Character with a cost of 6 or less from your hand or trash. The hand stays in place with eligible cards ringed, the trash opens in the fan, and a pick in either zone replaces a pick in the other.",
+  inputMode: "interactive",
+  cardsUsed: [
+    ...new Set([
+      "OP01-001",
+      "OP01-060",
+      ...KOALA_HAND.map((card) => card.cardId),
+      ...KOALA_TRASH.map((card) => card.cardId),
+    ]),
+  ],
+  initialState: baseState(KOALA_TRASH, { hand: KOALA_HAND }),
+  script: [
+    {
+      type: "prompt",
+      prompt: {
+        promptType: "SELECT_TARGET",
+        cards: [...KOALA_HAND, ...KOALA_TRASH],
+        validTargets: KOALA_VALID,
+        sourceCard: { cardId: "OP02-087", instanceId: KOALA_TRASH[0].instanceId },
+        effectDescription:
+          "[On K.O.] Play up to 1 Character card with a cost of 6 or less from your hand or trash.",
+        instruction: "Play up to 1 Character with a cost of 6 or less.",
+        countMin: 0,
+        countMax: 1,
+        ctaLabel: "Confirm",
+      },
+    },
+  ],
+  expectedResponse: {
+    allowedActionTypes: ["SELECT_TARGET"],
+    predicate: (action) =>
+      action.type === "SELECT_TARGET" &&
+      action.selectedInstanceIds.length <= 1 &&
+      action.selectedInstanceIds.every((id) => KOALA_VALID.includes(id)),
+    hint: "Pick up to one eligible card from your hand or the trash",
+  },
+};
+
+// Modelled on OP18-117: up to a total of 5 Characters with different
+// names, from the deck or the trash. Jinbe sits in both zones.
+const VICE_DECK_IDS = [
+  "OP01-025", "OP02-033", "OP01-036", "OP02-060", "OP01-010", "ST01-006",
+  "OP05-010", "OP01-030", "OP09-060", "OP03-052",
+];
+const VICE_DECK: CardInstance[] = VICE_DECK_IDS.map((cardId, i) =>
+  makeCard({ instanceId: `p0-vice-deck-${i}`, cardId, zone: "DECK", controller: 0 }),
+);
+const VICE_TRASH_IDS = ["OP02-033", "OP09-025", "OP11-003", "OP01-030"];
+const VICE_TRASH: CardInstance[] = VICE_TRASH_IDS.map((cardId, i) =>
+  makeCard({ instanceId: `p0-vice-trash-${i}`, cardId, zone: "TRASH", controller: 0 }),
+);
+const VICE_VALID = [
+  ...VICE_DECK.slice(0, 7).map((card) => card.instanceId),
+  VICE_TRASH[0].instanceId,
+  VICE_TRASH[1].instanceId,
+];
+
+export const deckAndTrashPickScenario: Scenario = {
+  id: "deck-and-trash-pick",
+  title: "Pick from your deck and trash",
+  category: "prompts",
+  description:
+    "Modelled on OP18-117: play up to a total of 5 Characters with different names from your deck or trash. One grid with a Deck tab and a Trash tab, each counting its picks; a card that shares a name with a pick dims and reads Same name (Jinbe is in both).",
+  inputMode: "interactive",
+  cardsUsed: [...new Set(["OP01-001", "OP01-060", ...VICE_DECK_IDS, ...VICE_TRASH_IDS])],
+  initialState: baseState(VICE_TRASH),
+  script: [
+    {
+      type: "prompt",
+      prompt: {
+        promptType: "SELECT_TARGET",
+        cards: [...VICE_DECK, ...VICE_TRASH],
+        validTargets: VICE_VALID,
+        sourceCard: { cardId: "OP01-030", instanceId: "p0-event-two-zone" },
+        effectDescription:
+          "[Main] Play up to a total of 5 Character cards with different card names from your deck or trash. Then, shuffle your deck.",
+        instruction: "Play up to 5 Characters with different names.",
+        countMin: 0,
+        countMax: 5,
+        uniquenessConstraint: { field: "name" },
+        ctaLabel: "Confirm",
+      },
+    },
+  ],
+  expectedResponse: {
+    allowedActionTypes: ["SELECT_TARGET"],
+    predicate: (action) =>
+      action.type === "SELECT_TARGET" &&
+      action.selectedInstanceIds.length <= 5 &&
+      action.selectedInstanceIds.every((id) => VICE_VALID.includes(id)),
+    hint: "Pick up to five Characters with different names across both tabs",
   },
 };
