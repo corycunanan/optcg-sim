@@ -50,7 +50,7 @@ export interface EffectPromptDialogProps {
 
 /**
  * The one frame every card-effect prompt renders through (see
- * docs/design/INTERRUPTION-MODALS.md): the action (else the effect timing) in the title, the
+ * docs/design/PROMPT-SPEC.md, "Today on main"): the action (else the effect timing) in the title, the
  * source card's name over its effect text, the choice, then Skip and Confirm.
  */
 export function EffectPromptDialog({
