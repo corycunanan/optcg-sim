@@ -14,6 +14,7 @@ import {
   classifyHiddenZonePick,
   eligibilityLabel,
   hiddenPickCanSkip,
+  isSameNameReason,
   hiddenPickHelperLine,
   matchPickLook,
   ORDER_STEP_HELPER,
@@ -24,6 +25,7 @@ import {
 import {
   buildTargetSelectionModel,
   selectTargetPromptKey,
+  type TargetCardSelectionState,
 } from "@/lib/game/target-selection";
 import type { PromptButton, PromptButtonWord } from "@/lib/game/prompt-commit";
 import { promptButtons } from "@/lib/game/prompt-commit";
@@ -68,6 +70,9 @@ export interface HiddenZonePickState {
   helper: string;
   /** Whose zone the cards come from. */
   owner: "self" | "opponent";
+  /** Two-zone pick: pick states of the cards picked in place (hand or
+   *  field), sharing this pick's limit (Prompt Spec §6.3). Null otherwise. */
+  placeById: ReadonlyMap<string, TargetCardSelectionState> | null;
 }
 
 type LocalState = {
@@ -185,6 +190,25 @@ export function useHiddenZonePick({
     [cardDb, selectPrompt, state.picks]
   );
 
+  // At a full pick, picking another card drops the earliest pick. That swap
+  // must still be legal: a card named like one of the picks that stay is
+  // blocked, as are other constraint breaks (Codex review on #903). Maps each
+  // offered card the limit disables to the reason the swap is refused, or
+  // null when the swap is allowed.
+  const replaceReasons = useMemo(() => {
+    const reasons = new Map<string, string | null>();
+    if (!selectPrompt || !selectModel) return reasons;
+    for (const [id, cardState] of selectModel.byId) {
+      if (!cardState.offered) continue;
+      if (cardState.disabledReason !== "Selection limit reached") continue;
+      const next = togglePick(state.picks, id, selectPrompt.countMax);
+      const kept = new Set(next.filter((picked) => picked !== id));
+      const swap = buildTargetSelectionModel(selectPrompt, kept, cardDb);
+      reasons.set(id, swap.byId.get(id)?.disabledReason ?? null);
+    }
+    return reasons;
+  }, [cardDb, selectModel, selectPrompt, state.picks]);
+
   const clear = useCallback(() => {
     update((current) =>
       current.step === "order"
@@ -218,6 +242,7 @@ export function useHiddenZonePick({
         if (!cardState?.offered) return;
         const full = cardState.disabledReason === "Selection limit reached";
         if (cardState.disabledReason && !full) return;
+        if (full && replaceReasons.get(instanceId)) return;
         update((current) => ({
           ...current,
           picks: togglePick(current.picks, instanceId, selectPrompt.countMax),
@@ -236,7 +261,7 @@ export function useHiddenZonePick({
         }));
       }
     },
-    [arrangePrompt, selectModel, selectPrompt, state.step, update]
+    [arrangePrompt, replaceReasons, selectModel, selectPrompt, state.step, update]
   );
 
   const move = useCallback(
@@ -267,16 +292,43 @@ export function useHiddenZonePick({
       const offered = !!cardState?.offered;
       // A full pick does not grey out the other offered cards: picking one
       // drops the earliest pick (Prompt Spec §6.3).
-      const full = cardState?.disabledReason === "Selection limit reached";
-      const pickable = offered && (!cardState?.disabledReason || full);
+      const swapReason = cardState
+        ? effectiveReason(cardState.disabledReason, replaceReasons.get(card.instanceId))
+        : null;
+      const pickable = offered && !swapReason;
+      const sameName = isSameNameReason(swapReason);
       return {
         card,
         state: selected ? "selected" : pickable ? "eligible" : "ineligible",
-        label: pick.blind ? null : eligibilityLabel(offered),
-        disabledReason: pickable || selected ? null : (cardState?.disabledReason ?? null),
+        label: pick.blind
+          ? null
+          : sameName && offered
+            ? "Same name"
+            : eligibilityLabel(offered),
+        disabledReason: pickable || selected ? null : swapReason,
         faceDown: pick.blind,
       };
     });
+    // Cards picked in place read the same states, except that a full pick
+    // leaves them pickable: picking one drops the earliest pick (§6.3).
+    let placeById: Map<string, TargetCardSelectionState> | null = null;
+    if (pick.placeIds.size > 0) {
+      placeById = new Map();
+      for (const id of pick.placeIds) {
+        const cardState = selectModel.byId.get(id);
+        if (!cardState) continue;
+        const full = cardState.disabledReason === "Selection limit reached";
+        const swapReason = replaceReasons.get(id) ?? null;
+        placeById.set(
+          id,
+          !full
+            ? cardState
+            : swapReason
+              ? { ...cardState, disabledReason: swapReason }
+              : { ...cardState, eligible: true, disabledReason: null }
+        );
+      }
+    }
     const confirm = () => {
       if (!selectModel.canConfirm) return;
       onAction({ type: "SELECT_TARGET", selectedInstanceIds: picksInOrder });
@@ -296,9 +348,11 @@ export function useHiddenZonePick({
       toggle,
       move,
       clear,
+      placeById,
       headline: null,
       helper: hiddenPickHelperLine({
         zones: pick.zones,
+        placeZones: pick.placeZones,
         countMin: selectPrompt.countMin,
         countMax: selectPrompt.countMax,
         lookCount: matchPickLook(looks, selectPrompt.cards)?.look.cardIds.length,
@@ -388,6 +442,7 @@ export function useHiddenZonePick({
       toggle,
       move,
       clear,
+      placeById: null,
       headline: `Choose ${keepCount} to keep`,
       helper: hiddenPickHelperLine({
         zones: pick.zones,
@@ -478,6 +533,7 @@ export function useHiddenZonePick({
     toggle,
     move,
     clear,
+    placeById: null,
     headline:
       destinations.length > 1
         ? `Place the rest at the top or bottom of your deck`
@@ -485,4 +541,17 @@ export function useHiddenZonePick({
     helper: ORDER_STEP_HELPER,
     buttons: orderButtons,
   };
+}
+
+/**
+ * The reason a card cannot be picked now. A full pick's "Selection limit
+ * reached" gives way to the swap check: null when picking the card (and
+ * dropping the earliest pick) stays legal, else the reason it would not.
+ */
+function effectiveReason(
+  reason: string | null | undefined,
+  swapReason: string | null | undefined
+): string | null {
+  if (reason === "Selection limit reached") return swapReason ?? null;
+  return reason ?? null;
 }

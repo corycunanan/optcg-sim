@@ -36,7 +36,12 @@ function card(instanceId: string, zone: CardInstance["zone"], owner: 0 | 1 = 0):
   };
 }
 
-function renderPick(prompt: PromptOptions, looks: DeckLook[] = []) {
+function renderPick(
+  prompt: PromptOptions,
+  looks: DeckLook[] = [],
+  visibleIds: ReadonlySet<string> = NO_VISIBLE,
+  db: CardDb = cardDb
+) {
   const onAction = vi.fn<(action: GameAction) => void>();
   const resultRef: { current: HiddenZonePickState | null } = { current: null };
   const report = (state: HiddenZonePickState | null) => {
@@ -46,8 +51,8 @@ function renderPick(prompt: PromptOptions, looks: DeckLook[] = []) {
     onState(
       useHiddenZonePick({
         prompt,
-        visibleIds: NO_VISIBLE,
-        cardDb,
+        visibleIds,
+        cardDb: db,
         onAction,
         viewerIndex: 0,
         looks,
@@ -196,5 +201,137 @@ describe("useHiddenZonePick: ARRANGE_TOP_CARDS (look at the top 4)", () => {
     expect(onAction).toHaveBeenCalledWith(
       expect.objectContaining({ keptCardInstanceIds: ["d2"] })
     );
+  });
+});
+
+describe("useHiddenZonePick: two zones (Prompt Spec §6.3)", () => {
+  const cards = [card("h1", "HAND"), card("t1", "TRASH"), card("t2", "TRASH")];
+  const prompt: SelectTargetPrompt = {
+    promptType: "SELECT_TARGET",
+    cards,
+    validTargets: ["h1", "t1", "t2"],
+    effectDescription: "",
+    countMin: 1,
+    countMax: 1,
+    ctaLabel: "Confirm",
+  };
+
+  it("fans the trash, offers the hand in place, and names both zones", () => {
+    const { result } = renderPick(prompt, [], new Set(["h1"]));
+    expect(result.current?.slots.map((s) => s.card.instanceId)).toEqual(["t1", "t2"]);
+    expect(result.current?.placeById?.get("h1")).toMatchObject({ eligible: true, selected: false });
+    expect(result.current?.helper).toBe("Select 1 from your hand or trash");
+  });
+
+  it("shares one limit: a hand pick drops the trash pick", () => {
+    const { result, onAction, press } = renderPick(prompt, [], new Set(["h1"]));
+    act(() => result.current?.toggle("t1"));
+    // Full, yet the hand card stays pickable rather than greyed out.
+    expect(result.current?.placeById?.get("h1")).toMatchObject({
+      eligible: true,
+      disabledReason: null,
+    });
+    act(() => result.current?.toggle("h1"));
+    expect(result.current?.placeById?.get("h1")?.selected).toBe(true);
+    expect(result.current?.slots.find((s) => s.card.instanceId === "t1")?.state).toBe("eligible");
+    press("Confirm");
+    expect(onAction).toHaveBeenCalledWith({ type: "SELECT_TARGET", selectedInstanceIds: ["h1"] });
+  });
+
+  it("dims a card that shares a name with a pick: Same name", () => {
+    const db = {
+      "OP01-010": { name: "Koala", color: ["Blue"] },
+      "OP01-011": { name: "Nami", color: ["Blue"] },
+    } as unknown as CardDb;
+    const deck = [card("d1", "DECK"), { ...card("t1", "TRASH"), cardId: "OP01-011" }, card("t2", "TRASH")];
+    const unique: SelectTargetPrompt = {
+      ...prompt,
+      cards: deck,
+      validTargets: ["d1", "t1", "t2"],
+      countMin: 0,
+      countMax: 3,
+      uniquenessConstraint: { field: "name" },
+    };
+    const { result } = renderPick(unique, [], NO_VISIBLE, db);
+    expect(result.current?.pick.layout).toBe("grid");
+    act(() => result.current?.toggle("d1"));
+    expect(
+      result.current?.slots.map((s) => [s.card.instanceId, s.state, s.label])
+    ).toEqual([
+      ["d1", "selected", "Eligible"],
+      ["t1", "eligible", "Eligible"],
+      ["t2", "ineligible", "Same name"],
+    ]);
+  });
+
+  it("blocks a swap at the limit that would leave two picks with one name", () => {
+    const db = {
+      "OP01-010": { name: "Koala", color: ["Blue"] },
+      "OP01-011": { name: "Nami", color: ["Blue"] },
+    } as unknown as CardDb;
+    const nami = (id: string, zone: CardInstance["zone"]) => ({ ...card(id, zone), cardId: "OP01-011" });
+    const mixed = [card("h1", "HAND"), card("d1", "DECK"), nami("t1", "TRASH"), card("t2", "TRASH"), nami("t3", "TRASH")];
+    const unique: SelectTargetPrompt = {
+      ...prompt,
+      cards: mixed,
+      validTargets: ["h1", "d1", "t1", "t2", "t3"],
+      countMin: 0,
+      countMax: 2,
+      uniquenessConstraint: { field: "name" },
+    };
+    const { result, onAction, press } = renderPick(unique, [], new Set(["h1"]), db);
+    act(() => result.current?.toggle("t1")); // Nami
+    act(() => result.current?.toggle("d1")); // Koala, pick now full
+    const slot = (id: string) => result.current?.slots.find((s) => s.card.instanceId === id);
+    // Picking a Koala would drop Nami and keep Koala d1: refused.
+    expect(slot("t2")).toMatchObject({ state: "ineligible", label: "Same name" });
+    expect(result.current?.placeById?.get("h1")).toMatchObject({ eligible: false });
+    expect(result.current?.placeById?.get("h1")?.disabledReason).toMatch(/Koala/);
+    act(() => result.current?.toggle("t2"));
+    act(() => result.current?.toggle("h1"));
+    // Picking the other Nami drops the first Nami: allowed.
+    expect(slot("t3")?.state).toBe("eligible");
+    act(() => result.current?.toggle("t3"));
+    press("Confirm");
+    expect(onAction).toHaveBeenCalledWith({ type: "SELECT_TARGET", selectedInstanceIds: ["d1", "t3"] });
+  });
+});
+
+describe("useHiddenZonePick: blind opponent-hand pick (OPT-1098)", () => {
+  // The server sends opaque tokens in its own shuffled order (OPT-838).
+  const tokens = [4, 7, 1, 9, 2, 6, 3, 8, 5].map((n) => ({
+    ...card(`blind-x-${n}`, "HAND", 1),
+    cardId: "hidden",
+  }));
+  const prompt: SelectTargetPrompt = {
+    promptType: "SELECT_TARGET",
+    cards: tokens,
+    validTargets: tokens.map((c) => c.instanceId),
+    blindSelection: true,
+    effectDescription: "",
+    countMin: 1,
+    countMax: 1,
+    ctaLabel: "Confirm",
+  };
+
+  it("keeps the server's order and shows every card face down, unlabelled", () => {
+    const { result } = renderPick(prompt);
+    expect(result.current?.pick).toMatchObject({ layout: "fan", blind: true });
+    expect(result.current?.slots.map((s) => s.card.instanceId)).toEqual(
+      tokens.map((c) => c.instanceId)
+    );
+    expect(result.current?.slots.every((s) => s.faceDown && s.label === null)).toBe(true);
+    expect(result.current?.helper).toBe("Select 1 from your opponent's hand");
+  });
+
+  it("is mandatory for an exact number: Confirm only, and it sends the token", () => {
+    const { result, onAction, press } = renderPick(prompt);
+    expect(result.current?.buttons.map((b) => b.word)).toEqual(["Confirm"]);
+    act(() => result.current?.toggle("blind-x-9"));
+    press("Confirm");
+    expect(onAction).toHaveBeenCalledWith({
+      type: "SELECT_TARGET",
+      selectedInstanceIds: ["blind-x-9"],
+    });
   });
 });

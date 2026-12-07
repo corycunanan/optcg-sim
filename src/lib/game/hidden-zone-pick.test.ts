@@ -8,7 +8,9 @@ import {
   arrangeDestinations,
   classifyHiddenZonePick,
   gridTypeChips,
+  gridZoneTabLabel,
   gridZoneTitle,
+  isSameNameReason,
   hiddenPickCanSkip,
   hiddenPickHelperLine,
   matchPickLook,
@@ -50,6 +52,30 @@ function select(
   };
 }
 
+describe("two-zone helper line (Prompt Spec §6.3)", () => {
+  it("names the visible zone first", () => {
+    expect(
+      hiddenPickHelperLine({ zones: ["trash"], placeZones: ["hand"], countMin: 1, countMax: 1 })
+    ).toBe("Select 1 from your hand or trash");
+  });
+
+  it("names two hidden zones", () => {
+    expect(
+      hiddenPickHelperLine({ zones: ["deck", "trash"], countMin: 0, countMax: 5 })
+    ).toBe("Select up to 5 from your deck or trash");
+  });
+
+  it("labels a zone tab", () => {
+    expect(gridZoneTabLabel("deck")).toBe("Deck");
+    expect(gridZoneTabLabel("trash")).toBe("Trash");
+  });
+
+  it("recognises a unique-name clash", () => {
+    expect(isSameNameReason('Already selected a card named "Koala"')).toBe(true);
+    expect(isSameNameReason("Not a valid target")).toBe(false);
+  });
+});
+
 describe("classifyHiddenZonePick (Prompt Spec §6.2)", () => {
   it("routes a trash pick of up to 7 cards to the fan", () => {
     const cards = Array.from({ length: 7 }, (_, i) => card(`t${i}`, "TRASH"));
@@ -69,13 +95,27 @@ describe("classifyHiddenZonePick (Prompt Spec §6.2)", () => {
     ).toBeNull();
   });
 
-  it("leaves a pool that mixes a visible and a hidden zone to the two-zone route", () => {
-    const cards = [card("h1", "HAND"), card("t1", "TRASH")];
-    expect(classifyHiddenZonePick(select(cards), new Set(["h1"]))).toBeNull();
+  it("splits a hand-or-trash pool: trash in the fan, hand in place (§6.3)", () => {
+    const cards = [card("h1", "HAND"), card("t1", "TRASH"), card("t2", "TRASH")];
+    const pick = classifyHiddenZonePick(select(cards), new Set(["h1"]));
+    expect(pick).toMatchObject({ layout: "fan", zones: ["trash"], placeZones: ["hand"] });
+    expect(pick?.cards.map((c) => c.instanceId)).toEqual(["t1", "t2"]);
+    expect([...(pick?.placeIds ?? [])]).toEqual(["h1"]);
   });
 
-  it("leaves a pool across two hidden zones to the dialog", () => {
+  it("opens two hidden zones in the grid, whatever the count", () => {
     const cards = [card("d1", "DECK"), card("t1", "TRASH")];
+    const pick = classifyHiddenZonePick(select(cards), new Set());
+    expect(pick).toMatchObject({ layout: "grid", zones: ["deck", "trash"], placeZones: [] });
+  });
+
+  it("leaves a pool whose cards all sit in place to the on-board pick", () => {
+    const cards = [card("h1", "HAND"), card("c1", "CHARACTER")];
+    expect(classifyHiddenZonePick(select(cards), new Set(["h1", "c1"]))).toBeNull();
+  });
+
+  it("leaves a card the board cannot show to the dialog", () => {
+    const cards = [card("h1", "HAND", 1), card("t1", "TRASH")];
     expect(classifyHiddenZonePick(select(cards), new Set())).toBeNull();
   });
 

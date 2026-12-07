@@ -385,6 +385,40 @@ describe("BoardEffectModal for an on-board pick (OPT-1091)", () => {
     ).toEqual(["Confirm"]);
   });
 
+  it("shows Skip on an exact pick that opened an optional effect (OPT-1080)", () => {
+    const staged = pick(0);
+    const actions = effectModalActions(
+      { ...prompt, countMin: 1, skipDeclinesEffect: true },
+      vi.fn(),
+      staged
+    );
+    expect(actions.map((a) => a.word)).toEqual(["Skip", "Confirm"]);
+    actions[0].onSelect();
+    expect(staged.skip).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows Skip on a cost choice that opened an optional effect (OPT-1080)", () => {
+    const onAction = vi.fn<(action: GameAction) => void>();
+    const actions = effectModalActions(
+      {
+        promptType: "PLAYER_CHOICE",
+        effectDescription: "Rest any number of your DON!! cards",
+        choices: [
+          { id: "1", label: "1" },
+          { id: "2", label: "2" },
+        ],
+        skipDeclinesEffect: true,
+      },
+      onAction
+    );
+    expect(actions.map((a) => a.word)).toEqual(["Skip"]);
+    actions[0].onSelect();
+    expect(onAction).toHaveBeenCalledWith({
+      type: "PLAYER_CHOICE",
+      choiceId: "skip",
+    });
+  });
+
   it("offers Reset, disabled until something is staged", () => {
     const staged = pick(1);
     const renderer = render(

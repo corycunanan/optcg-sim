@@ -5,7 +5,7 @@
  * cost submodules never import the facade.
  */
 export { payCosts } from "./cost/payment.js";
-export { costNeedsPlayerSelection, isCostPayable } from "./cost/payability.js";
+export { costNeedsPlayerSelection, costOpensWithPick, isCostPayable } from "./cost/payability.js";
 export { isCostSequencePayable } from "./cost/feasibility.js";
 export { computeCostTargets, getCostCards, resolveAmount } from "./cost/targets.js";
 export {
@@ -15,6 +15,7 @@ export {
   getCostCtaLabel,
   getCostLabel,
   promptTypeToPhase,
+  withSkipDeclinesEffect,
 } from "./cost/prompts.js";
 export { applyCostSelection } from "./cost/resume.js";
 export type { AppliedCostSelection } from "./cost/resume.js";

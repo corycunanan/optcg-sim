@@ -36,8 +36,10 @@ vi.mock("../effect-modal/battle-step-modal", () => ({
     canConfirm,
     onConfirm,
     onPass,
+    battleLine,
   }: {
     view: { kind: string; role: string; headline: string; waiting: boolean };
+    battleLine: unknown;
     canConfirm: boolean;
     onConfirm: () => void;
     onPass?: () => void;
@@ -52,6 +54,7 @@ vi.mock("../effect-modal/battle-step-modal", () => ({
       "data-can-pass": String(!!onPass),
       onConfirm,
       onPass,
+      battleLine,
     }),
 }));
 
@@ -858,5 +861,94 @@ describe("BoardLayout Counter Step in the effect modal (OPT-1099)", () => {
     });
     act(() => modal.onPass());
     expect(onAction).toHaveBeenCalledWith({ type: "PASS" });
+  });
+});
+
+describe("BoardLayout battle line from the worker preview (OPT-1102)", () => {
+  const battle = {
+    battleId: "battle-3",
+    attackerInstanceId: "player-1-character",
+    targetInstanceId: "player-0-leader",
+    attackerPower: 6000,
+    defenderPower: 5000,
+    counterPowerAdded: 0,
+    blockerActivated: false,
+  };
+  const battlePreview = {
+    battleId: "battle-3",
+    step: "COUNTER_STEP" as const,
+    attacker: {
+      instanceId: "player-1-character",
+      cardId: "OP01-001",
+      controller: 1 as const,
+      basePower: 5000,
+      power: 6000,
+      powerChanges: [{ sourceCardId: null, kind: "DON" as const, amount: 1000 }],
+      powerChangeTotal: 1000,
+    },
+    target: {
+      instanceId: "player-0-leader",
+      cardId: "OP01-001",
+      controller: 0 as const,
+      basePower: 5000,
+      power: 5000,
+      powerChanges: [],
+      powerChangeTotal: 0,
+    },
+    outcome: { kind: "TAKE_DAMAGE" as const, damage: 1 as const },
+  };
+
+  it("gives the defender the worker's powers and outcome badge", () => {
+    battleStateOverride.current = {
+      battle,
+      battleInfo: {
+        attackerName: "?",
+        attackerPower: 6000,
+        defenderName: "?",
+        defenderPower: 5000,
+      },
+      inBattle: true,
+      isDefender: true,
+      inBlockStep: false,
+      canDragCounter: true,
+      canPass: true,
+    };
+    renderComposition(0, {
+      interactionMode: "full",
+      battlePhase: "COUNTER_STEP",
+      battlePreview,
+    });
+    const line = renderer!.root.findByProps({
+      "data-testid": "battle-step-modal",
+    }).props.battleLine;
+    expect(line.attacker).toMatchObject({ power: 6000, basePower: 5000, total: "Total: +1,000" });
+    expect(line.outcome).toEqual({ text: "You take 1 damage", tone: "harm" });
+  });
+
+  it("falls back to names and powers when the preview is for another battle", () => {
+    battleStateOverride.current = {
+      battle,
+      battleInfo: {
+        attackerName: "Attacker",
+        attackerPower: 6000,
+        defenderName: "Target",
+        defenderPower: 5000,
+      },
+      inBattle: true,
+      isDefender: true,
+      inBlockStep: false,
+      canDragCounter: true,
+      canPass: true,
+    };
+    renderComposition(0, {
+      interactionMode: "full",
+      battlePhase: "COUNTER_STEP",
+      battlePreview: { ...battlePreview, battleId: "old" },
+    });
+    const line = renderer!.root.findByProps({
+      "data-testid": "battle-step-modal",
+    }).props.battleLine;
+    expect(line.attacker).toMatchObject({ name: "Attacker", power: 6000 });
+    expect(line.outcome).toBeNull();
   });
 });

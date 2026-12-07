@@ -1312,50 +1312,14 @@ export const OP17_038_UGLY_FUTURE: EffectSchema = {
       id: "main_rest_character",
       category: "activate",
       trigger: { keyword: "MAIN_EVENT" },
+      // OPT-1105: "rest 4 of your cards" is one pick of 4 across the
+      // Leader, Characters, Stage and active DON!! (PROMPT-SPEC §6.4).
       costs: [
         {
-          type: "CHOICE",
-          labels: [
-            "Rest 4 field cards",
-            "Rest 3 field cards and 1 DON!! card",
-            "Rest 2 field cards and 2 DON!! cards",
-            "Rest 1 field card and 3 DON!! cards",
-            "Rest 4 DON!! cards",
-          ],
-          options: [
-            [
-              {
-                type: "REST_CARDS",
-                amount: 4,
-                filter: { card_type: ["LEADER", "CHARACTER", "STAGE"] },
-              },
-            ],
-            [
-              {
-                type: "REST_CARDS",
-                amount: 3,
-                filter: { card_type: ["LEADER", "CHARACTER", "STAGE"] },
-              },
-              { type: "REST_DON", amount: 1 },
-            ],
-            [
-              {
-                type: "REST_CARDS",
-                amount: 2,
-                filter: { card_type: ["LEADER", "CHARACTER", "STAGE"] },
-              },
-              { type: "REST_DON", amount: 2 },
-            ],
-            [
-              {
-                type: "REST_CARDS",
-                amount: 1,
-                filter: { card_type: ["LEADER", "CHARACTER", "STAGE"] },
-              },
-              { type: "REST_DON", amount: 3 },
-            ],
-            [{ type: "REST_DON", amount: 4 }],
-          ],
+          type: "REST_CARDS",
+          amount: 4,
+          filter: { card_type: ["LEADER", "CHARACTER", "STAGE"] },
+          include_don: true,
         },
       ],
       actions: [

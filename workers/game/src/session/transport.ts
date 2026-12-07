@@ -8,6 +8,7 @@ import type {
 } from "../types.js";
 import { filterPromptOptionsForPlayer } from "../engine/visibility.js";
 import { withPromptSourceCard } from "../engine/prompt-source.js";
+import { withSkipDeclinesEffect } from "../engine/effect-resolver/cost-handler.js";
 import { withGiveDonDetail } from "../engine/give-don-view.js";
 import { BLOCK_STEP_HEADLINE, withPromptCopy } from "../engine/prompt-copy.js";
 import { getBlockerCandidateIds } from "../engine/blocker-candidates.js";
@@ -483,9 +484,13 @@ export class SessionTransport {
   ): void {
     const ws = this.playerSocket(prompt.respondingPlayer);
     if (!ws) return;
+    // OPT-1080: a cost prompt that opens an optional effect offers Skip.
     const attributed = withPromptCopy(
       state,
-      withGiveDonDetail(state, withPromptSourceCard(state, prompt)),
+      withSkipDeclinesEffect(
+        state,
+        withGiveDonDetail(state, withPromptSourceCard(state, prompt)),
+      ),
       cardDb,
     );
     this.send(ws, {

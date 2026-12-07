@@ -89,11 +89,14 @@ function originBase(label: EffectOriginLabel): string {
   return label === "Effect" ? "Card effect" : label;
 }
 
-/** Stable key for one waiting view: "Look at board" resets when it changes. */
+/** Stable key for one waiting view: "Look at board" resets and the modal
+ * re-announces when it changes. The worker's prompt id separates two prompts
+ * in a row from the same source. */
 export function waitingPromptKey(view: WaitingPromptView): string {
   return [
     view.respondingPlayer,
     view.kind,
     view.source?.instanceId ?? view.source?.cardId ?? "",
+    view.promptId ?? "",
   ].join(":");
 }

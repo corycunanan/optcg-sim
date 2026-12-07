@@ -281,6 +281,17 @@ describe("mixed in-place target selection (OPT-792)", () => {
     });
   });
 
+  it("declines with PASS when the pick opened an optional effect (OPT-1080)", () => {
+    const onAction = render({
+      ...mixedPrompt,
+      countMin: 1,
+      countMax: 1,
+      skipDeclinesEffect: true,
+    });
+    act(() => captured.current!.skip());
+    expect(onAction).toHaveBeenLastCalledWith({ type: "PASS" });
+  });
+
   it("routes a DON!!-only prompt in place (no cards in the payload)", () => {
     render({
       ...mixedPrompt,

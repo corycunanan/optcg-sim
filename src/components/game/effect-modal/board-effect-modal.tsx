@@ -160,7 +160,10 @@ export function effectModalActions(
         { Confirm: donMove.confirm, Skip: donMove.skip, Back: donMove.back }
       );
     case "PLAYER_CHOICE":
-      if (!donPick) return [];
+      // OPT-1080: a cost choice that opened an optional effect offers Skip,
+      // which declines the effect; the choices themselves commit on click.
+      if (!donPick)
+        return prompt.skipDeclinesEffect ? declineEffectActions(onAction) : [];
       return bindPromptButtons(
         promptButtons({
           kind: "pick",
@@ -182,6 +185,8 @@ export function effectModalActions(
           countMax: prompt.countMax,
           selectedCount: pick.selectedCount,
           selectionLegal: pick.canConfirm,
+          // OPT-1080: the pick opened an optional effect; Skip declines it.
+          optional: prompt.skipDeclinesEffect,
         }),
         { Confirm: pick.confirm, Skip: pick.skip }
       );
@@ -203,6 +208,15 @@ export function effectModalActions(
     default:
       return [];
   }
+}
+
+function declineEffectActions(
+  onAction: (action: GameAction) => void
+): EffectModalAction[] {
+  return bindPromptButtons(
+    [{ word: "Skip", primary: false, disabled: false }],
+    { Skip: () => onAction({ type: "PLAYER_CHOICE", choiceId: "skip" }) }
+  );
 }
 
 /** Top or Bottom, Active or Rested: one click commits (§6.6). */
@@ -314,25 +328,36 @@ export function BoardEffectModal({
   const confirmTyped = () => {
     if (typedChoice) choose(typedChoice.id);
   };
+  // OPT-1080: a cost choice that opened an optional effect offers Skip.
+  const decline =
+    prompt.promptType === "PLAYER_CHOICE" && prompt.skipDeclinesEffect
+      ? declineEffectActions(onAction)
+      : [];
   let actions: EffectModalAction[];
   if (useInput) {
-    actions = bindPromptButtons(
-      [{ word: "Confirm", primary: true, disabled: !typedChoice }],
-      { Confirm: confirmTyped }
-    );
+    actions = [
+      ...decline,
+      ...bindPromptButtons(
+        [{ word: "Confirm", primary: true, disabled: !typedChoice }],
+        { Confirm: confirmTyped }
+      ),
+    ];
   } else if (costOption) {
     // "Choose a cost to pay": select an option card, then Confirm (§3).
-    // The engine has no way to decline a cost choice, so no Skip.
-    actions = bindPromptButtons(
-      [
-        {
-          word: "Confirm",
-          primary: true,
-          disabled: costOption.selectedId === null,
-        },
-      ],
-      { Confirm: costOption.confirm }
-    );
+    // Skip shows only when this choice opened an optional effect.
+    actions = [
+      ...decline,
+      ...bindPromptButtons(
+        [
+          {
+            word: "Confirm",
+            primary: true,
+            disabled: costOption.selectedId === null,
+          },
+        ],
+        { Confirm: costOption.confirm }
+      ),
+    ];
   } else {
     // "Choose one between effects" commits on the card itself.
     actions = effectModalActions(prompt, onAction, pick, donPick, donMove);

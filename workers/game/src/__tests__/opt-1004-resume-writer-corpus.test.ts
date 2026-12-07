@@ -24,7 +24,7 @@ const memory = (values: Stored) => {
   for (const [key, value] of Object.entries(values)) storage.data.set(key, structuredClone(value));
   return storage;
 };
-type Access = { coordinator: SessionCoordinator; gameState: GameState; cardDb: Map<string, CardData>; undoHistory: GameState[]; writeResultToDb(): Promise<void>; handleAction(ws: WebSocket, player: 0 | 1, action: GameAction): Promise<void> };
+type Access = { coordinator: SessionCoordinator; openOnCostPick(state: GameState): GameState; gameState: GameState; cardDb: Map<string, CardData>; undoHistory: GameState[]; writeResultToDb(): Promise<void>; handleAction(ws: WebSocket, player: 0 | 1, action: GameAction): Promise<void> };
 
 it("pins actual isolated writer candidate, payload, patch and capture sources", () => {
   expect(manifest.producerCommit).toBe("046324c4bf2aa2072c3ba253b9a04c9c9ab0893c");
@@ -87,6 +87,8 @@ describe.each(Object.entries(corpus.cases))("OPT-1004 actual writer suffix %s", 
       // Replay it under that policy; OPT-1078's live auto-pass is covered by
       // opt-1078-battle-step-skip.test.ts.
       session.coordinator = new SessionCoordinator();
+      // Likewise its explicit "Use this effect?" accept (OPT-1080).
+      session.openOnCostPick = (state) => state;
       const sent: string[] = [];
       await session.handleAction({ send(value: string) { sent.push(value); }, close() {} } as unknown as WebSocket, step.player, loaded.state.pendingPrompt ? { ...step.action, promptId: loaded.state.pendingPrompt.promptId } as GameAction : step.action);
       expect(sent.map(s => JSON.parse(s)).filter(m => m.type === "action:rejected"), id).toEqual([]);

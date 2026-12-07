@@ -1153,6 +1153,11 @@ export interface SelectTargetPrompt {
       countMax: number;
     }>;
   };
+  /**
+   * OPT-1080: this pick is the cost that opens an optional effect. Show Skip
+   * beside Confirm; Skip declines the effect rather than skipping the pick.
+   */
+  skipDeclinesEffect?: boolean;
 }
 
 export interface RedistributeDonPrompt {
@@ -1185,6 +1190,11 @@ export interface PlayerChoicePrompt {
   source?: "PREGAME" | "EFFECT";
   /** Select a row first, then submit it from a Confirm/Skip footer. */
   confirmOrSkip?: boolean;
+  /**
+   * OPT-1080: this choice is the cost that opens an optional effect. Show Skip
+   * beside Confirm; Skip declines the effect rather than skipping the choice.
+   */
+  skipDeclinesEffect?: boolean;
   /** v7 optional enhancement. Old clients retain the generic choices below;
    * old donReturn bucket metadata/grammar is never repurposed. */
   donIdentityReturn?: {
@@ -1253,6 +1263,11 @@ export interface WaitingPromptSource {
  * part of a selection in progress.
  */
 export interface WaitingPromptView {
+  /**
+   * The pending prompt's id, so the client can tell two prompts in a row from
+   * the same source apart. Opaque: it says nothing about the prompt.
+   */
+  promptId?: string;
   respondingPlayer: 0 | 1;
   kind: WaitingPromptKind;
   /** Present only on EFFECT, and only for a card in a public zone. */
