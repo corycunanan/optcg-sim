@@ -18,7 +18,7 @@ Where another document disagrees with this one, this one wins. See "What this re
 ## 2. The modal shell
 
 - **Frame.** All sizes in this document and in new design work use the board's 1920 × 1080 design frame (`ScaledBoard`). The modal is part of the scaled board, so it scales with it and follows the inside-board floor: `text-base` (16px) for labels, `text-lg` (18px) for body text, `ring-4` focus (`BRANDING-GUIDELINES.md` §13).
-- **Position.** Top center of the board, just under the navbar, where the opponent's hand strip sits ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §1). The strip is hidden while a prompt is open. The modal ends above the opponent's back row, so it never covers a pickable card. It grows taller only when effect text runs long.
+- **Position.** Top center of the board, just under the navbar, where the opponent's hand strip sits ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §1). The strip is hidden while a prompt is open. It grows taller only when effect text runs long. **Open:** at the settled board scale the modal is tall enough to overlap the opponent's back row (Leader, Stage, cost area, Life), so the earlier promise that it never covers a pickable card does not hold. What happens when a pick's eligible cards sit under the modal is waiting on Cory (§12).
 - **Canvas values.** The design canvases were drawn on a 1440-wide frame (modal 780 × 140, top 32). Multiply canvas values by 4/3 for this frame (about 1040 × 187, top 43) and check them against the live layout when building.
 - **Turn bar.** There is no top banner. Whose turn it is, the phase and the turn number sit in the full-width middle strip: whose-turn switch on the left, phase in the center, turn number on the right (Cory, 2026-12-03; OPT-1070).
 - **Opponent's hand count.** The hand strip is hidden while the modal is open; the count stays readable in the match stats corner ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §8).
@@ -254,7 +254,10 @@ The waiting modal has a red top border. Selections, drags and staged picks are n
 
 ## 12. Pending
 
-Nothing is pending as of 2026-12-06.
+| Item | Waiting on |
+|---|---|
+| What the modal does when eligible cards are in the opponent's back row, which it overlaps (§2). Options: open collapsed to its headline, a compact one-line modal, or overlap and rely on Hide | Cory |
+| Whether the opponent's hand strip still hides while a modal is open under the new board layout (§2) | Cory |
 
 ## What this replaces
 
