@@ -1175,6 +1175,41 @@ export interface RedistributeDonPrompt {
   effectDescription: string;
 }
 
+/** Where an effect's source card is when its effect is offered (OPT-1108). */
+export type TriggerOrderZone =
+  | "LEADER"
+  | "CHARACTER"
+  | "STAGE"
+  | "HAND"
+  | "DECK"
+  | "TRASH"
+  | "LIFE"
+  | "REMOVED";
+
+/** One effect choice on the "Activate an effect?" row (OPT-1108). */
+export interface TriggerOrderEntry {
+  /** Matches the `choices[].id` it describes. */
+  choiceId: string;
+  /** The source card; stable even after it changed zones. */
+  cardId: string;
+  /** Present only while the source is still on the field. */
+  instanceId?: string;
+  effectBlockId: string;
+  /** Index of this effect among the card's printed effects, when known. */
+  effectIndex?: number;
+  /** A mandatory effect: it must be activated before the row can be left. */
+  required: boolean;
+  /** The effect has a cost, so picking it opens a cost step. */
+  hasCost: boolean;
+  zone: TriggerOrderZone;
+}
+
+export interface TriggerOrderView {
+  /** The event that fired the effects, e.g. "Nami was played". */
+  eventLabel?: string;
+  entries: TriggerOrderEntry[];
+}
+
 export interface PlayerChoicePrompt {
   promptType: "PLAYER_CHOICE";
   /** Prompt copy written by the worker (OPT-1075). */
@@ -1195,6 +1230,12 @@ export interface PlayerChoicePrompt {
    * beside Confirm; Skip declines the effect rather than skipping the choice.
    */
   skipDeclinesEffect?: boolean;
+  /**
+   * OPT-1108: on the trigger-order prompt ("Activate an effect?", PROMPT-SPEC
+   * §6.5), one entry per effect choice, so the client can draw one tile per
+   * card with Required tags and zone labels. Derived when the prompt is sent.
+   */
+  triggerOrder?: TriggerOrderView;
   /** v7 optional enhancement. Old clients retain the generic choices below;
    * old donReturn bucket metadata/grammar is never repurposed. */
   donIdentityReturn?: {
