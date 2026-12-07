@@ -217,15 +217,24 @@ export interface EffectDiamondsProps {
   viewer: 0 | 1;
   player: PlayerState | null;
   cardDb: CardDb;
+  /** A spectator sees the bottom player's side, named by seat. */
+  spectator?: boolean;
 }
 
-export function EffectDiamonds({ effects, side, viewer, player, cardDb }: EffectDiamondsProps) {
+export function EffectDiamonds({
+  effects,
+  side,
+  viewer,
+  player,
+  cardDb,
+  spectator = false,
+}: EffectDiamondsProps) {
   const shown = useMemo(() => effectsForSide(effects, side), [effects, side]);
   if (shown.length === 0) return null;
   return (
     <TooltipProvider>
       <ul
-        aria-label="Effects on your side"
+        aria-label={spectator ? `Effects on Player ${side + 1}'s side` : "Effects on your side"}
         className="pointer-events-none absolute left-6 z-20"
         style={DIAMONDS_STYLE}
       >

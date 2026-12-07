@@ -1187,19 +1187,26 @@ function BoardLayoutInner({
         effects={boardEffects}
         side={bottomPlayerIndex}
         viewer={myIndex ?? bottomPlayerIndex}
+        spectator={myIndex === null}
         player={bottomPlayer ?? null}
         cardDb={cardDb}
       />
 
       {/* ── Match stats (OPT-1073): right-hand corners ──────────────── */}
       {topPlayer && (
-        <MatchStats player={topPlayer} side="top" owner={composition.topOwner} />
+        <MatchStats
+          player={topPlayer}
+          side="top"
+          owner={composition.topOwner}
+          spectatorSeat={myIndex === null ? topPlayerIndex : null}
+        />
       )}
       {bottomPlayer && (
         <MatchStats
           player={bottomPlayer}
           side="bottom"
           owner={composition.bottomOwner}
+          spectatorSeat={myIndex === null ? bottomPlayerIndex : null}
         />
       )}
 

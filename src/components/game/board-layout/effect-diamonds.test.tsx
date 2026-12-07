@@ -184,4 +184,11 @@ describe("EffectDiamonds", () => {
     });
     expect((await screen.findByRole("tooltip")).textContent).toContain("You");
   });
+
+  it("names the side by seat for spectators", () => {
+    render(
+      <EffectDiamonds effects={[effect()]} side={0} viewer={0} player={me} cardDb={cardDb} spectator />,
+    );
+    expect(screen.getByRole("list", { name: "Effects on Player 1's side" })).toBeTruthy();
+  });
 });

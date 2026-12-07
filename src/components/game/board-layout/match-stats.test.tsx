@@ -94,4 +94,9 @@ describe("MatchStats", () => {
     });
     expect(trash().dataset.flashing).toBeUndefined();
   });
+
+  it("names spectators' columns by seat, not as yours or the opponent's", () => {
+    render(<MatchStats player={player()} side="bottom" owner="me" spectatorSeat={0} />);
+    expect(screen.getByRole("list", { name: "Player 1 match stats" })).toBeTruthy();
+  });
 });

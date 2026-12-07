@@ -164,16 +164,26 @@ export function MatchStats({
   player,
   side,
   owner,
+  spectatorSeat = null,
 }: {
   player: PlayerState;
   /** "top" = top-right corner (opponent), "bottom" = bottom-right (you). */
   side: "top" | "bottom";
   owner: "me" | "opp";
+  /** Engine seat of this player when the viewer is a spectator: names the
+   *  column by seat instead of "Your" or "Opponent's". */
+  spectatorSeat?: 0 | 1 | null;
 }) {
   const values = matchStatValues(player);
   return (
     <ul
-      aria-label={owner === "me" ? "Your match stats" : "Opponent's match stats"}
+      aria-label={
+        spectatorSeat !== null
+          ? `Player ${spectatorSeat + 1} match stats`
+          : owner === "me"
+            ? "Your match stats"
+            : "Opponent's match stats"
+      }
       data-match-stats={side}
       className={cn(
         "pointer-events-auto absolute right-6 z-20 flex flex-col items-end gap-2",
