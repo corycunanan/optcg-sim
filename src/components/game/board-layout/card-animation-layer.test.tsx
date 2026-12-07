@@ -8,7 +8,7 @@ import {
   FLIP_SECONDS,
   flightDurationMs,
 } from "@/lib/game/card-motion";
-import { cardTransitions, donReturnFlight } from "@/lib/motion";
+import { cardTransitions, counterReveal, donReturnFlight } from "@/lib/motion";
 import { BOARD_CARD_H, BOARD_CARD_W } from "./constants";
 
 // OPT-1054: the travel ghost's clock, live target and design-px geometry.
@@ -68,6 +68,7 @@ import {
   CardAnimationLayer,
   cardFootprint,
   clipOutside,
+  revealOverPile,
   givenDonPlace,
 } from "./card-animation-layer";
 
@@ -304,6 +305,89 @@ describe("cardFootprint", () => {
     expect(clipOutside({ x: 10, y: 20, w: 30, h: 40 })).toBe(
       'path(evenodd, "M-10000 -10000H20000V20000H-10000Z M10 20h30v40h-30Z")',
     );
+  });
+});
+
+describe("Counter reveal on the trash (OPT-1103)", () => {
+  it("lands large over the trash, holds, then settles before completing", () => {
+    vi.useFakeTimers();
+    try {
+      rects.set("p-hand", rect(0, 500, BOARD_CARD_W, BOARD_CARD_H));
+      rects.set("p-trash", rect(600, 400, BOARD_CARD_W, BOARD_CARD_H));
+      const onComplete = vi.fn();
+      act(() => {
+        renderer = create(
+          <CardAnimationLayer
+            transitions={[
+              transition({ toZoneKey: "p-trash", counterReveal: true }),
+            ]}
+            cardDb={{} as CardDb}
+            onComplete={onComplete}
+          />,
+        );
+      });
+      expect(animateCalls).toHaveLength(1);
+      const flight = animateCalls[0].options;
+      act(() => flight.onUpdate(1));
+      const landed = renderer!.root.find(
+        (node) => node.type === "div" && node.props["data-flight-id"] === "ct-test",
+      );
+      expect(landed.props["data-counter-reveal"]).toBe("");
+      const style = landed.props["data-motion-style"] as Record<
+        "width" | "x",
+        { get: () => number }
+      >;
+      expect(style.width.get()).toBeCloseTo(BOARD_CARD_W * counterReveal.landScale);
+      // Centered on the pile while enlarged.
+      expect(style.x.get() + style.width.get() / 2).toBeCloseTo(600 + BOARD_CARD_W / 2);
+
+      act(() => flight.onComplete());
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(animateCalls).toHaveLength(1);
+      act(() => {
+        vi.advanceTimersByTime(counterReveal.holdMs);
+      });
+      // x, y, width, height, scale and rotate settle together.
+      expect(animateCalls).toHaveLength(7);
+      const settle = animateCalls.at(-1)!.options;
+      expect(settle.duration).toBeCloseTo(counterReveal.settleMs / 1000);
+      act(() => settle.onComplete());
+      expect(onComplete).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("dips an opponent's Counter out of their hand while it flips", () => {
+    rects.set("o-hand", rect(300, 0, BOARD_CARD_W, BOARD_CARD_H));
+    rects.set("o-trash", rect(0, 200, BOARD_CARD_W, BOARD_CARD_H));
+    mount(
+      transition({
+        fromZoneKey: "o-hand",
+        toZoneKey: "o-trash",
+        playerIndex: 1,
+        sourceFaceDown: true,
+        flip: "turn",
+        counterReveal: true,
+      }),
+    );
+    // The dip, then the flight after the flip.
+    expect(animateCalls).toHaveLength(2);
+    expect(animateCalls[0].options.duration).toBeCloseTo(counterReveal.dipMs / 1000);
+    expect(animateCalls[1].options.delay).toBeCloseTo(FLIP_SECONDS);
+  });
+});
+
+describe("revealOverPile", () => {
+  it("grows from the pile's center and stays inside the viewport", () => {
+    const pile = { x: 400, y: 300, w: 100, h: 140 };
+    const viewport = { width: 1440, height: 900 };
+    const box = revealOverPile(pile, 1.8, viewport);
+    expect(box.w).toBeCloseTo(180);
+    expect(box.x + box.w / 2).toBeCloseTo(450);
+    const edge = revealOverPile({ x: 0, y: 0, w: 100, h: 140 }, 1.8, viewport);
+    expect(edge.x).toBeGreaterThanOrEqual(8);
+    expect(edge.y).toBeGreaterThanOrEqual(8);
   });
 });
 
