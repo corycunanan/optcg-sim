@@ -65,6 +65,30 @@ export function costNeedsPlayerSelection(cost: Cost): boolean {
 }
 
 /**
+ * OPT-1080 (PROMPT-SPEC §4, §6.4): true when paying this cost is certain to
+ * ask the player something, so an optional effect can open on that step and
+ * let Skip decline the effect instead of asking "Use this effect?" first.
+ *
+ * Stricter than `costNeedsPlayerSelection`, which says only that the cost has
+ * a choice in principle. The effect has already been activated once the first
+ * cost is paid, so a cost that *might* pay itself must keep the separate
+ * yes/no step; otherwise the effect could activate with nothing confirmed.
+ */
+export function costOpensWithPick(cost: Cost): boolean {
+  // "Rest any number of your DON!! cards" always asks how many (OP13-001
+  // Luffy), even though the amount, not a card, is what is chosen.
+  if ((cost.type === "REST_DON" || cost.type === "DON_REST") && cost.amount === "ANY_NUMBER") {
+    return true;
+  }
+  // A CHOOSE_ONE_COST with a single payable option collapses to that option,
+  // which may itself be fixed — no prompt is guaranteed.
+  if (cost.type === "CHOOSE_ONE_COST") return false;
+  // A positive native DON!! payment may prove a single plan and pay it; the
+  // predicate below already reads false for those cost types.
+  return costNeedsPlayerSelection(cost);
+}
+
+/**
  * Single-cost resource oracle for the current state, not an initial-state
  * sequence veto. Earlier printed payments can supply later resources or end
  * prohibitions: use isCostSequencePayable for every multi-cost gate. This
