@@ -190,7 +190,7 @@ function prohibitionTargetMatchesCard(
  * resolves dynamically; otherwise the prohibition is unrestricted (existing
  * scope-gated behavior).
  */
-function prohibitionCoversInstance(
+export function prohibitionCoversInstanceId(
   prohibition: RuntimeProhibition,
   instanceId: string,
   state: GameState,
@@ -435,7 +435,7 @@ function matchesProhibition(
     case "CANNOT_ATTACK": {
       if (action.type !== "DECLARE_ATTACK") return null;
       // Static appliesTo list or dynamic population target (OPT-451)
-      if (!prohibitionCoversInstance(prohibition, action.attackerInstanceId, state, cardDb)) return null;
+      if (!prohibitionCoversInstanceId(prohibition, action.attackerInstanceId, state, cardDb)) return null;
       // Check controller
       if (!matchesController(prohibition.controller, actingPlayerIndex, scope.controller)) return null;
       if (scope.when_attacking) {
@@ -458,7 +458,7 @@ function matchesProhibition(
       // OPT-250: attacking rests the source card, so a "cannot be rested"
       // prohibition transitively blocks the attack (qa_op13.md:73-87).
       if (action.type === "DECLARE_ATTACK") {
-        if (!prohibitionCoversInstance(prohibition, action.attackerInstanceId, state, cardDb)) return null;
+        if (!prohibitionCoversInstanceId(prohibition, action.attackerInstanceId, state, cardDb)) return null;
         return "This card cannot be rested, so it cannot attack";
       }
       if (action.type !== "DECLARE_BLOCKER") return null;
@@ -558,7 +558,7 @@ function matchesProhibition(
 
     case "CANNOT_ATTACH_DON": {
       if (action.type !== "ATTACH_DON") return null;
-      if (!prohibitionCoversInstance(prohibition, action.targetInstanceId, state, cardDb)) return null;
+      if (!prohibitionCoversInstanceId(prohibition, action.targetInstanceId, state, cardDb)) return null;
       if (!matchesController(prohibition.controller, actingPlayerIndex, scope.controller)) return null;
       return "Cannot attach DON!! to this card (prohibited by an effect)";
     }
