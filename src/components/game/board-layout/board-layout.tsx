@@ -408,6 +408,7 @@ function BoardLayoutInner({
     (PendingDrop & { place: HeldCardPlace | null }) | null
   >(null);
   const boardRootRef = useRef<HTMLDivElement>(null);
+  const dropQuestionsOpen = boardInputEnabled && !boardBlocked && !boardPrompt;
   const handleDropAction = useCallback(
     (action: GameAction) => {
       const pending = interruptDrop(action, me, cardDb, bs.battle);
@@ -415,6 +416,9 @@ function BoardLayoutInner({
         playCounterOrDispatch(action);
         return;
       }
+      // Nothing to ask while a prompt holds the board: the server would
+      // refuse the play anyway, and a stored drop would pop up later.
+      if (!dropQuestionsOpen) return;
       const zone = zoneRegistry.getCardZone(pending.targetInstanceId);
       const place = placeHeldCard(
         zone ? zoneRegistry.getRect(zone) : null,
@@ -424,15 +428,22 @@ function BoardLayoutInner({
       );
       setPendingDrop({ ...pending, place });
     },
-    [me, cardDb, bs.battle, playCounterOrDispatch, zoneRegistry, outerScale, viewport],
+    [
+      me,
+      cardDb,
+      bs.battle,
+      playCounterOrDispatch,
+      zoneRegistry,
+      outerScale,
+      viewport,
+      dropQuestionsOpen,
+    ],
   );
   // The board moved on under the dialog (the card left the hand, the target
   // left the field, a prompt or the opponent took over): drop the question.
   const pendingDrop =
     heldDrop &&
-    boardInputEnabled &&
-    !boardBlocked &&
-    !boardPrompt &&
+    dropQuestionsOpen &&
     interruptDrop(heldDrop.action, me, cardDb, bs.battle)?.targetInstanceId ===
       heldDrop.targetInstanceId
       ? heldDrop
@@ -443,6 +454,9 @@ function BoardLayoutInner({
     playCounterOrDispatch(pendingDrop.action);
   }, [pendingDrop, playCounterOrDispatch]);
   const cancelPendingDrop = useCallback(() => setPendingDrop(null), []);
+  // Once the board moves on, the held drop is gone for good: it must not
+  // come back when the prompt that hid it closes.
+  if (heldDrop && !pendingDrop) setPendingDrop(null);
   const pendingDropCard = pendingDrop
     ? (me?.hand.find((card) => card.instanceId === pendingDrop.cardInstanceId) ?? null)
     : null;
