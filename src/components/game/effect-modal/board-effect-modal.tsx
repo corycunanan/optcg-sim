@@ -148,7 +148,10 @@ export function effectModalActions(
         { Confirm: donMove.confirm, Skip: donMove.skip, Back: donMove.back }
       );
     case "PLAYER_CHOICE":
-      if (!donPick) return [];
+      // OPT-1080: a cost choice that opened an optional effect offers Skip,
+      // which declines the effect; the choices themselves commit on click.
+      if (!donPick)
+        return prompt.skipDeclinesEffect ? declineEffectActions(onAction) : [];
       return bindPromptButtons(
         promptButtons({
           kind: "pick",
@@ -189,10 +192,6 @@ export function effectModalActions(
         "Add to hand": () => onAction({ type: "REVEAL_TRIGGER", reveal: false }),
         Activate: () => onAction({ type: "REVEAL_TRIGGER", reveal: true }),
       });
-    case "PLAYER_CHOICE":
-      // OPT-1080: a cost choice that opened an optional effect offers Skip,
-      // which declines the effect; the choices themselves commit on click.
-      return prompt.skipDeclinesEffect ? declineEffectActions(onAction) : [];
     default:
       return [];
   }

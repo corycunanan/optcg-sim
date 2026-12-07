@@ -97,7 +97,8 @@ function identityReturnSpec(prompt: PlayerChoicePrompt): DonPickSpec | null {
     candidateIds,
     countMin: picker.countMin,
     countMax: picker.countMax,
-    skippable: !!prompt.confirmOrSkip,
+    // OPT-1080: Skip also declines an optional effect this pick opened.
+    skippable: !!(prompt.confirmOrSkip || prompt.skipDeclinesEffect),
     headline: returnHeadline(picker.countMin, picker.countMax),
     helper: returnHelper(picker.countMin, picker.countMax, candidateIds.length),
     resolveChoice: (selectedIds) => {
@@ -148,7 +149,8 @@ function fieldReturnSpec(
     candidateIds: [...bucketOf.keys()],
     countMin: count,
     countMax: count,
-    skippable: !!prompt.confirmOrSkip,
+    // OPT-1080: Skip also declines an optional effect this pick opened.
+    skippable: !!(prompt.confirmOrSkip || prompt.skipDeclinesEffect),
     headline: returnHeadline(count, count),
     helper: returnHelper(count, count, bucketOf.size),
     resolveChoice: (selectedIds) => {
@@ -196,7 +198,8 @@ function restCountSpec(
     candidateIds,
     countMin: Math.min(...amounts),
     countMax: Math.min(Math.max(...amounts), candidateIds.length),
-    skippable: !!prompt.confirmOrSkip,
+    // OPT-1080: Skip also declines an optional effect this pick opened.
+    skippable: !!(prompt.confirmOrSkip || prompt.skipDeclinesEffect),
     headline: "Rest any number of your DON!!",
     helper: "Select any number from your active DON!! cards",
     resolveChoice: (selectedIds) =>
