@@ -7,10 +7,13 @@ import type {
 import {
   arrangeDestinations,
   classifyHiddenZonePick,
+  gridTypeChips,
+  gridZoneTitle,
   hiddenPickCanSkip,
   hiddenPickHelperLine,
   matchPickLook,
   moveInOrder,
+  sortGridCards,
   togglePick,
 } from "./hidden-zone-pick";
 
@@ -167,5 +170,46 @@ describe("matchPickLook", () => {
 
   it("finds nothing when a card is not in any look", () => {
     expect(matchPickLook([{ id: "l", instanceIds: ["a"] }], [{ instanceId: "z" }])).toBeNull();
+  });
+});
+
+describe("grid (OPT-1097)", () => {
+  const facts: Record<string, { type: string; cost: number; name: string }> = {
+    E1: { type: "Event", cost: 1, name: "Gum-Gum" },
+    C5: { type: "Character", cost: 5, name: "Zeff" },
+    C2: { type: "Character", cost: 2, name: "Koby" },
+    S1: { type: "Stage", cost: 1, name: "Sunny" },
+  };
+  const cards = ["S1", "C5", "E1", "C2"].map((cardId, i) => ({ instanceId: `i${i}`, cardId }));
+
+  it("sorts a deck by type, then cost, never in deck order", () => {
+    expect(sortGridCards(cards, "deck", (id) => facts[id]).map((c) => c.cardId)).toEqual([
+      "C2",
+      "C5",
+      "E1",
+      "S1",
+    ]);
+  });
+
+  it("keeps a trash newest first, as given", () => {
+    expect(sortGridCards(cards, "trash", (id) => facts[id]).map((c) => c.cardId)).toEqual([
+      "S1",
+      "C5",
+      "E1",
+      "C2",
+    ]);
+  });
+
+  it("builds type chips with counts", () => {
+    expect(gridTypeChips(["Character", "Event", "Character", undefined])).toEqual([
+      { type: null, label: "All", count: 4 },
+      { type: "Character", label: "Character", count: 2 },
+      { type: "Event", label: "Event", count: 1 },
+    ]);
+  });
+
+  it("titles the grid by zone and owner", () => {
+    expect(gridZoneTitle("trash", "self")).toBe("Your trash");
+    expect(gridZoneTitle("trash", "opponent")).toBe("Your opponent's trash");
   });
 });

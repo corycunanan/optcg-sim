@@ -88,6 +88,7 @@ import { matchPickLook } from "@/lib/game/hidden-zone-pick";
 import { collectVisiblePickCards } from "@/lib/game/target-selection";
 import { useHiddenZonePick } from "./use-hidden-zone-pick";
 import { HiddenZonePickFan } from "./hidden-zone-pick-fan";
+import { HiddenZonePickGrid } from "./hidden-zone-pick-grid";
 import { boardZonePrefix } from "./board-geometry";
 
 // Transient pulse hooks intentionally produce no pulses under reduced motion,
@@ -236,15 +237,23 @@ function BoardLayoutInner({
       new Set(collectVisiblePickCards(me, opp).map((card) => card.instanceId)),
     [me, opp]
   );
+  // OPT-1056: "look at the top N" fans its cards out at board center.
+  const deckLooks = useMemo(() => collectDeckLooks(eventLog), [eventLog]);
   const hiddenPick = useHiddenZonePick({
     prompt: interactiveBoardOverlaysEnabled ? boardPrompt : null,
     visibleIds: visiblePickIds,
     cardDb,
     onAction: dispatchBoardAction,
     viewerIndex: myIndex,
+    looks: deckLooks,
   });
-  // More than 7 cards keep the dialog until the grid lands (OPT-1097).
-  const centerPick = hiddenPick?.pick.layout === "fan" ? hiddenPick : null;
+  // More than 7 cards open in the grid (OPT-1097). A grid has no order
+  // step, so an arrange prompt that orders its rest keeps the dialog.
+  const centerPick =
+    hiddenPick &&
+    (hiddenPick.pick.layout === "fan" || !hiddenPick.pick.ordersRest)
+      ? hiddenPick
+      : null;
   const pickActive = modalRouting.targetSelectionActive || !!centerPick;
   // The top-center effect modal (Prompt Spec §2) takes the prompt types that
   // have moved into it; the opponent's hand strip is hidden while it is open.
@@ -316,8 +325,6 @@ function BoardLayoutInner({
     bottomPlayerIndex,
   );
 
-  // OPT-1056: "look at the top N" fans its cards out at board center.
-  const deckLooks = useMemo(() => collectDeckLooks(eventLog), [eventLog]);
   const deckLookIndex = useMemo(() => indexDeckLooks(deckLooks), [deckLooks]);
 
   const { transitions: cardAnimations, removeTransition } = useCardTransitions(
@@ -703,7 +710,19 @@ function BoardLayoutInner({
               className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
             />
           )}
-          {centerPick && (
+          {centerPick?.pick.layout === "grid" && (
+            <HiddenZonePickGrid
+              key={centerPick.promptKey}
+              pick={centerPick}
+              cardDb={cardDb}
+              top={midTop + MID_ZONE_H / 2}
+              sleeveUrl={
+                sleeveUrls[centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex]
+              }
+              hidden={modalRouting.isPromptHidden}
+            />
+          )}
+          {centerPick?.pick.layout === "fan" && (
             <HiddenZonePickFan
               key={centerPick.promptKey}
               pick={centerPick}
