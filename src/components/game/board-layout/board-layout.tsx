@@ -80,6 +80,7 @@ import { useEffectRow } from "./use-effect-row";
 import { OptionCards } from "../effect-modal/option-cards";
 import { EffectRow } from "../effect-modal/effect-row";
 import { pileZoneOf, type EffectRowTile } from "@/lib/game/trigger-order";
+import { MatchStats } from "./match-stats";
 import { useRefreshWave } from "@/hooks/use-refresh-wave";
 import { SpotlightOverlay } from "../spotlight-overlay";
 import { useBoardDragState } from "./use-board-drag-state";
@@ -1175,6 +1176,18 @@ function BoardLayoutInner({
           />
         </div>
       </div>
+
+      {/* ── Match stats (OPT-1073): right-hand corners ──────────────── */}
+      {topPlayer && (
+        <MatchStats player={topPlayer} side="top" owner={composition.topOwner} />
+      )}
+      {bottomPlayer && (
+        <MatchStats
+          player={bottomPlayer}
+          side="bottom"
+          owner={composition.bottomOwner}
+        />
+      )}
 
       {interactiveBoardOverlaysEnabled && (
         <>

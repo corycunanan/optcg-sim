@@ -457,6 +457,10 @@
   --gb-chat-opponent: oklch(84% 0.08 28); /* "Opponent" sender name */
   --gb-chat-panel: oklch(12% 0.01 245 / 0.92); /* log panel while chatting */
   --gb-text-shadow-felt: 0 1px 3px rgb(0 0 0 / 0.9); /* text over the felt */
+  /* OPT-1073: match stats rows in the right-hand corners. */
+  --gb-hud-row: oklch(14% 0.02 245 / 0.7); /* stat row backing over the felt */
+  --gb-stat-flash: oklch(86% 0.13 85); /* a count that just changed (gold) */
+  --gb-stat-low: oklch(74% 0.16 25); /* Life at 1 or 0 */
   --gb-shadow-don: 3px 3px 0px 0px rgba(0, 0, 0, 0.25); /* DON!! card drop shadow */
 
   /* Tier-5 information surface — board side. See docs/design/MATERIAL-LANGUAGE.md.
@@ -670,6 +674,9 @@
   --color-gb-chat-opponent: var(--gb-chat-opponent);
   --color-gb-chat-panel: var(--gb-chat-panel);
   --text-shadow-felt: var(--gb-text-shadow-felt);
+  --color-gb-hud-row: var(--gb-hud-row);
+  --color-gb-stat-flash: var(--gb-stat-flash);
+  --color-gb-stat-low: var(--gb-stat-low);
 
   /* Shadows */
   --shadow-don: var(--gb-shadow-don);
