@@ -67,12 +67,17 @@ function player(...donCostArea: DonInstance[]): PlayerState {
 
 let renderer: ReactTestRenderer | null = null;
 
-function renderZone(currentPlayer: PlayerState, enableDrag = false) {
+function renderZone(
+  currentPlayer: PlayerState,
+  enableDrag = false,
+  mirrored = false,
+) {
   act(() => {
     const element = (
       <DonZone
         player={currentPlayer}
         enableDrag={enableDrag}
+        mirrored={mirrored}
         zoneKey="p-don"
         style={{ position: "absolute", left: 0, top: 0 }}
       />
@@ -99,6 +104,29 @@ beforeEach(() => {
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
+});
+
+describe("DonZone groups (BOARD-LAYOUT-SPEC §5)", () => {
+  const groupClasses = (root: ReturnType<typeof renderZone>) =>
+    root
+      .findAllByType("div")
+      .map((node) => String(node.props.className ?? ""));
+
+  it("packs active DON!! from the left and rested from the right", () => {
+    const classes = groupClasses(
+      renderZone(player(don("a", "ACTIVE"), don("r", "RESTED"))),
+    );
+    expect(classes.some((name) => name.includes("flex-row-reverse"))).toBe(false);
+    expect(classes.some((name) => /(?:^|\s)ml-auto(?:\s|$)/.test(name))).toBe(true);
+  });
+
+  it("mirrors the opponent's row: active from the right, rested from the left", () => {
+    const classes = groupClasses(
+      renderZone(player(don("a", "ACTIVE"), don("r", "RESTED")), false, true),
+    );
+    expect(classes.some((name) => name.includes("flex-row-reverse"))).toBe(true);
+    expect(classes.some((name) => /(?:^|\s)mr-auto(?:\s|$)/.test(name))).toBe(true);
+  });
 });
 
 describe("DonZone entry stagger", () => {

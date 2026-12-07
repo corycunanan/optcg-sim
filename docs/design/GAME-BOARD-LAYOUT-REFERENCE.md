@@ -136,7 +136,9 @@ The center field has two rows per side:
 ### Internal Positioning Rules
 
 - Side zones are square-aligned to the board edges.
-- Life occupies a single square in the outer column.
+- Life and the DON!! deck share the outer column next to the cost area (OPT-1085, [Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §4). Yours: Life on top, DON!! deck under it; the opponent's is mirrored (DON!! deck on top, Life below).
+  - Life cards are landscape (112 × 80, yours turned 90°, the opponent's −90°) and cascade over a 140-tall column: the top Life card sits next to the DON!! deck, fully visible, and each card under it peeks `min(30, 60/(n-1))` further away. Flights to and from Life resolve to the top card's footprint and turn sideways on the way (`lifeZoneRotate`).
+  - The DON!! deck is a fan of 60 × 84 DON!! backs spanning the 112 column (step `52/(n-1)`, one card centered), with the top card on the left (right for the opponent) and 20px between it and Life. Its count badge sits inside the card at the far end from the top card.
 - Deck and trash are vertically stacked with `SIDE_ZONE_GAP = 12`.
 - Character row is five evenly spaced squares.
 - Leader is centered optically in the middle field band.
