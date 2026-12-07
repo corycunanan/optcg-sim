@@ -742,9 +742,13 @@ export function getEffectivePower(
  */
 function getCounterStepPower(card: CardInstance, state: GameState): number {
   const battle = state.turn.battle;
-  if (!battle || battle.targetInstanceId !== card.instanceId) return 0;
+  if (!battle) return 0;
   if (card.zone !== "CHARACTER" && card.zone !== "LEADER") return 0;
-  return battle.counterPowerAdded;
+  // OPT-1110: a Counter can raise one of the defender's other cards for the
+  // battle (rules §7-1-3-1-1 names "your Leader or Character", not the target).
+  const offTarget = battle.counterPowerByInstance?.[card.instanceId] ?? 0;
+  if (battle.targetInstanceId !== card.instanceId) return offTarget;
+  return battle.counterPowerAdded + offTarget;
 }
 
 /**
