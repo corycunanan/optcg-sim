@@ -86,6 +86,25 @@ export function collectBattlefieldCards(
   return cards;
 }
 
+/**
+ * Cards a pick can offer in a visible zone (Prompt Spec §6.1): both fields
+ * plus the viewer's own hand. `me` must be the viewer; the opponent's hand is
+ * a hidden zone and never joins. Redacted cards are left out.
+ */
+export function collectVisiblePickCards(
+  me: PlayerState | null,
+  opp: PlayerState | null
+): CardInstance[] {
+  const cards = collectBattlefieldCards(me, opp);
+  const seen = new Set(cards.map((card) => card.instanceId));
+  for (const card of me?.hand ?? []) {
+    if (card.cardId === "hidden" || seen.has(card.instanceId)) continue;
+    seen.add(card.instanceId);
+    cards.push(card);
+  }
+  return cards;
+}
+
 /** Cost-area DON!! of both players. DON!! given to a card is not a separate
  *  target and stays out of this list. */
 export function collectBattlefieldDon(
@@ -108,6 +127,9 @@ function donTargetIds(
   return new Set(prompt.validTargets.filter((id) => donIds.has(id)));
 }
 
+/** Whether every candidate of the prompt sits in `battlefieldCards` (the
+ *  visible pick cards, hand included since OPT-1044) or the cost area, so it
+ *  is picked in place rather than in a dialog. */
 export function isBattlefieldTargetPrompt(
   prompt: SelectTargetPrompt,
   battlefieldCards: readonly CardInstance[],

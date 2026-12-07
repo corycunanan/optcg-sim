@@ -724,6 +724,10 @@ function BoardLayoutInner({
             inFlightInstanceIds={playerHandAnim.inFlightInstanceIds}
             departures={playerHandAnim.departures}
             sleeveUrl={bottomPlayer?.sleeveUrl}
+            targetSelectionById={
+              composition.bottomOwner === "me" ? targetSelectionById : undefined
+            }
+            onTargetToggle={modalRouting.targetSelection.toggle}
           />
         </div>
       </div>

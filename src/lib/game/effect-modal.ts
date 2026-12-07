@@ -143,8 +143,9 @@ export function pickCountText(countMin: number, countMax: number): string {
   return `${countMin} to ${countMax}`;
 }
 
-type FieldZone = "Leader" | "Characters" | "Stage" | "DON!! cards";
+type FieldZone = "hand" | "Leader" | "Characters" | "Stage" | "DON!! cards";
 const FIELD_ZONE_ORDER: FieldZone[] = [
+  "hand",
   "Leader",
   "Characters",
   "Stage",
@@ -163,6 +164,9 @@ function fieldZoneOf(
   if (player.stage?.instanceId === instanceId) return "Stage";
   if (player.donCostArea.some((don) => don.instanceId === instanceId)) {
     return "DON!! cards";
+  }
+  if (player.hand.some((card) => card.instanceId === instanceId)) {
+    return "hand";
   }
   return null;
 }

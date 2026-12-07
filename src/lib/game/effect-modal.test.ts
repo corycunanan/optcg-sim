@@ -215,6 +215,19 @@ describe("on-board pick copy (OPT-1091)", () => {
     );
   });
 
+  it("names the hand, alone or with a field zone", () => {
+    const withHand = player({
+      ...me,
+      hand: [instance("my-hand", "OP01-016", 0)],
+    } as Partial<PlayerState>);
+    expect(pickHelperLine(pick(["my-hand"], 1, 1), withHand, opp)).toBe(
+      "Select 1 from your hand"
+    );
+    expect(
+      pickHelperLine(pick(["my-hand", "my-char"], 1, 1), withHand, opp)
+    ).toBe("Select 1 from your hand or Characters");
+  });
+
   it("reads a pick across both sides as cards on the field", () => {
     expect(pickHelperLine(pick(["my-char", "opp-char"]), me, opp)).toBe(
       "Select up to 1 from Characters on the field"
