@@ -12,7 +12,13 @@ import { useZonePosition } from "@/contexts/zone-position-context";
 import { getCardAffordability } from "@/lib/game/client-legality";
 import { isCounterEligibleCard } from "@/lib/game/counter-eligibility";
 import { Card } from "../card";
-import { cardReject, cardRejectReduced, handReflow } from "@/lib/motion";
+import {
+  cardReject,
+  cardRejectReduced,
+  handPickRise,
+  handReflow,
+} from "@/lib/motion";
+import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 import { useCardRejection } from "./action-feedback";
 import { handSlotZoneKey } from "./board-geometry";
 import { FIELD_W, HAND_CARD_W, type HandCardDrag } from "./constants";
@@ -226,6 +232,99 @@ function SortableHandCard({
   );
 }
 
+/**
+ * A hand card while a prompt picks from the hand (Prompt Spec §6.1,
+ * OPT-1044). Eligible cards keep their height and full brightness and show
+ * the eligible ring; a card rises only when it is selected, with the green
+ * ring and check badge. Nothing in the hand is ever dimmed during a pick.
+ */
+function HandPickCard({
+  card,
+  cardDb,
+  selection,
+  onToggle,
+  hidden,
+  reducedMotion,
+  style,
+  enableLayout,
+  layoutDep,
+  slotRef,
+}: {
+  card: CardInstance;
+  cardDb: CardDb;
+  selection: TargetCardSelectionState | undefined;
+  onToggle: (instanceId: string) => void;
+  hidden: boolean;
+  reducedMotion: boolean;
+  style?: React.CSSProperties;
+  enableLayout: boolean;
+  layoutDep: number;
+  slotRef?: (node: HTMLDivElement | null) => void;
+}) {
+  const selected = !!selection?.selected;
+  const pickable = !!selection && !selection.disabledReason;
+  const offered = selection?.offered ?? false;
+  const cardName = cardDb[card.cardId]?.name ?? card.cardId;
+  const toggle = () => {
+    if (pickable) onToggle(card.instanceId);
+  };
+
+  return (
+    <motion.div
+      ref={slotRef}
+      layout={enableLayout ? "position" : false}
+      layoutDependency={enableLayout ? layoutDep : undefined}
+      transition={handReflow}
+      style={style}
+    >
+      <motion.div
+        role={offered ? "button" : "img"}
+        tabIndex={hidden || !offered ? -1 : 0}
+        aria-label={[
+          cardName,
+          selected ? "selected" : selection?.eligible ? "eligible for selection" : null,
+          offered && selection?.disabledReason ? selection.disabledReason : null,
+        ]
+          .filter(Boolean)
+          .join(". ")}
+        aria-pressed={offered ? selected : undefined}
+        aria-disabled={offered && !pickable ? true : undefined}
+        data-target-selection={offered ? "" : undefined}
+        data-target-instance-id={offered ? card.instanceId : undefined}
+        data-hand-pick={selected ? "selected" : selection?.eligible ? "eligible" : "none"}
+        onClick={toggle}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            toggle();
+          }
+        }}
+        initial={false}
+        animate={{ y: selected ? handPickRise.y : 0 }}
+        transition={reducedMotion ? { duration: 0 } : handPickRise.transition}
+        className={cn(
+          "rounded-card focus-visible:ring-gb-signal-eligible focus-visible:ring-4 focus-visible:outline-none",
+          pickable ? "cursor-pointer" : "cursor-default",
+          hidden && "invisible",
+        )}
+      >
+        <Card
+          data={{ card, cardDb }}
+          variant="hand"
+          state="active"
+          overlays={{
+            highlightRing: selected
+              ? "selected"
+              : selection?.eligible
+                ? "eligible"
+                : undefined,
+          }}
+        />
+      </motion.div>
+    </motion.div>
+  );
+}
+
 export const HandLayer = React.memo(function HandLayer({
   cards,
   cardDb,
@@ -237,6 +336,8 @@ export const HandLayer = React.memo(function HandLayer({
   inFlightInstanceIds,
   departures,
   sleeveUrl,
+  targetSelectionById,
+  onTargetToggle,
 }: {
   cards: CardInstance[];
   cardDb: CardDb;
@@ -252,8 +353,12 @@ export const HandLayer = React.memo(function HandLayer({
   /** Epoch ms at which each arriving card leaves its source (OPT-1054). */
   departures?: ReadonlyMap<string, number>;
   sleeveUrl?: string | null;
+  /** Pick states while a prompt picks from this hand (OPT-1044). */
+  targetSelectionById?: ReadonlyMap<string, TargetCardSelectionState>;
+  onTargetToggle?: (instanceId: string) => void;
 }) {
   const count = cards.length;
+  const pickMode = !!targetSelectionById && !!onTargetToggle;
   const hasVisibleCards = cards.some((card) => card.cardId !== "hidden");
   const zonePos = useZonePosition();
   const reducedMotion = useReducedMotion() ?? false;
@@ -451,6 +556,26 @@ export const HandLayer = React.memo(function HandLayer({
       );
     }
 
+    // A pick answers a prompt, so it stays usable in the sandbox's
+    // response-only mode, where ordinary hand input is suppressed.
+    if (pickMode) {
+      return (
+        <HandPickCard
+          key={card.instanceId}
+          card={card}
+          cardDb={cardDb}
+          selection={targetSelectionById!.get(card.instanceId)}
+          onToggle={onTargetToggle!}
+          hidden={isInFlight}
+          reducedMotion={reducedMotion}
+          style={marginStyle}
+          enableLayout={!reducedMotion}
+          layoutDep={layoutKey}
+          slotRef={slotRef(card.instanceId)}
+        />
+      );
+    }
+
     if (inputSuppressed) {
       return (
         <motion.div
@@ -507,7 +632,7 @@ export const HandLayer = React.memo(function HandLayer({
   // Fully redacted and input-suppressed hands have no reorder interaction.
   // Render them without dnd-kit so spectator cards cannot enter the keyboard
   // tab order as disabled `role="button"` elements.
-  if (!hasVisibleCards || inputSuppressed) {
+  if (!hasVisibleCards || (inputSuppressed && !pickMode)) {
     return (
       <div ref={handRef} className="pointer-events-auto flex items-center">
         {cards.map(renderCard)}
