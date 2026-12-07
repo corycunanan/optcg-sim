@@ -408,3 +408,39 @@ describe("BoardEffectModal for an on-board pick (OPT-1091)", () => {
     expect(staged.clear).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("EffectModal running total (OPT-1113)", () => {
+  const props = (met: boolean) => ({
+    cardDb,
+    origin: { label: "Character effect", opponent: false, cost: false },
+    headline: "Select Characters",
+    helper: "Select up to 2 from your opponent's Characters",
+    helperTotal: { text: "Total power 3,000 of 4,000 needed", met },
+    actions: [],
+    hidden: false,
+    onToggleHidden: vi.fn(),
+  });
+
+  it("shows the total after the helper line and marks it while unmet", () => {
+    const unmet = render(<EffectModal {...props(false)} />);
+    const node = unmet.root.findByProps({ "data-testid": "effect-modal-total" });
+    expect(node.props["data-met"]).toBe("false");
+    expect(node.props.className).toContain("text-gb-accent-amber");
+    expect(text(unmet)).toContain("not yet met");
+
+    const met = render(<EffectModal {...props(true)} />);
+    const metNode = met.root.findByProps({ "data-testid": "effect-modal-total" });
+    expect(metNode.props["data-met"]).toBe("true");
+    expect(text(met)).not.toContain("not yet met");
+  });
+
+  it("adds nothing when the pick has no total limit", () => {
+    const plain = render(
+      <EffectModal {...props(true)} helperTotal={undefined} />
+    );
+    expect(
+      plain.root.findAllByProps({ "data-testid": "effect-modal-total" })
+    ).toHaveLength(0);
+    expect(text(plain)).not.toMatch(/chosen/);
+  });
+});

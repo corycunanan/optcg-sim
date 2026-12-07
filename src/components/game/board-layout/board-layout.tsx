@@ -239,6 +239,7 @@ function BoardLayoutInner({
         confirm: modalRouting.targetSelection.confirm,
         skip: modalRouting.targetSelection.skip,
         clear: modalRouting.targetSelection.clear,
+        aggregateTotal: modalRouting.targetSelection.model.aggregateTotal,
       }
     : null;
   // "Look at board" lifts the pick highlights so the board reads plainly;

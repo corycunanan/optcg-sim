@@ -6,6 +6,7 @@ import type {
   PromptSourceCard,
   SelectTargetPrompt,
 } from "@shared/game-types";
+import type { AggregateTotal } from "./target-selection";
 
 /**
  * Presentation rules for the top-center effect modal
@@ -207,4 +208,21 @@ export function pickHelperLine(
     from = "the field";
   }
   return `Select ${count} from ${from}`;
+}
+
+const TOTAL_NUMBER = new Intl.NumberFormat("en-US");
+
+/**
+ * The running total shown after the helper line on a pick with a total
+ * limit (OPT-1113): "Total power 3,000 of 4,000". A minimum reads "of 4,000
+ * needed" and an exact total "of exactly 4,000". Proposed wording, pending
+ * Cory's confirmation.
+ */
+export function aggregateTotalText(total: AggregateTotal): string {
+  const current = TOTAL_NUMBER.format(total.current);
+  const limit = TOTAL_NUMBER.format(total.limit);
+  const label = `Total ${total.property}`;
+  if (total.operator === ">=") return `${label} ${current} of ${limit} needed`;
+  if (total.operator === "==") return `${label} ${current} of exactly ${limit}`;
+  return `${label} ${current} of ${limit}`;
 }

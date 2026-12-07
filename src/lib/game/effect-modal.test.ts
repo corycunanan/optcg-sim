@@ -6,6 +6,7 @@ import type {
   PromptOptions,
 } from "@shared/game-types";
 import {
+  aggregateTotalText,
   effectModalHeadline,
   effectModalOrigin,
   effectModalSource,
@@ -252,5 +253,27 @@ describe("on-board pick copy (OPT-1091)", () => {
     ).toBe("KO up to 2 of your opponent's Characters");
     expect(effectModalHeadline(base)).toBe("Select up to 2");
     expect(pickCountText(1, 3)).toBe("1 to 3");
+  });
+});
+
+describe("aggregateTotalText (OPT-1113)", () => {
+  const total = (operator: "<=" | ">=" | "==", current: number) => ({
+    property: "power" as const,
+    operator,
+    current,
+    limit: 4000,
+    met: true,
+  });
+
+  it("reads the running total against the limit with thousands separators", () => {
+    expect(aggregateTotalText(total("<=", 3000))).toBe(
+      "Total power 3,000 of 4,000"
+    );
+    expect(aggregateTotalText(total(">=", 1000))).toBe(
+      "Total power 1,000 of 4,000 needed"
+    );
+    expect(aggregateTotalText(total("==", 0))).toBe(
+      "Total power 0 of exactly 4,000"
+    );
   });
 });

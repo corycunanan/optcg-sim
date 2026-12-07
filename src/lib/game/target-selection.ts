@@ -31,7 +31,18 @@ export interface TargetSelectionModel {
   selectedCount: number;
   countLabel: string;
   aggregateLabel: string | null;
+  /** Running total for a pick with a total limit (OPT-1113). */
+  aggregateTotal: AggregateTotal | null;
   canConfirm: boolean;
+}
+
+export interface AggregateTotal {
+  property: "power" | "cost";
+  operator: "<=" | ">=" | "==";
+  current: number;
+  limit: number;
+  /** The staged total satisfies the limit. */
+  met: boolean;
 }
 
 function canAssignDualTargets(
@@ -326,6 +337,15 @@ export function buildTargetSelectionModel(
     countLabel: countLabel(prompt),
     aggregateLabel: prompt.aggregateConstraint
       ? `Total ${prompt.aggregateConstraint.property}: ${aggregateSum} ${prompt.aggregateConstraint.operator} ${prompt.aggregateConstraint.value}`
+      : null,
+    aggregateTotal: prompt.aggregateConstraint
+      ? {
+          property: prompt.aggregateConstraint.property,
+          operator: prompt.aggregateConstraint.operator,
+          current: aggregateSum,
+          limit: prompt.aggregateConstraint.value,
+          met: aggregateOk,
+        }
       : null,
     canConfirm: selectionIsValid && withinCount && aggregateOk && dualTargetsOk,
   };

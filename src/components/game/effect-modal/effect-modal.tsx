@@ -43,6 +43,9 @@ export interface EffectModalProps {
   effectText?: string;
   /** Card picks only: "Select 1 from your hand". */
   helper?: string;
+  /** Picks with a total limit: the running total after the helper line,
+   * marked when it does not yet meet the limit (OPT-1113). */
+  helperTotal?: { text: string; met: boolean };
   /** Rendered left to right, primary last (see `promptButtons`). */
   actions: EffectModalAction[];
   /** "Look at board": the modal shrinks to its headline (Prompt Spec §2). */
@@ -72,6 +75,7 @@ export function EffectModal({
   headline,
   effectText,
   helper,
+  helperTotal,
   actions,
   hidden,
   onToggleHidden,
@@ -109,7 +113,7 @@ export function EffectModal({
     const observer = new ResizeObserver(measure);
     observer.observe(text);
     return () => observer.disconnect();
-  }, [measure, headline, helper, origin.label]);
+  }, [measure, headline, helper, helperTotal?.text, origin.label]);
 
   // Enter is the shortcut for Confirm while Confirm is enabled (§4).
   const actionsRef = useRef(actions);
@@ -250,6 +254,23 @@ export function EffectModal({
             {helper && !hidden && (
               <p className="text-gb-accent-blue mt-2 text-base leading-tight font-semibold">
                 {helper}
+                {helperTotal && (
+                  <>
+                    <span aria-hidden="true">{" · "}</span>
+                    <span
+                      data-testid="effect-modal-total"
+                      data-met={helperTotal.met ? "true" : "false"}
+                      className={cn(
+                        !helperTotal.met && "text-gb-accent-amber"
+                      )}
+                    >
+                      {helperTotal.text}
+                      {!helperTotal.met && (
+                        <span className="sr-only"> (not yet met)</span>
+                      )}
+                    </span>
+                  </>
+                )}
               </p>
             )}
           </div>
