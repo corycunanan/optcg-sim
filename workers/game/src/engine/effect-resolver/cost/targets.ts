@@ -435,7 +435,11 @@ export function computeCostTargets(
         .filter((c) => c.state === "ACTIVE")
         .filter((c) => !isProhibitedForCard(state, c.instanceId, "CANNOT_BE_RESTED", cardDb, { cause: "COST", causingController: controller, sourceCardInstanceId }))
         .filter((c) => !cost.filter || matchesFilter(c, cost.filter, cardDb, state, undefined, undefined, controller))
-        .map((c) => c.instanceId);
+        .map((c) => c.instanceId)
+        // OPT-1105: the player's active DON!! count as cards to rest too.
+        .concat(cost.include_don
+          ? player.donCostArea.filter((d) => d.state === "ACTIVE").map((d) => d.instanceId)
+          : []);
     }
 
     case "REST_NAMED_CARD": {

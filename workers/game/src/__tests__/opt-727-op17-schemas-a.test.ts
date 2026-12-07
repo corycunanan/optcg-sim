@@ -473,9 +473,19 @@ describe("OPT-727 OP17 Event and Stage resolution", () => {
       "main_rest_character"
     );
     result = acceptOptional(result, cardDb);
+    // OPT-1105: one pick of 4 across field cards and DON!!. With exactly 4
+    // candidates it is still asked, never paid for the player.
+    const donIds = state.players[0].donCostArea.map((d) => d.instanceId);
+    const pick = result.pendingPrompt?.options;
+    if (pick?.promptType !== "SELECT_TARGET") throw new Error("expected the rest pick");
+    expect(pick.countMin).toBe(4);
+    expect(pick.countMax).toBe(4);
+    expect([...pick.validTargets].sort()).toEqual(
+      [state.players[0].leader.instanceId, stage.instanceId, ...donIds].sort()
+    );
     result = selectTargets(
       result,
-      [state.players[0].leader.instanceId, stage.instanceId],
+      [state.players[0].leader.instanceId, stage.instanceId, ...donIds],
       cardDb
     );
     result = selectTargets(result, [opponentCharacter.instanceId], cardDb);
@@ -485,6 +495,36 @@ describe("OPT-727 OP17 Event and Stage resolution", () => {
     expect(result.state.players[0].stage?.state).toBe("RESTED");
     expect(restedDonCount(result.state, 0)).toBe(2);
     expect(result.state.players[1].characters[0]?.state).toBe("RESTED");
+  });
+
+  it("OP17-038 picks any mix of 4, and cannot be paid with fewer than 4 cards (OPT-1105)", () => {
+    const { state: base, cardDb, source } = installEvent(OP17_038_UGLY_FUTURE);
+    const state = withPlayer(base, 0, {
+      characters: padChars([]),
+      donCostArea: base.players[0].donCostArea.slice(0, 5),
+    });
+    const leaderId = state.players[0].leader.instanceId;
+    const donIds = state.players[0].donCostArea.map((d) => d.instanceId);
+    let result = acceptOptional(
+      resolveBlock(state, cardDb, source, OP17_038_UGLY_FUTURE, "main_rest_character"),
+      cardDb
+    );
+    // Leader + 3 DON!!: the fourth and fifth DON!! stay active.
+    result = selectTargets(result, [leaderId, ...donIds.slice(0, 3)], cardDb);
+    expect(result.state.players[0].leader.state).toBe("RESTED");
+    expect(restedDonCount(result.state, 0)).toBe(3);
+    const restEvents = result.events.filter((e) => e.type === "CARD_STATE_CHANGED");
+    expect(restEvents.map((e) => (e.payload as { targetInstanceId: string }).targetInstanceId)).toEqual([leaderId]);
+
+    // Leader + 2 DON!! is 3 cards: the cost cannot be paid.
+    const short = withPlayer(base, 0, {
+      characters: padChars([]),
+      donCostArea: base.players[0].donCostArea.slice(0, 2),
+    });
+    const blocked = resolveBlock(short, cardDb, source, OP17_038_UGLY_FUTURE, "main_rest_character");
+    expect(blocked.pendingPrompt?.options.promptType).not.toBe("SELECT_TARGET");
+    expect(blocked.state.players[0].leader.state).toBe("ACTIVE");
+    expect(restedDonCount(blocked.state, 0)).toBe(0);
   });
 
   it("OP17-057 pays both costs and applies the Rocks defensive boost", () => {

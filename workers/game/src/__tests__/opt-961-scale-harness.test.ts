@@ -151,7 +151,9 @@ it("OPT-986 surveys authored selections before later costs", () => {
   Object.entries(schemas).forEach(([id, schema]) => walk(id, schema));
   process.stderr.write(`OPT986 survey schemas=${Object.keys(schemas).length} selections=${rows.length} max=${max}: ${rows.join(", ")}\n`);
   expect(rows.filter(row => Number(row.split(":")[2]) > 2),
-    "New >2 selection: rerun and extend the scale scenarios").toEqual(["OP17-038:REST_CARDS:3"]);
+    // OPT-1105: OP17-038's 3-card prefix became one 4-card pick with no
+    // later cost; its payability is measured below.
+    "New >2 selection: rerun and extend the scale scenarios").toEqual([]);
 });
 
 it.each([1, 5])("OPT-986 batch recheck with %i authored matches and five targets", (matches) => {
@@ -195,18 +197,19 @@ it.each([1, 5])("OPT-986 batch recheck with %i authored matches and five targets
   }
 });
 
-it("OPT-986 measures OP17-038 authored three-card prefix", () => {
+it("OPT-986 measures OP17-038 authored four-card pick over field cards and DON!!", () => {
   const r = rig();
   for (let i = 0; i < 5; i++) r.put("OP01-006", 0, "CHARACTER");
-  // Seven field cards is the largest legal Leader + Character + Stage pool.
+  // Seven field cards is the largest legal Leader + Character + Stage pool,
+  // plus ten active DON!! (OPT-1105 include_don).
   r.state.players[0].stage = { ...r.state.players[0].leader, cardId: CARDS.STAGE.id, instanceId: "stage", zone: "STAGE" };
+  r.state.players[0].donCostArea = Array.from({ length: 10 }, (_, i) => ({
+    instanceId: `don-${i}`, state: "ACTIVE" as const, attachedTo: null,
+  })) as never;
   const source = r.put("OP17-038", 0, "HAND");
-  const choice = getAllAuthoredSchemas()["OP17-038"].effects[0].costs![0];
-  if (choice.type !== "CHOICE") throw new Error("expected authored cost branches");
-  const costs = choice.options[1];
+  const costs = getAllAuthoredSchemas()["OP17-038"].effects[0].costs!;
   expect(costs).toEqual([
-    { type: "REST_CARDS", amount: 3, filter: { card_type: ["LEADER", "CHARACTER", "STAGE"] } },
-    { type: "REST_DON", amount: 1 },
+    { type: "REST_CARDS", amount: 4, filter: { card_type: ["LEADER", "CHARACTER", "STAGE"] }, include_don: true },
   ]);
   const timed = (fn: () => unknown) => { const start = performance.now(); fn(); return performance.now() - start; };
   const calibrate = () => { for (let i = 0; i < 20; i++) JSON.parse(JSON.stringify(r.state)); };
@@ -222,7 +225,10 @@ it("OPT-986 measures OP17-038 authored three-card prefix", () => {
   const ratio = ratios.sort((a, b) => a - b)[7];
   process.stderr.write(`OPT986 OP17-038: median=${times.sort((a, b) => a - b)[7].toFixed(3)}ms ratio=${ratio.toFixed(3)}\n`);
   expect(ratio).toBeLessThan(60);
-  r.state.players[0].donCostArea = [];
+  // Three cards in all (Leader + 2 DON!!) cannot pay a 4-card rest.
+  r.state.players[0].characters = r.state.players[0].characters.map(() => null) as never;
+  r.state.players[0].stage = null;
+  r.state.players[0].donCostArea = r.state.players[0].donCostArea.slice(0, 2);
   expect(isCostSequencePayable(r.state, costs, 0, r.db, source.instanceId)).toBe(false);
 });
 
