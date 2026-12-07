@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type {
   ActiveEffect,
   ActiveProhibition,
@@ -75,6 +75,11 @@ import { useEventPlayback } from "@/hooks/use-event-playback";
 import { useDeckLook } from "@/hooks/use-deck-look";
 import { collectDeckLooks, indexDeckLooks } from "@/lib/game/deck-look";
 import { DeckLookFan } from "./deck-look-fan";
+import { useOptionChoice } from "./use-option-choice";
+import { useEffectRow } from "./use-effect-row";
+import { OptionCards } from "../effect-modal/option-cards";
+import { EffectRow } from "../effect-modal/effect-row";
+import { pileZoneOf, type EffectRowTile } from "@/lib/game/trigger-order";
 import { useRefreshWave } from "@/hooks/use-refresh-wave";
 import { SpotlightOverlay } from "../spotlight-overlay";
 import { useBoardDragState } from "./use-board-drag-state";
@@ -156,6 +161,9 @@ export function BoardLayout(props: BoardLayoutProps) {
   );
 }
 
+const noopEffect = () => {};
+const noopPin = () => {};
+
 function BoardLayoutInner({
   me,
   opp,
@@ -227,11 +235,62 @@ function BoardLayoutInner({
   // have moved into it; the opponent's hand strip is hidden while it is open.
   // A SELECT_TARGET whose candidates all sit on the field is picked on the
   // board, with the modal holding the copy and buttons (§6.1).
+  // "Activate an effect?" row (OPT-1096). Its follow-up "Activate this
+  // effect?" for a card picked from the row is answered for the player.
+  const effectRow = useEffectRow({
+    prompt: interactiveBoardOverlaysEnabled ? boardPrompt : null,
+    promptKey: activePromptId,
+    blocked: boardBlocked,
+    cardDb,
+    onAction: dispatchBoardAction,
+  });
   const effectModalPrompt =
     interactiveBoardOverlaysEnabled &&
+    !effectRow.suppressPrompt &&
     (usesEffectModal(boardPrompt) || modalRouting.targetSelectionActive)
       ? boardPrompt
       : null;
+  // Source cards out in the row stay hidden in their slots (no stand-in).
+  const [rowOutIds, setRowOutIds] = useState<ReadonlySet<string>>(
+    () => new Set()
+  );
+  const departRowTile = useCallback((tile: EffectRowTile) => {
+    const id = tile.instanceId;
+    if (!id) return;
+    setRowOutIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
+  }, []);
+  const returnRowTile = useCallback((tile: EffectRowTile) => {
+    const id = tile.instanceId;
+    if (!id) return;
+    setRowOutIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+  const rowTileSource = useCallback(
+    (tile: EffectRowTile): DOMRect | null => {
+      if (tile.instanceId) {
+        const zone = zoneRegistry.getCardZone(tile.instanceId);
+        const rect = zone ? zoneRegistry.getRect(zone) : null;
+        if (rect) return rect;
+      }
+      const pile = pileZoneOf(tile.zone);
+      const seat = myIndex ?? bottomPlayerIndex;
+      return pile
+        ? zoneRegistry.getRect(boardZoneKey(seat, bottomPlayerIndex, pile))
+        : null;
+    },
+    [zoneRegistry, myIndex, bottomPlayerIndex]
+  );
+  // "Choose one" option cards in the board center (OPT-1094); the modal
+  // holds the headline and, for a cost choice, Confirm and Reset.
+  const optionChoice = useOptionChoice(
+    effectModalPrompt,
+    activePromptId,
+    dispatchBoardAction
+  );
   const targetPick = modalRouting.targetSelection.model
     ? {
         selectedCount: modalRouting.targetSelection.model.selectedCount,
@@ -428,10 +487,11 @@ function BoardLayoutInner({
   // Field cards stay hidden in their slot until their flight lands, so a
   // card is never seen twice while it flips at its source or travels
   // (OPT-1054).
-  const fieldArrivingIds = useMemo(
-    () => fieldArrivingInstanceIds(cardAnimations),
-    [cardAnimations],
-  );
+  const fieldArrivingIds = useMemo(() => {
+    const arriving = fieldArrivingInstanceIds(cardAnimations);
+    if (rowOutIds.size === 0) return arriving;
+    return new Set([...arriving, ...rowOutIds]);
+  }, [cardAnimations, rowOutIds]);
 
   const mergedDonCountAdjustments = useMemo(() => {
     const inFlight = mergeDonCountAdjustments(
@@ -627,6 +687,37 @@ function BoardLayoutInner({
             sleeveUrls={sleeveUrls}
           />
 
+          {/* Always mounted, so tiles fly home when the row goes away
+              (Look at board, or the next prompt) and hand their cards back. */}
+          <EffectRow
+            row={
+              effectRow.choice && !modalRouting.isPromptHidden
+                ? effectRow.choice.row
+                : null
+            }
+            cardDb={cardDb}
+            top={midTop + MID_ZONE_H / 2}
+            selectedChoiceId={effectRow.choice?.selectedChoiceId ?? null}
+            pinnedKey={effectRow.choice?.pinnedKey ?? null}
+            inert={effectRow.choice?.held ?? true}
+            onChooseEffect={effectRow.choice?.chooseEffect ?? noopEffect}
+            onPin={effectRow.choice?.pin ?? noopPin}
+            sourceRect={rowTileSource}
+            onDepart={departRowTile}
+            onReturn={returnRowTile}
+          />
+
+          {optionChoice && !modalRouting.isPromptHidden && (
+            <OptionCards
+              key={activePromptId ?? "option-cards"}
+              options={optionChoice.options}
+              mode={optionChoice.mode}
+              selectedId={optionChoice.selectedId}
+              onPick={optionChoice.pick}
+              top={midTop + MID_ZONE_H / 2}
+            />
+          )}
+
           <PlayerField
             me={displayBottomPlayer}
             playerIndex={bottomPlayerIndex}
@@ -761,6 +852,8 @@ function BoardLayoutInner({
                     opp={opp}
                     onAction={dispatchBoardAction}
                     pick={targetPick}
+                    option={optionChoice}
+                    effectRow={effectRow.choice}
                     hidden={modalRouting.isPromptHidden}
                     onToggleHidden={
                       modalRouting.isPromptHidden
