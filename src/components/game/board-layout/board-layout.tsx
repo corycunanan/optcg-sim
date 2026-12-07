@@ -88,6 +88,7 @@ import { BattleStepModal } from "../effect-modal/battle-step-modal";
 import {
   battleStepView,
   isBattleStepKind,
+  isBattleStepPrompt,
   type BattleStepView,
 } from "@/lib/game/battle-step";
 import {
@@ -309,13 +310,17 @@ function BoardLayoutInner({
   // §7). The defender gets Pass + Confirm; the attacker gets the waiting
   // view (§10). An effect prompt raised inside a battle step takes the modal.
   const battleKind = isBattleStepKind(battlePhase) ? battlePhase : null;
+  // The worker sends the defender a SELECT_BLOCKER prompt for the Block Step.
+  // The Block Step modal answers it (DECLARE_BLOCKER or Pass), so it must not
+  // count as an effect prompt that takes the modal's place.
+  const effectPrompt = isBattleStepPrompt(boardPrompt) ? null : boardPrompt;
   const battleStep: BattleStepView | null =
     interactiveBoardOverlaysEnabled &&
     battleKind &&
     bs.battle &&
     myIndex !== null &&
     !matchClosed &&
-    !boardPrompt &&
+    !effectPrompt &&
     !boardBlocked
       ? bs.isDefender
         ? battleStepView(battleKind, "defender")
@@ -1069,6 +1074,9 @@ function BoardLayoutInner({
                         : blockStepInputEnabled)
                         ? () => {
                             counterStep.reset();
+                            // A Blocker staged before Pass must not carry
+                            // into the next Block Step.
+                            bs.setSelectedBlockerId(null);
                             dispatchBoardAction({ type: "PASS" });
                           }
                         : undefined

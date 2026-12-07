@@ -1,3 +1,4 @@
+import type { PromptOptions } from "@shared/game-types";
 import type { EffectModalOrigin } from "./effect-modal";
 
 /**
@@ -22,6 +23,17 @@ export function isBattleStepKind(
   phase: string | null | undefined
 ): phase is BattleStepKind {
   return phase === "BLOCK_STEP" || phase === "COUNTER_STEP";
+}
+
+/**
+ * Prompts the battle-step modal answers itself. The worker derives a
+ * SELECT_BLOCKER prompt for the defender's Block Step; the modal's Confirm
+ * (DECLARE_BLOCKER) and Pass answer it, so it never hides that modal.
+ */
+export function isBattleStepPrompt(
+  prompt: PromptOptions | null | undefined
+): boolean {
+  return prompt?.promptType === "SELECT_BLOCKER";
 }
 
 /** Copy for one battle step, by who is looking at it (§7.2, §7.3, §10). */
