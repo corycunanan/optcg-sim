@@ -158,3 +158,27 @@ describe("shouldBlockBoardForSpotlight", () => {
     expect(shouldBlockBoardForSpotlight(true, null, 1)).toBe(true);
   });
 });
+
+describe("Counters never use the spotlight (OPT-1103)", () => {
+  const counterUsed = {
+    type: "COUNTER_USED",
+    playerIndex: 1,
+    timestamp: 10,
+    payload: { cardId: "OP01-029", cardInstanceId: "e-1", type: "event" },
+  } as GameEvent;
+  const activated = {
+    type: "EVENT_ACTIVATED_FROM_HAND",
+    playerIndex: 1,
+    timestamp: 11,
+    payload: { cardId: "OP01-029", cardInstanceId: "e-1", costReducedAmount: 0 },
+  } as GameEvent;
+
+  it("does not present a Counter Event at board center", () => {
+    expect(eventToSpotlight(counterUsed)).toBeNull();
+    expect(findLatestSpotlight([counterUsed, activated])).toBeNull();
+  });
+
+  it("still presents a Main Event played from hand", () => {
+    expect(findLatestSpotlight([activated])?.kind).toBe("EVENT");
+  });
+});
