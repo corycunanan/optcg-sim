@@ -4,6 +4,7 @@ import {
   commitModeFor,
   enterConfirms,
   isPromptAnsweredByDrag,
+  PICK_TARGET,
   promptButtonId,
   promptButtons,
   stagesSelection,
@@ -204,9 +205,21 @@ describe("enterConfirms", () => {
 
   it("leaves Enter to inputs and focused buttons", () => {
     const inInput = key({
-      target: { closest: () => ({}) } as unknown as EventTarget,
+      target: {
+        closest: () => ({ matches: () => false }),
+      } as unknown as EventTarget,
     });
     expect(enterConfirms(inInput, confirmButtons(false))).toBe(false);
+  });
+
+  it("confirms from a focused pick target while Confirm is enabled (OPT-1111)", () => {
+    const onPickCard = key({
+      target: {
+        closest: () => ({ matches: (selector: string) => selector === PICK_TARGET }),
+      } as unknown as EventTarget,
+    });
+    expect(enterConfirms(onPickCard, confirmButtons(false))).toBe(true);
+    expect(enterConfirms(onPickCard, confirmButtons(true))).toBe(false);
   });
 });
 
