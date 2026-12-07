@@ -470,6 +470,108 @@ describe("OPT-1077 battle preview — power changes", () => {
   });
 });
 
+describe("OPT-1077 battle preview — power changes match the evaluator (Codex review on #906)", () => {
+  function withModifiers(
+    state: GameState,
+    id: string,
+    modifiers: RuntimeActiveEffect["modifiers"],
+    appliesTo: string[],
+  ): GameState {
+    const effect: RuntimeActiveEffect = {
+      id,
+      sourceCardInstanceId: state.players[0].leader.instanceId,
+      sourceEffectBlockId: id,
+      category: "permanent",
+      modifiers,
+      duration: { type: "THIS_TURN" },
+      expiresAt: { wave: "END_OF_TURN", turn: state.turn.number, player: 0 },
+      controller: 0,
+      appliesTo,
+      timestamp: 1,
+    };
+    return { ...state, activeEffects: [...state.activeEffects, effect as never] };
+  }
+
+  it("resolves a dynamic amount, so the list adds up to the power shown", () => {
+    const { state, cardDb } = base();
+    const attacker = character(state, 0, "v1");
+    const name = cardDb.get(attacker.cardId)!.name;
+    const buffed = withModifiers(
+      state,
+      "per-count",
+      [
+        {
+          type: "MODIFY_POWER",
+          params: {
+            amount: {
+              type: "PER_COUNT",
+              source: "MATCHING_CARDS_ON_FIELD",
+              multiplier: 1000,
+              filter: { name },
+            },
+          },
+        } as never,
+      ],
+      [attacker.instanceId],
+    );
+    const preview = buildBattlePreview(
+      openBattle(buffed, character(buffed, 0, "v1"), buffed.players[1].leader),
+      0,
+      cardDb,
+    );
+    const effects = preview!.attacker.powerChanges.filter((change) => change.kind === "EFFECT");
+    expect(effects).toHaveLength(1);
+    expect(effects[0].amount).toBeGreaterThan(0);
+    expect(preview!.attacker.powerChangeTotal).toBe(effects[0].amount);
+  });
+
+  it("lists only the highest base setting, which is the one applied", () => {
+    const { state, cardDb } = base();
+    const attacker = character(state, 0, "v1");
+    const set = (value: number) => [{ type: "SET_POWER", params: { value } }] as never;
+    const twoSetters = withModifiers(
+      withModifiers(state, "set-low", set(1000), [attacker.instanceId]),
+      "set-high",
+      set(9000),
+      [attacker.instanceId],
+    );
+    const preview = buildBattlePreview(
+      openBattle(twoSetters, character(twoSetters, 0, "v1"), twoSetters.players[1].leader),
+      0,
+      cardDb,
+    );
+    const effects = preview!.attacker.powerChanges.filter((change) => change.kind === "EFFECT");
+    expect(effects).toEqual([expect.objectContaining({ amount: 9000, sets: true })]);
+    expect(preview!.attacker.power).toBe(9000);
+  });
+});
+
+describe("OPT-1077 battle preview — a player-scoped Counter prohibition (Codex review on #906)", () => {
+  it("marks every Counter unplayable when the defender cannot use Counters", () => {
+    const { state, cardDb } = base();
+    const target = character(state, 1, "v1");
+    const withCards = withHand(state, 1, [handCard(CARDS.COUNTER.id, 1, "counter")]);
+    const prohibition: RuntimeProhibition = {
+      id: "no-counters",
+      sourceCardInstanceId: withCards.players[0].leader.instanceId,
+      sourceEffectBlockId: "block-1",
+      prohibitionType: "CANNOT_USE_COUNTER",
+      scope: {},
+      duration: { type: "THIS_TURN" },
+      controller: 1,
+      appliesTo: [],
+      usesRemaining: null,
+    };
+    const battleState = openBattle(
+      { ...withCards, prohibitions: [prohibition as never] },
+      character(withCards, 0, "v1"),
+      target,
+    );
+    const preview = buildBattlePreview(battleState, 1, cardDb);
+    expect(preview?.counterOptions?.map((option) => option.playable)).toEqual([false]);
+  });
+});
+
 describe("OPT-1077 battle preview — Counter options and transport", () => {
   it("gives the defender the power their target would have with each Counter", () => {
     const { state, cardDb } = base();

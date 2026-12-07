@@ -20,28 +20,25 @@ import type {
   BattlePreviewOutcome,
 } from "../../../../shared/game-types.js";
 import type { CardData, CardInstance, GameState } from "../types.js";
-import type { Modifier, RuntimeActiveEffect } from "./effect-types.js";
+import type { RuntimeActiveEffect } from "./effect-types.js";
 import { findCardInState } from "./state.js";
 import {
+  getEffectiveBasePower,
   getEffectivePower,
+  resolveModifierParam,
   getEffectiveCost,
   isModifierConditionMet,
   isEffectConditionMet,
   modifierAppliesToCard,
 } from "./modifiers.js";
 import { hasEffectiveKeyword } from "./keywords.js";
-import { isRemovalProhibited, isProhibitedForCard } from "./prohibitions.js";
+import { checkProhibitions, isRemovalProhibited, isProhibitedForCard } from "./prohibitions.js";
 import { getEffectiveCounterValue } from "./counter-value.js";
 import { scanReplacementsForBatch } from "./replacements.js";
 import { resolverExecutionServices } from "./effect-resolver/resolver.js";
 
 /** DON!! bonus per attached DON!! card, on its controller's turn (rule 6-5-5-2). */
 const DON_POWER = 1000;
-
-function numericParam(modifier: Modifier, key: "amount" | "value"): number | undefined {
-  const value = modifier.params?.[key];
-  return typeof value === "number" ? value : undefined;
-}
 
 /**
  * Every change to this card's power in this battle, by source card: the DON!!
@@ -50,6 +47,8 @@ function numericParam(modifier: Modifier, key: "amount" | "value"): number | und
  */
 function powerChangesFor(
   card: CardInstance,
+  data: CardData,
+  printed: number,
   state: GameState,
   cardDb: Map<string, CardData>,
 ): BattlePowerChange[] {
@@ -64,6 +63,13 @@ function powerChangesFor(
     });
   }
 
+  // Layer 1: only the highest applicable setting counts (§4-9-2-1), so list
+  // the one setter whose resolved value is the effective base, if any.
+  const base = getEffectiveBasePower(card, data, state, cardDb);
+  let setter: BattlePowerChange | null = null;
+  // Layer 2: each additive modifier, with its amount resolved the way the
+  // evaluator resolves it (dynamic amounts such as PER_COUNT included).
+  const additive: BattlePowerChange[] = [];
   for (const effect of state.activeEffects as RuntimeActiveEffect[]) {
     if (!isEffectConditionMet(effect, state, cardDb)) continue;
     for (const modifier of effect.modifiers ?? []) {
@@ -71,20 +77,30 @@ function powerChangesFor(
       if (!isModifierConditionMet(effect, modifier, state, cardDb)) continue;
       if (!modifierAppliesToCard(effect, modifier, card, state, cardDb)) continue;
 
-      const source = findCardInState(state, effect.sourceCardInstanceId)?.card;
       const sets = modifier.type === "SET_POWER";
-      const amount = sets
-        ? numericParam(modifier, "value") ?? 0
-        : numericParam(modifier, "amount") ?? 0;
-      changes.push({
+      const amount = resolveModifierParam(
+        modifier,
+        sets ? "value" : "amount",
+        state,
+        effect.controller,
+        cardDb,
+        effect.sourceEffectBlockId,
+      );
+      if (amount === undefined) continue;
+      const source = findCardInState(state, effect.sourceCardInstanceId)?.card;
+      const change: BattlePowerChange = {
         sourceCardId: source?.cardId ?? null,
         ...(source ? { sourceInstanceId: source.instanceId } : {}),
         kind: "EFFECT",
         amount,
         ...(sets ? { sets: true } : {}),
-      });
+      };
+      if (!sets) additive.push(change);
+      else if (setter === null && base !== printed && amount === base) setter = change;
     }
   }
+  if (setter) changes.push(setter);
+  changes.push(...additive);
 
   changes.push(...counterChangesFor(card, state));
   return changes;
@@ -131,7 +147,7 @@ function combatantPreview(
     controller: card.controller,
     basePower,
     power,
-    powerChanges: powerChangesFor(card, state, cardDb),
+    powerChanges: powerChangesFor(card, data, basePower, state, cardDb),
     powerChangeTotal: power - basePower,
   };
 }
@@ -243,12 +259,16 @@ function counterOptionsFor(
   targetPower: number,
   cardDb: Map<string, CardData>,
 ): BattleCounterOption[] {
-  const cannotUseCounter = isProhibitedForCard(
-    state,
-    target.instanceId,
-    "CANNOT_USE_COUNTER",
-    cardDb,
-  );
+  // The same veto validation applies to the defender's USE_COUNTER action
+  // (a player-scoped CANNOT_USE_COUNTER), plus any scoped to the target.
+  const cannotUseCounter =
+    checkProhibitions(
+      state,
+      { type: "USE_COUNTER", cardInstanceId: "", counterTargetInstanceId: target.instanceId },
+      cardDb,
+      defender,
+    ) !== null ||
+    isProhibitedForCard(state, target.instanceId, "CANNOT_USE_COUNTER", cardDb);
   const options: BattleCounterOption[] = [];
 
   for (const card of state.players[defender].hand) {
