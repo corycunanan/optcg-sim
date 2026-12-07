@@ -1,4 +1,10 @@
-import type { CardDb, GameAction, PlayerState } from "@shared/game-types";
+import type {
+  CardDb,
+  GameAction,
+  PlayerState,
+  TurnState,
+} from "@shared/game-types";
+import { counterEventTargetsOwnCard } from "./counter-step";
 
 /**
  * A drop the player made that the board holds until they answer the
@@ -29,13 +35,51 @@ function cardName(cardDb: CardDb, cardId: string): string {
  *
  * - Full Character area (§6.7): a Character dropped onto one of your five
  *   Characters asks "Trash [Name] to play [Name]?" about that one card.
+ * - Another target (§7.3): a Counter given to one of your cards that is not
+ *   being attacked asks "Give +N to [Name]? [Name] is not being attacked."
+ *   Legal (rule 7-1-3-1-1) but usually a mistake.
  */
 export function interruptDrop(
   action: GameAction,
   me: PlayerState | null,
-  cardDb: CardDb
+  cardDb: CardDb,
+  battle: TurnState["battle"] | null = null
 ): PendingDrop | null {
   if (!me) return null;
+
+  if (
+    (action.type === "USE_COUNTER" || action.type === "USE_COUNTER_EVENT") &&
+    battle &&
+    action.counterTargetInstanceId !== battle.targetInstanceId
+  ) {
+    const played = me.hand.find(
+      (card) => card.instanceId === action.cardInstanceId
+    );
+    const target = [me.leader, ...me.characters].find(
+      (card) => card?.instanceId === action.counterTargetInstanceId
+    );
+    if (!played || !target) return null;
+    const data = cardDb[played.cardId];
+    // An Event with no target on your side names the attacked card anyway.
+    if (action.type === "USE_COUNTER_EVENT" && !counterEventTargetsOwnCard(data)) {
+      return null;
+    }
+    const targetName = cardName(cardDb, target.cardId);
+    const amount =
+      action.type === "USE_COUNTER"
+        ? (played.effectiveCounter ?? data?.counter ?? null)
+        : counterEventPower(data?.effectText ?? "");
+    const ask = amount
+      ? `Give +${amount} to ${targetName}?`
+      : `Use ${cardName(cardDb, played.cardId)} on ${targetName}?`;
+    return {
+      action,
+      cardInstanceId: played.instanceId,
+      targetInstanceId: target.instanceId,
+      eyebrow: "Battle · Counter Step",
+      question: `${ask} ${targetName} is not being attacked.`,
+    };
+  }
 
   if (action.type === "PLAY_CARD" && action.position != null) {
     const played = me.hand.find(
@@ -56,4 +100,11 @@ export function interruptDrop(
   }
 
   return null;
+}
+
+/** "+4000" from a Counter Event's "[Counter] … gains +4000 power" text. */
+function counterEventPower(text: string): number | null {
+  const clause = text.slice(Math.max(0, text.indexOf("[Counter]")));
+  const match = /\+(\d+) power/.exec(clause);
+  return match ? Number(match[1]) : null;
 }

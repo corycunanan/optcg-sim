@@ -11,6 +11,7 @@ import {
   counterAction,
   counterNeedsTarget,
   counterUsability,
+  ownCounterTargets,
 } from "@/lib/game/counter-step";
 import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 
@@ -25,8 +26,9 @@ interface Staged {
  * the hand, select its target on the board, then Confirm (Enter). The drag
  * path does not pass through here; both send the same action.
  *
- * Targets offered: the attacked card. Other cards of the defender join with
- * the off-target confirmation (OPT-1101).
+ * Targets offered: every one of the defender's Leader and Characters (rule
+ * 7-1-3-1-1). The caller confirms a target that is not being attacked
+ * (OPT-1101).
  */
 export function useCounterStep({
   active,
@@ -34,7 +36,6 @@ export function useCounterStep({
   me,
   cardDb,
   stageCounterGranted,
-  onCommit,
 }: {
   /** The defender can play Counters now. */
   active: boolean;
@@ -42,9 +43,6 @@ export function useCounterStep({
   me: PlayerState | null;
   cardDb: CardDb;
   stageCounterGranted: boolean;
-  /** `skippedTarget`: a Counter Event confirmed with no card picked. Its own
-   *  "up to 1" target prompt then asks, and the player can Skip there. */
-  onCommit: (action: GameAction, options?: { skippedTarget?: boolean }) => void;
 }) {
   const [staged, setStaged] = useState<Staged | null>(null);
   const battleId = battle?.battleId ?? null;
@@ -57,8 +55,10 @@ export function useCounterStep({
   const targetInstanceId = card ? (staged?.targetInstanceId ?? null) : null;
   const offeredTargets = useMemo(
     () =>
-      card && needsTarget && battle ? [battle.targetInstanceId] : [],
-    [card, needsTarget, battle]
+      card && needsTarget && battle
+        ? ownCounterTargets(me, data).map((target) => target.instanceId)
+        : [],
+    [card, data, needsTarget, battle, me]
   );
 
   const toggleCard = useCallback(
@@ -104,8 +104,15 @@ export function useCounterStep({
   // Counter Event's own target is "up to 1", so it may be played without one.
   const isEvent = data?.type === "Event";
   const canConfirm = !!card && (isEvent || !needsTarget || !!targetInstanceId);
-  const confirm = useCallback(() => {
-    if (!card || !battle || !canConfirm) return;
+  /** Confirm: the staged card's action, clearing the stage. The caller
+   * sends it (or holds it for the off-target dialog). `skippedTarget`: a
+   * Counter Event confirmed with no card picked; its own "up to 1" target
+   * prompt then asks, and the player can Skip there. */
+  const takeAction = useCallback((): {
+    action: GameAction;
+    skippedTarget: boolean;
+  } | null => {
+    if (!card || !battle || !canConfirm) return null;
     const action = counterAction(
       card,
       data,
@@ -113,21 +120,12 @@ export function useCounterStep({
       battle.targetInstanceId
     );
     setStaged(null);
-    if (action) {
-      onCommit(action, {
-        skippedTarget: isEvent && needsTarget && !targetInstanceId,
-      });
-    }
-  }, [
-    card,
-    battle,
-    canConfirm,
-    data,
-    isEvent,
-    needsTarget,
-    targetInstanceId,
-    onCommit,
-  ]);
+    if (!action) return null;
+    return {
+      action,
+      skippedTarget: isEvent && needsTarget && !targetInstanceId,
+    };
+  }, [card, battle, canConfirm, data, isEvent, needsTarget, targetInstanceId]);
 
   // Escape clears the staged Counter, like every staged pick.
   useEffect(() => {
@@ -163,7 +161,7 @@ export function useCounterStep({
     hasStaged: !!card,
     toggleCard,
     toggleTarget,
-    confirm,
+    takeAction,
     reset,
     targetSelectionById,
   };

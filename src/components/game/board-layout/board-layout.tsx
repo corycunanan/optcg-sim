@@ -108,6 +108,7 @@ import {
   answersCounterEventPick,
   counterEventTargetsOwnCard,
   counterUsability,
+  counterNeedsTarget,
   ownCounterTargets,
   type CounterEventTarget,
 } from "@/lib/game/counter-step";
@@ -535,7 +536,6 @@ function BoardLayoutInner({
     me,
     cardDb,
     stageCounterGranted,
-    onCommit: playCounter,
   });
 
   const { orderedHand: playerOrderedHand, reorder: reorderPlayerHand } = useHandOrder(
@@ -563,7 +563,7 @@ function BoardLayoutInner({
   const dropQuestionsOpen = boardInputEnabled && !boardBlocked && !boardPrompt;
   const handleDropAction = useCallback(
     (action: GameAction) => {
-      const pending = interruptDrop(action, me, cardDb);
+      const pending = interruptDrop(action, me, cardDb, bs.battle);
       if (!pending) {
         playCounterOrDispatch(action);
         return;
@@ -583,6 +583,7 @@ function BoardLayoutInner({
     [
       me,
       cardDb,
+      bs.battle,
       playCounterOrDispatch,
       zoneRegistry,
       outerScale,
@@ -595,7 +596,7 @@ function BoardLayoutInner({
   const pendingDrop =
     heldDrop &&
     dropQuestionsOpen &&
-    interruptDrop(heldDrop.action, me, cardDb)?.targetInstanceId ===
+    interruptDrop(heldDrop.action, me, cardDb, bs.battle)?.targetInstanceId ===
       heldDrop.targetInstanceId
       ? heldDrop
       : null;
@@ -652,11 +653,15 @@ function BoardLayoutInner({
       availableDon: defenderActiveDon,
     }).usable;
     if (!usable) return null;
-    const onCard = data?.type !== "Event" || counterEventTargetsOwnCard(data);
+    // Every Counter drops on one of your own cards (a card that is not
+    // being attacked is confirmed first, OPT-1101). A Counter Event that
+    // names its target takes only that kind (a Leader-only Event lights the
+    // Leader alone).
     const droppable = new Set(
-      onCard
-        ? [bs.battle.targetInstanceId]
-        : ownCounterTargets(me).map((card) => card.instanceId),
+      ownCounterTargets(
+        me,
+        counterNeedsTarget(data) ? data : undefined,
+      ).map((card) => card.instanceId),
     );
     const byId = new Map<string, TargetCardSelectionState>();
     for (const player of [me, opp]) {
@@ -1367,7 +1372,17 @@ function BoardLayoutInner({
                     }
                     onConfirm={
                       battleStep.kind === "COUNTER_STEP"
-                        ? counterStep.confirm
+                        ? () => {
+                            const taken = counterStep.takeAction();
+                            if (!taken) return;
+                            // No card picked: nothing to confirm on the
+                            // board, and the Event's own prompt asks.
+                            if (taken.skippedTarget) {
+                              playCounter(taken.action, { skippedTarget: true });
+                            } else {
+                              handleDropAction(taken.action);
+                            }
+                          }
                         : declareSelectedBlocker
                     }
                     onPass={
