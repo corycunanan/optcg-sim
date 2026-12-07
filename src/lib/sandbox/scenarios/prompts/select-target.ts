@@ -54,7 +54,7 @@ export const selectTargetScenario: Scenario = {
   title: "Select Target",
   category: "prompts",
   description:
-    "A SELECT_TARGET prompt over three visible opponent Characters. Choose on the real board cards, then confirm in the mid-zone; non-candidates stay dimmed and explained.",
+    "A SELECT_TARGET prompt over three visible opponent Characters. Choose on the real board cards, then confirm in the effect modal; non-candidates stay dimmed and explained.",
   inputMode: "interactive",
   cardsUsed: ["OP05-010", "ST01-006", "OP01-010"],
   initialState: {
@@ -124,5 +124,41 @@ export const selectTargetScenario: Scenario = {
       action.selectedInstanceIds.length === 1 &&
       VALID_TARGET_IDS.includes(action.selectedInstanceIds[0]),
     hint: "Select an opponent's Character to continue",
+  },
+};
+
+/** OPT-1113: a pick with a total power limit shows its running total after
+ * the helper line in the effect modal. */
+export const selectTargetTotalScenario: Scenario = {
+  ...selectTargetScenario,
+  id: "select-target-total",
+  title: "Select Target (total power limit)",
+  description:
+    "A SELECT_TARGET prompt over three opponent Characters with a total power limit. The effect modal shows the running total after the helper line; cards that would push it over the limit can't be added.",
+  script: [
+    {
+      type: "prompt",
+      prompt: {
+        promptType: "SELECT_TARGET",
+        cards: [OPP_CHAR_1, OPP_CHAR_2, OPP_CHAR_3],
+        sourceCard: { cardId: "OP01-001", instanceId: "p0-leader" },
+        actionLabel: "KO Characters",
+        validTargets: [...VALID_TARGET_IDS],
+        effectDescription:
+          "K.O. up to 3 of your opponent's Characters with a total power of 4000 or less.",
+        countMin: 0,
+        countMax: 3,
+        aggregateConstraint: { property: "power", operator: "<=", value: 4000 },
+        ctaLabel: "Confirm",
+      },
+    },
+  ],
+  expectedResponse: {
+    allowedActionTypes: ["SELECT_TARGET", "PASS"],
+    predicate: (action) =>
+      action.type === "PASS" ||
+      (action.type === "SELECT_TARGET" &&
+        action.selectedInstanceIds.every((id) => VALID_TARGET_IDS.includes(id))),
+    hint: "Pick Characters within the total, then Confirm or Skip",
   },
 };

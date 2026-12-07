@@ -25,6 +25,7 @@ import {
   cardFizzleReduced,
   cardTransitions,
   cardTravel,
+  counterReveal,
   donReturnFlight,
 } from "@/lib/motion";
 import { getPortalContainer } from "../scaled-board";
@@ -39,6 +40,7 @@ import {
 } from "./constants";
 import { donSlotZoneKey, handSlotZoneKey, lifeZoneRotate } from "./board-geometry";
 import { isLookSlotZoneKey } from "@/lib/game/deck-look";
+import { GIVEN_DON_H, GIVEN_DON_W } from "@/lib/game/given-don-layout";
 
 const DON_TOKEN_W = 50;
 const DON_TOKEN_H = 70;
@@ -112,6 +114,83 @@ export function clipOutside(hole: GhostBox): string {
   return `path(evenodd, "${outer} ${inner}")`;
 }
 
+/** The enlarged box a Counter lands in over its trash (OPT-1103), kept on
+ *  screen: it grows from the pile's center and is nudged inside the
+ *  viewport when the pile sits near an edge. */
+export function revealOverPile(
+  pile: GhostBox,
+  landScale: number,
+  viewport: { width: number; height: number } | null =
+    typeof window === "undefined"
+      ? null
+      : { width: window.innerWidth, height: window.innerHeight },
+): GhostBox {
+  const w = pile.w * landScale;
+  const h = pile.h * landScale;
+  let x = pile.x + (pile.w - w) / 2;
+  let y = pile.y + (pile.h - h) / 2;
+  if (viewport) {
+    const margin = 8;
+    x = Math.min(Math.max(margin, x), viewport.width - w - margin);
+    y = Math.min(Math.max(margin, y), viewport.height - h - margin);
+  }
+  return { x, y, w, h };
+}
+
+/** Reduced motion (OPT-1103): the Counter appears on its trash enlarged,
+ *  holds, then settles to pile size, with no flight. */
+function RevealInPlace({
+  transition,
+  pile,
+  cardDb,
+  onComplete,
+}: {
+  transition: CardTransition;
+  pile: GhostBox;
+  cardDb: CardDb;
+  onComplete: () => void;
+}) {
+  const big = revealOverPile(pile, counterReveal.landScale);
+  const hold = (transition.delay ?? 0) + counterReveal.holdMs / 1000;
+  return (
+    <motion.div
+      data-flight-id={transition.id}
+      data-counter-reveal=""
+      initial={{ x: big.x, y: big.y, width: big.w, height: big.h, opacity: 0 }}
+      animate={{
+        x: [big.x, big.x, pile.x],
+        y: [big.y, big.y, pile.y],
+        width: [big.w, big.w, pile.w],
+        height: [big.h, big.h, pile.h],
+        opacity: 1,
+      }}
+      transition={{
+        opacity: { duration: 0, delay: transition.delay ?? 0 },
+        default: {
+          duration: hold + counterReveal.settleMs / 1000,
+          times: [0, hold / (hold + counterReveal.settleMs / 1000), 1],
+          ease: "linear",
+        },
+      }}
+      exit={{ opacity: 0 }}
+      onAnimationComplete={onComplete}
+      style={{ position: "fixed", left: 0, top: 0, pointerEvents: "none" }}
+    >
+      <Card
+        variant="field"
+        state="in-flight"
+        data={
+          transition.cardId && transition.cardId !== "hidden"
+            ? { cardId: transition.cardId, cardDb }
+            : undefined
+        }
+        interaction={{ tooltipDisabled: true }}
+        style={FILL_TRANSITION_FRAME}
+      />
+    </motion.div>
+  );
+}
+
 /** Draws its children beneath a field card: everything inside `rect` is
  *  clipped away, so a DON!! token slides under the card's edge. */
 function BeneathCard({
@@ -129,6 +208,47 @@ function BeneathCard({
       {children}
     </div>
   );
+}
+
+/**
+ * A given DON!!'s own place under its card, as a flight box: the portrait
+ * DON!! card centered on that place, and the turn that lays it the way the
+ * stack draws it (OPT-1069). `fromEnd` counts from the last DON!! (1 = last).
+ * Read live, so a stack that re-centers as it grows pulls the flight along.
+ */
+export function givenDonPlace(
+  hostId: string | undefined,
+  fromEnd: number,
+  boardScale: number,
+): { box: GhostBox; rotate: number } | null {
+  if (!hostId || typeof document === "undefined") return null;
+  const stack = document.querySelector(
+    `[data-given-don-host="${CSS.escape(hostId)}"]`,
+  );
+  if (!stack) return null;
+  const places = Array.from(
+    stack.querySelectorAll<HTMLElement>(
+      "[data-given-don-index]:not([data-given-don-preview])",
+    ),
+  );
+  const place = places[places.length - fromEnd];
+  if (!place) return null;
+  const rect = place.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return null;
+  // The art lies a quarter turn from its group, which turns with the card.
+  const turn = (Number(stack.getAttribute("data-given-don-rotation")) || 0) + 90;
+  const rotate = ((turn % 360) + 360) % 360;
+  const w = GIVEN_DON_H * boardScale;
+  const h = GIVEN_DON_W * boardScale;
+  return {
+    box: {
+      x: rect.left + rect.width / 2 - w / 2,
+      y: rect.top + rect.height / 2 - h / 2,
+      w,
+      h,
+    },
+    rotate: rotate > 180 ? rotate - 360 : rotate,
+  };
 }
 
 /**
@@ -153,6 +273,9 @@ function TravelGhost({
   endRotate: endRotateOverride,
   lean = true,
   fromRotate = 0,
+  dipPx = 0,
+  settleTo,
+  instantExit = false,
 }: {
   transition: CardTransition;
   from: GhostBox;
@@ -173,6 +296,15 @@ function TravelGhost({
   lean?: boolean;
   /** The card's tilt where it starts, in degrees (a look fan card). */
   fromRotate?: number;
+  /** Dip this many viewport px down (negative: up) while it flips, before
+   *  it leaves (an opponent's Counter, OPT-1103). */
+  dipPx?: number;
+  /** After landing, hold, then shrink onto this box before completing
+   *  (a Counter reveal on the trash, OPT-1103). */
+  settleTo?: () => GhostBox;
+  /** Leave in the frame the resting card appears, with no fade: a DON!!
+   *  hands off to the DON!! already drawn in its place (OPT-1069). */
+  instantExit?: boolean;
 }) {
   const plan = planFlight(transition);
   const endRotate = endRotateOverride ?? (transition.playedRested ? 90 : 0);
@@ -193,23 +325,28 @@ function TravelGhost({
   const [landed, setLanded] = React.useState(false);
   const resolveTargetRef = React.useRef(resolveTarget);
   const onCompleteRef = React.useRef(onComplete);
+  const settleToRef = React.useRef(settleTo);
   React.useEffect(() => {
     resolveTargetRef.current = resolveTarget;
     onCompleteRef.current = onComplete;
+    settleToRef.current = settleTo;
   });
 
   React.useEffect(() => {
     const first = resolveTargetRef.current();
     const pxPerDesign = boardScale > 0 ? boardScale : 1;
+    // The flight leaves from where the dip ends.
+    const start: GhostBox = dipPx ? { ...from, y: from.y + dipPx } : from;
     // The ghost layer sits outside the zoomed board: convert to design px.
-    const distance = Math.hypot(first.x - from.x, first.y - from.y) / pxPerDesign;
+    const distance =
+      Math.hypot(first.x - start.x, first.y - start.y) / pxPerDesign;
     const geometry = { scale: pxPerDesign, arcMaxPx: profile?.arcMaxPx, lean };
     const progress = motionValue(0);
     const apply = (p: number) => {
       const target = resolveTargetRef.current();
       const pose = flightPose(
         p,
-        from,
+        start,
         target,
         { from: fromRotate, to: endRotate },
         false,
@@ -217,16 +354,39 @@ function TravelGhost({
       );
       x.set(pose.x);
       y.set(pose.y);
-      width.set(from.w + (target.w - from.w) * p);
-      height.set(from.h + (target.h - from.h) * p);
+      width.set(start.w + (target.w - start.w) * p);
+      height.set(start.h + (target.h - start.h) * p);
       rotate.set(pose.rotate);
       scale.set(pose.scale);
     };
     // Start the clock on the first frame after mount (as `CardFaces` does
     // for the flip), so a long commit cannot swallow the start of the move.
     let controls: { stop: () => void } | null = null;
+    let dipControls: { stop: () => void } | null = null;
+    let settleControls: Array<{ stop: () => void }> = [];
     let cancelFollow = () => {};
     let landTimer: ReturnType<typeof setTimeout> | undefined;
+    let holdTimer: ReturnType<typeof setTimeout> | undefined;
+    // Land, hold, then shrink onto the pile (OPT-1103).
+    const settle = (box: GhostBox) => {
+      holdTimer = setTimeout(() => {
+        const t = {
+          duration: counterReveal.settleMs / 1000,
+          ease: cardTravel.ease,
+        };
+        settleControls = [
+          animate(x, box.x, t),
+          animate(y, box.y, t),
+          animate(width, box.w, t),
+          animate(height, box.h, t),
+          animate(scale, 1, t),
+          animate(rotate, endRotate, {
+            ...t,
+            onComplete: () => onCompleteRef.current(),
+          }),
+        ];
+      }, counterReveal.holdMs);
+    };
     // After landing the ghost fades out over the card; it keeps following
     // the live slot so a hand still settling from its re-fan stays flush.
     const follow = () => {
@@ -243,6 +403,13 @@ function TravelGhost({
           Math.max(0, plan.departAt * 1000 + durationMs - FLIP_SECONDS * 1000),
         );
       }
+      if (dipPx) {
+        dipControls = animate(y, start.y, {
+          duration: counterReveal.dipMs / 1000,
+          ease: cardTravel.ease,
+          delay: plan.flipAt ?? plan.departAt,
+        });
+      }
       controls = animate(progress, 1, {
         duration: durationMs / 1000,
         ease: cardTravel.ease,
@@ -250,6 +417,11 @@ function TravelGhost({
         onUpdate: apply,
         onComplete: () => {
           apply(1);
+          const settleBox = settleToRef.current?.();
+          if (settleBox) {
+            settle(settleBox);
+            return;
+          }
           onCompleteRef.current();
           // Without a frame clock (tests) there is nothing to follow.
           if (typeof requestAnimationFrame === "function") {
@@ -261,8 +433,11 @@ function TravelGhost({
     return () => {
       cancelStart();
       controls?.stop();
+      dipControls?.stop();
+      settleControls.forEach((control) => control.stop());
       cancelFollow();
       clearTimeout(landTimer);
+      clearTimeout(holdTimer);
     };
     // The flight is planned once, at mount; later renders only refresh the
     // target resolver through the ref.
@@ -272,12 +447,15 @@ function TravelGhost({
   return (
     <motion.div
       data-flight-id={transition.id}
+      data-counter-reveal={transition.counterReveal ? "" : undefined}
       initial={hiddenUntil > 0 ? { opacity: 0 } : false}
       animate={{
         opacity: 1,
         transition: { duration: 0, delay: hiddenUntil },
       }}
-      exit={{ opacity: 0 }}
+      exit={
+        instantExit ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }
+      }
       transition={cardTransitions.zoneExit}
       style={{
         position: "fixed",
@@ -402,6 +580,17 @@ function FlyingCardNow({
       ? lookSlotRotate(transition.fromZoneKey)
       : lifeZoneRotate(transition.fromZoneKey),
   );
+  // A given DON!! lands in, and a returning one leaves, its own place in its
+  // card's given stack, turned the way the stack draws it (OPT-1069).
+  const [donPlace] = React.useState(() =>
+    isDonUnder
+      ? givenDonPlace(
+          transition.targetInstanceId,
+          transition.donStackFromEnd ?? 1,
+          boardScale,
+        )
+      : null,
+  );
   // A card landing in Life turns sideways on the way (OPT-1085).
   const lifeLandingRotate = lifeZoneRotate(transition.toZoneKey);
   // The flight takes over from the fan slot in the same frame it appears.
@@ -432,14 +621,31 @@ function FlyingCardNow({
       ? fromDonSlotRect
       : zonePos.getRect(transition.fromZoneKey);
   const toRect = zonePos.getRect(transition.toZoneKey);
-  const canAnimate = Boolean(
-    fromRect && (isTransform || toRect) && (!reducedMotion || isTransform)
-  );
+  const isCounterReveal = !!transition.counterReveal;
+  // Reduced motion keeps a Counter's reveal on the trash, without a flight.
+  const revealInPlace = isCounterReveal && reducedMotion && measured(toRect);
+  const canAnimate =
+    revealInPlace ||
+    Boolean(
+      fromRect && (isTransform || toRect) && (!reducedMotion || isTransform)
+    );
 
   // If we can't resolve both positions, clean up immediately
   React.useEffect(() => {
     if (!canAnimate) onComplete();
   }, [canAnimate, onComplete]);
+
+  if (revealInPlace && toRect) {
+    const pile = centeredBox(toRect, BOARD_CARD_W * boardScale, BOARD_CARD_H * boardScale);
+    return (
+      <RevealInPlace
+        transition={transition}
+        pile={pile}
+        cardDb={cardDb}
+        onComplete={onComplete}
+      />
+    );
+  }
 
   if (!canAnimate || !fromRect) return null;
 
@@ -447,11 +653,13 @@ function FlyingCardNow({
   const destinationRect = toRect ?? fromRect;
 
   if (isDonUnder) {
-    // DON!! tokens fly the shared arc at a fixed pace with a lower cap
-    // (OPT-1054). A given DON!! slides under its card: it is clipped out
-    // wherever it overlaps the card, so it disappears beneath the card's
-    // edge (OPT-1058). A Refresh return slides out from under its card the
-    // same way, to its own slot in the cost area, and lands rested.
+    // A given DON!! flies straight into its own place in the card's given
+    // stack, where the stack keeps an empty slot for it, and the flight
+    // hands off to it in the frame it lands: one DON!! the whole way, with
+    // no sink, no fade and no stand-in (Prompt Spec §8, OPT-1069). It is
+    // clipped out wherever it overlaps the card, so it passes beneath it
+    // (OPT-1058). A Refresh return leaves from its place the same way, to
+    // its own slot in the cost area, and lands rested.
     const cardRect = isDonReturn ? fromRect : destinationRect;
     const cardRested =
       !!transition.targetInstanceId &&
@@ -464,6 +672,7 @@ function FlyingCardNow({
       w: tokenW,
       h: tokenH,
     });
+    const placeFromEnd = transition.donStackFromEnd ?? 1;
     const resolveTarget = isDonReturn
       ? () => {
           // The returning DON!! renders hidden in its cost-area slot until
@@ -475,27 +684,31 @@ function FlyingCardNow({
             : null;
           return measured(slot) ? centered(slot) : centered(destinationRect);
         }
-      : () => centered(destinationRect);
+      : () =>
+          givenDonPlace(transition.targetInstanceId, placeFromEnd, boardScale)
+            ?.box ?? centered(destinationRect);
     return (
       <BeneathCard
         rect={cardFootprint(cardRect, cardRested, boardScale)}
       >
         <TravelGhost
           transition={transition}
-          from={centered(fromRect)}
+          from={isDonReturn && donPlace ? donPlace.box : centered(fromRect)}
           resolveTarget={resolveTarget}
           variant="field"
           cardDb={cardDb}
           onComplete={onComplete}
           boardScale={boardScale}
-          profile={isDonReturn ? donReturnFlight : cardTransitions.donAttach}
-          endRotate={isDonReturn ? 90 : 0}
-          lean={!isDonReturn}
+          profile={isDonReturn ? donReturnFlight : cardTransitions.donGive}
+          fromRotate={isDonReturn ? (donPlace?.rotate ?? 0) : 0}
+          endRotate={isDonReturn ? 90 : (donPlace?.rotate ?? 0)}
+          lean={!isDonReturn && !donPlace}
+          instantExit
           content={
             <Card
               variant="don"
               state="in-flight"
-              artUrl={donArtUrl ?? undefined}
+              artUrl={donArtUrl || DEFAULT_DON_IMG}
               style={FILL_TRANSITION_FRAME}
             />
           }
@@ -540,6 +753,7 @@ function FlyingCardNow({
         onComplete={onComplete}
         boardScale={boardScale}
         profile={cardTransitions.donAttach}
+        instantExit
         content={
           <Card
             variant="don"
@@ -614,6 +828,43 @@ function FlyingCardNow({
         : "field";
 
   const delay = transition.delay ?? 0;
+
+  if (!isTransform && isCounterReveal) {
+    // OPT-1103: one flight to the owner's trash, landing large; it holds
+    // there, then settles to pile size. An opponent's card dips out of
+    // their hand while it flips face-up.
+    const pileBox = (): GhostBox =>
+      centeredBox(
+        zonePos.getRect(transition.toZoneKey) ?? destinationRect,
+        BOARD_CARD_W * boardScale,
+        BOARD_CARD_H * boardScale,
+      );
+    const revealBox = (): GhostBox => {
+      const pile = pileBox();
+      return revealOverPile(pile, counterReveal.landScale);
+    };
+    const flips = planFlight(transition).flipAt !== null;
+    const fromTop = transition.fromZoneKey.startsWith("o-");
+    const dipPx = flips
+      ? (fromTop ? 1 : -1) * counterReveal.dipPx * boardScale
+      : 0;
+    return (
+      <TravelGhost
+        transition={transition}
+        from={{ x: fromX, y: fromY, w: fromW, h: fromH }}
+        resolveTarget={revealBox}
+        variant="field"
+        cardDb={cardDb}
+        sleeveUrl={sleeveUrl}
+        onComplete={onComplete}
+        boardScale={boardScale}
+        fromRotate={fromRotate}
+        endRotate={0}
+        dipPx={dipPx}
+        settleTo={pileBox}
+      />
+    );
+  }
 
   if (!isTransform) {
     const toZoneKey = transition.toZoneKey;

@@ -10,7 +10,7 @@ import { motion, useReducedMotion } from "motion/react";
 import type { CardDb, CardInstance } from "@shared/game-types";
 import { useZonePosition } from "@/contexts/zone-position-context";
 import { getCardAffordability } from "@/lib/game/client-legality";
-import { isCounterEligibleCard } from "@/lib/game/counter-eligibility";
+import { counterUsability } from "@/lib/game/counter-step";
 import { Card } from "../card";
 import {
   cardReject,
@@ -99,11 +99,16 @@ function SortableHandCard({
   enableLayout,
   layoutDep,
   slotRef,
+  counterPick,
 }: {
   card: CardInstance;
   cardDb: CardDb;
   disabled?: boolean;
   dimmed?: boolean;
+  /** Counter Step (Prompt Spec §7.3): a usable Counter card shows the
+   * eligible ring at normal height and rises only when selected for the
+   * click path. A click selects it; a drag still plays it on drop. */
+  counterPick?: { selected: boolean; onToggle: (instanceId: string) => void };
   affordable?: boolean;
   tooltipNotice?: string;
   /** When true the card reserves layout space but is invisible (in-flight placeholder). */
@@ -169,8 +174,20 @@ function SortableHandCard({
         {...listeners}
         role="button"
         tabIndex={hidden ? -1 : attributes.tabIndex}
+        onClick={
+          counterPick ? () => counterPick.onToggle(card.instanceId) : undefined
+        }
+        aria-pressed={counterPick ? counterPick.selected : undefined}
+        data-counter-pick={
+          counterPick ? (counterPick.selected ? "selected" : "eligible") : undefined
+        }
         aria-label={[
           cardName,
+          counterPick
+            ? counterPick.selected
+              ? "selected"
+              : "usable as a Counter"
+            : null,
           tooltipNotice,
           disabled && !tooltipNotice
             ? "not available for the current action"
@@ -201,18 +218,29 @@ function SortableHandCard({
           animate={
             rejectionSequence
               ? { ...rejectionPreset, opacity: rejectionOpacity }
-              : { x: 0, opacity }
+              : {
+                  x: 0,
+                  opacity,
+                  y: counterPick?.selected && !isDragging ? handPickRise.y : 0,
+                }
           }
           transition={
             rejectionSequence
               ? rejectionPreset.transition
-              : { duration: 0.15, ease: "easeOut" }
+              : reducedMotion
+                ? { duration: 0 }
+                : handPickRise.transition
           }
         >
           <Card
             data={{ card, cardDb }}
             variant="hand"
             state={cardState}
+            overlays={
+              counterPick
+                ? { highlightRing: counterPick.selected ? "selected" : "eligible" }
+                : undefined
+            }
             interaction={
               isDragging
                 ? { tooltipDisabled: true }
@@ -338,6 +366,8 @@ export const HandLayer = React.memo(function HandLayer({
   sleeveUrl,
   targetSelectionById,
   onTargetToggle,
+  counterSelectedId,
+  onCounterToggle,
 }: {
   cards: CardInstance[];
   cardDb: CardDb;
@@ -356,6 +386,10 @@ export const HandLayer = React.memo(function HandLayer({
   /** Pick states while a prompt picks from this hand (OPT-1044). */
   targetSelectionById?: ReadonlyMap<string, TargetCardSelectionState>;
   onTargetToggle?: (instanceId: string) => void;
+  /** Counter Step click path: the Counter card staged so far. */
+  counterSelectedId?: string | null;
+  /** Counter Step click path: select or clear a Counter card. */
+  onCounterToggle?: (instanceId: string) => void;
 }) {
   const count = cards.length;
   const pickMode = !!targetSelectionById && !!onTargetToggle;
@@ -592,12 +626,16 @@ export const HandLayer = React.memo(function HandLayer({
       );
     }
 
-    const eligible = counterMode
-      ? isCounterEligibleCard(cardDb[card.cardId], { stageCounterGranted })
-      : true;
+    const counter = counterMode
+      ? counterUsability(card, cardDb[card.cardId], {
+          stageCounterGranted,
+          availableDon,
+        })
+      : null;
+    const eligible = counter ? counter.usable : true;
     const disabled = !enableDrag || (counterMode && !eligible);
     const affordability =
-      availableDon === undefined
+      availableDon === undefined || counterMode
         ? undefined
         : getCardAffordability(
             cardDb[card.cardId],
@@ -606,9 +644,7 @@ export const HandLayer = React.memo(function HandLayer({
           );
     const unaffordable = affordability?.affordable === false;
     const disabledReason =
-      counterMode && !eligible
-        ? "This card cannot be used as a counter."
-        : affordability?.reason;
+      counter && !counter.usable ? counter.reason : affordability?.reason;
 
     return (
       <SortableHandCard
@@ -625,6 +661,14 @@ export const HandLayer = React.memo(function HandLayer({
         enableLayout={!reducedMotion}
         layoutDep={layoutKey}
         slotRef={slotRef(card.instanceId)}
+        counterPick={
+          counter?.usable && enableDrag
+            ? {
+                selected: counterSelectedId === card.instanceId,
+                onToggle: onCounterToggle ?? (() => {}),
+              }
+            : undefined
+        }
       />
     );
   };

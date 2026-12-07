@@ -19,6 +19,9 @@ interface CardActionMenuContentProps {
   cardDb: CardDb;
   onAction: (action: GameAction) => void;
   onClose: () => void;
+  /** False while the board can't start an [Activate: Main] (a prompt is
+   *  open, it's not the Main Phase): items show but can't be chosen. */
+  canActivate?: boolean;
 }
 
 /**
@@ -30,6 +33,7 @@ export function CardActionMenuContent({
   cardDb,
   onAction,
   onClose,
+  canActivate = true,
 }: CardActionMenuContentProps) {
   const data = cardDb[card.cardId];
   const { getEffectStatus } = useEffectAvailability();
@@ -92,7 +96,8 @@ export function CardActionMenuContent({
       ) : (
         activateMainItems.map(({ block, availability }) => {
           const disabled =
-            availability !== null && availability.status !== "usable";
+            !canActivate ||
+            (availability !== null && availability.status !== "usable");
           const disabledReason =
             availability?.status === "used"
               ? BLOCKED_REASON_COPY.ONCE_PER_TURN

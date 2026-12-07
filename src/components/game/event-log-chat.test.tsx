@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CardDb, GameEvent } from "@shared/game-types";
 import type { GameChat } from "@/hooks/use-game-chat";
+import { PRESS_AND_HOLD_MS } from "@/hooks/use-press-and-hold";
 import { buildLogEntries, EventLog } from "./event-log";
 
 afterEach(cleanup);
@@ -40,7 +41,7 @@ describe("buildLogEntries", () => {
       [message("a", 2_000, "opp"), message("b", 4_000, "me")],
       "me",
     );
-    expect(entries.map((e) => (e.kind === "chat" ? e.body : e.text))).toEqual([
+    expect(entries.map((e) => (e.kind === "chat" ? e.body : e.line.text))).toEqual([
       "You drew a card",
       "msg a",
       "Opponent drew a card",
@@ -179,5 +180,55 @@ describe("EventLog scrolling", () => {
       />,
     );
     expect(log.scrollTop).toBe(900);
+  });
+});
+
+describe("EventLog lines (OPT-1087)", () => {
+  const db = {
+    "OP01-029": { name: "Radical Beam!!", id: "OP01-029", type: "Event", color: ["Red"], attribute: [], types: [], effectText: "", cost: 1 },
+  } as unknown as CardDb;
+  const ko = {
+    type: "CARD_KO",
+    playerIndex: 1,
+    timestamp: 1,
+    payload: { cardId: "OP01-029" },
+  } as unknown as GameEvent;
+  const block = {
+    type: "BLOCK_DECLARED",
+    playerIndex: 1,
+    timestamp: 2,
+    payload: { blockerInstanceId: "x" },
+  } as unknown as GameEvent;
+
+  it("underlines card names and makes them focusable, keywords become chips", () => {
+    const { container } = render(
+      <EventLog events={[ko, block]} cardDb={db} myIndex={0} />,
+    );
+    const name = container.querySelector("[data-event-log-card='OP01-029']") as HTMLElement;
+    expect(name.textContent).toBe("Radical Beam!!");
+    expect(name.className).toContain("underline");
+    expect(name.className).toContain("pointer-events-auto");
+    expect(name.tabIndex).toBe(0);
+    // The chip renderer drops the brackets around notation.
+    expect(screen.getByText("Blocker").tagName).toBe("SPAN");
+    expect(container.textContent).not.toContain("[Blocker]");
+  });
+
+  it("opens the card tooltip on press-and-hold", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(
+        <EventLog events={[ko]} cardDb={db} myIndex={0} />,
+      );
+      const name = container.querySelector("[data-event-log-card='OP01-029']") as HTMLElement;
+      expect(name.dataset.state).toBe("closed");
+      fireEvent.pointerDown(name, { pointerType: "touch" });
+      act(() => {
+        vi.advanceTimersByTime(PRESS_AND_HOLD_MS);
+      });
+      expect(name.dataset.state).not.toBe("closed");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
