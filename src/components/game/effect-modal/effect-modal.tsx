@@ -2,6 +2,7 @@
 
 import React, {
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -12,6 +13,11 @@ import type { CardDb } from "@shared/game-types";
 import { cn } from "@/lib/utils";
 import { EffectText } from "@/components/cards/effect-text";
 import type { EffectModalOrigin } from "@/lib/game/effect-modal";
+import {
+  enterConfirms,
+  promptButtonId,
+  type PromptButton,
+} from "@/lib/game/prompt-commit";
 import { CardFront } from "../card/card-front";
 import { CardTooltip } from "../use-card-tooltip";
 import { GameButton } from "../game-button";
@@ -23,13 +29,7 @@ import {
   EFFECT_MODAL_W,
 } from "../board-layout/constants";
 
-export interface EffectModalAction {
-  /** Stable key and test hook ("activate", "skip", "confirm"). */
-  id: string;
-  label: string;
-  /** The primary action is filled; everything else is outlined. */
-  primary?: boolean;
-  disabled?: boolean;
+export interface EffectModalAction extends PromptButton {
   onSelect: () => void;
 }
 
@@ -43,7 +43,7 @@ export interface EffectModalProps {
   effectText?: string;
   /** Card picks only: "Select 1 from your hand". */
   helper?: string;
-  /** Rendered left to right; the caller puts the primary action last. */
+  /** Rendered left to right, primary last (see `promptButtons`). */
   actions: EffectModalAction[];
   /** "Look at board": the modal shrinks to its headline (Prompt Spec §2). */
   hidden: boolean;
@@ -110,6 +110,23 @@ export function EffectModal({
     observer.observe(text);
     return () => observer.disconnect();
   }, [measure, headline, helper, origin.label]);
+
+  // Enter is the shortcut for Confirm while Confirm is enabled (§4).
+  const actionsRef = useRef(actions);
+  useEffect(() => {
+    actionsRef.current = actions;
+  });
+  useEffect(() => {
+    if (hidden) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const current = actionsRef.current;
+      if (!enterConfirms(event, current)) return;
+      event.preventDefault();
+      current.find((action) => action.word === "Confirm")?.onSelect();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [hidden]);
 
   const sourceData = source ? (cardDb[source.cardId] ?? null) : null;
   const sourceName = source ? (sourceData?.name ?? source.cardId) : null;
@@ -246,15 +263,15 @@ export function EffectModal({
           >
             {actions.map((action) => (
               <GameButton
-                key={action.id}
-                data-action={action.id}
+                key={action.word}
+                data-action={promptButtonId(action.word)}
                 variant={action.primary ? "green" : "secondary"}
                 disabled={action.disabled}
                 onClick={action.onSelect}
                 className="w-28 text-base font-bold focus-visible:ring-4"
                 style={{ height: compactHeight }}
               >
-                {action.label}
+                {action.word}
               </GameButton>
             ))}
           </div>

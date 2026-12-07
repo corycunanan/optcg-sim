@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import React, {
   type ButtonHTMLAttributes,
   type PropsWithChildren,
@@ -49,8 +50,18 @@ describe("EffectModal", () => {
     headline: "Activate this effect?",
     effectText: "[On Play] You may draw 1 card.",
     actions: [
-      { id: "skip", label: "Skip", onSelect: vi.fn() },
-      { id: "activate", label: "Activate", primary: true, onSelect: vi.fn() },
+      {
+        word: "Skip" as const,
+        primary: false,
+        disabled: false,
+        onSelect: vi.fn(),
+      },
+      {
+        word: "Activate" as const,
+        primary: true,
+        disabled: false,
+        onSelect: vi.fn(),
+      },
     ],
     hidden: false,
     onToggleHidden: vi.fn(),
@@ -138,17 +149,24 @@ describe("Look at board and Reset (OPT-1089)", () => {
     headline: "Select up to 1 Character",
     effectText: "[On Play] K.O. up to 1 Character.",
     helper: "Select up to 1 from your opponent's Characters",
-    actions: [{ id: "confirm", label: "Confirm", primary: true, onSelect: vi.fn() }],
+    actions: [
+      {
+        word: "Confirm" as const,
+        primary: true,
+        disabled: false,
+        onSelect: vi.fn(),
+      },
+    ],
   };
   const side = (renderer: ReactTestRenderer, id: string) =>
     renderer.root.findAll(
-      (node) => node.type === "button" && node.props["data-action"] === id,
+      (node) => node.type === "button" && node.props["data-action"] === id
     );
 
   it("shows Look at board on every modal and toggles it", () => {
     const onToggleHidden = vi.fn();
     const renderer = render(
-      <EffectModal {...base} hidden={false} onToggleHidden={onToggleHidden} />,
+      <EffectModal {...base} hidden={false} onToggleHidden={onToggleHidden} />
     );
     const [look] = side(renderer, "look-at-board");
     expect(look.props["aria-pressed"]).toBe(false);
@@ -165,20 +183,22 @@ describe("Look at board and Reset (OPT-1089)", () => {
         hidden
         onToggleHidden={vi.fn()}
         reset={{ onReset: vi.fn() }}
-      />,
+      />
     );
     const json = text(renderer);
     expect(json).toContain("Select up to 1 Character");
     expect(json).toContain("Show prompt");
     expect(json).not.toContain("Select up to 1 from your opponent");
     expect(
-      renderer.root.findAllByProps({ "data-testid": "effect-modal-source" }),
+      renderer.root.findAllByProps({ "data-testid": "effect-modal-source" })
     ).toHaveLength(0);
     expect(
-      renderer.root.findAllByProps({ "data-testid": "effect-modal-actions" }),
+      renderer.root.findAllByProps({ "data-testid": "effect-modal-actions" })
     ).toHaveLength(0);
     expect(side(renderer, "reset")).toHaveLength(0);
-    const frame = renderer.root.findByProps({ "data-testid": "effect-modal-frame" });
+    const frame = renderer.root.findByProps({
+      "data-testid": "effect-modal-frame",
+    });
     expect(frame.props.style.width).toBe("max-content");
     const modal = renderer.root.findByProps({ "data-testid": "effect-modal" });
     act(() => modal.props.onPointerEnter());
@@ -193,7 +213,7 @@ describe("Look at board and Reset (OPT-1089)", () => {
         hidden={false}
         onToggleHidden={vi.fn()}
         reset={{ onReset, disabled: false }}
-      />,
+      />
     );
     const actions = renderer.root
       .findByProps({ "data-testid": "effect-modal-side" })
@@ -239,7 +259,87 @@ describe("BoardEffectModal for OPTIONAL_EFFECT", () => {
   });
 
   it("uses Activate and Skip, never Cancel or Confirm", () => {
-    const labels = effectModalActions(prompt, vi.fn()).map((a) => a.label);
+    const labels = effectModalActions(prompt, vi.fn()).map((a) => a.word);
     expect(labels).toEqual(["Skip", "Activate"]);
+  });
+});
+
+describe("Enter confirms (OPT-1090)", () => {
+  const base = {
+    cardDb,
+    source: null,
+    origin: { label: "Battle", opponent: false, cost: false },
+    headline: "Select 1 Character",
+    hidden: false,
+    onToggleHidden: vi.fn(),
+  };
+
+  const press = () => {
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      cancelable: true,
+    });
+    document.dispatchEvent(event);
+    return event;
+  };
+
+  it("fires Confirm when it is enabled", () => {
+    const onConfirm = vi.fn();
+    const renderer = render(
+      <EffectModal
+        {...base}
+        actions={[
+          {
+            word: "Confirm",
+            primary: true,
+            disabled: false,
+            onSelect: onConfirm,
+          },
+        ]}
+      />
+    );
+    const event = press();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+    act(() => renderer.unmount());
+    press();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while Confirm is disabled or the modal is hidden", () => {
+    const onConfirm = vi.fn();
+    const renderer = render(
+      <EffectModal
+        {...base}
+        actions={[
+          {
+            word: "Confirm",
+            primary: true,
+            disabled: true,
+            onSelect: onConfirm,
+          },
+        ]}
+      />
+    );
+    press();
+    act(() =>
+      renderer.update(
+        <EffectModal
+          {...base}
+          hidden
+          actions={[
+            {
+              word: "Confirm",
+              primary: true,
+              disabled: false,
+              onSelect: onConfirm,
+            },
+          ]}
+        />
+      )
+    );
+    press();
+    expect(onConfirm).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
   });
 });

@@ -13,6 +13,11 @@ import {
   effectModalSource,
   isOpponentCard,
 } from "@/lib/game/effect-modal";
+import {
+  promptButtons,
+  type PromptButton,
+  type PromptButtonWord,
+} from "@/lib/game/prompt-commit";
 import { EffectModal, type EffectModalAction } from "./effect-modal";
 
 export interface BoardEffectModalProps {
@@ -28,6 +33,21 @@ export interface BoardEffectModalProps {
   onToggleHidden: () => void;
 }
 
+/** Wires each button word of a prompt to the action it sends. */
+export function bindPromptButtons(
+  buttons: readonly PromptButton[],
+  handlers: Partial<Record<PromptButtonWord, () => void>>
+): EffectModalAction[] {
+  return buttons.map((button) => {
+    const onSelect = handlers[button.word];
+    return {
+      ...button,
+      disabled: button.disabled || !onSelect,
+      onSelect: onSelect ?? (() => {}),
+    };
+  });
+}
+
 /** Actions for a prompt rendered in the modal, left to right, primary last. */
 export function effectModalActions(
   prompt: PromptOptions,
@@ -35,21 +55,12 @@ export function effectModalActions(
 ): EffectModalAction[] {
   switch (prompt.promptType) {
     case "OPTIONAL_EFFECT":
-      // Nothing to pick, so Activate commits on one click (Prompt Spec §3).
-      return [
-        {
-          id: "skip",
-          label: "Skip",
-          onSelect: () => onAction({ type: "PASS" }),
-        },
-        {
-          id: "activate",
-          label: "Activate",
-          primary: true,
-          onSelect: () =>
-            onAction({ type: "PLAYER_CHOICE", choiceId: "activate" }),
-        },
-      ];
+      // Nothing to pick, so Activate commits on one click (§3).
+      return bindPromptButtons(promptButtons({ kind: "optional-effect" }), {
+        Skip: () => onAction({ type: "PASS" }),
+        Activate: () =>
+          onAction({ type: "PLAYER_CHOICE", choiceId: "activate" }),
+      });
     default:
       return [];
   }
