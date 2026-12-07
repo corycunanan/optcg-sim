@@ -215,6 +215,21 @@ describe("on-board pick copy (OPT-1091)", () => {
     );
   });
 
+  it("names given DON!! (OPT-1104)", () => {
+    const withGiven = player({
+      ...me,
+      characters: [
+        {
+          ...instance("my-char", "OP01-016", 0),
+          attachedDon: [{ instanceId: "given-1", state: "ACTIVE", attachedTo: "my-char" }],
+        },
+      ],
+    } as unknown as Partial<PlayerState>);
+    expect(pickHelperLine(pick(["given-1"], 1, 1), withGiven, opp)).toBe(
+      "Select 1 from your given DON!! cards"
+    );
+  });
+
   it("names the hand, alone or with a field zone", () => {
     const withHand = player({
       ...me,
