@@ -88,6 +88,8 @@ export function effectModalActions(
           countMax: prompt.countMax,
           selectedCount: pick.selectedCount,
           selectionLegal: pick.canConfirm,
+          // OPT-1080: the pick opened an optional effect; Skip declines it.
+          optional: prompt.skipDeclinesEffect,
         }),
         { Confirm: pick.confirm, Skip: pick.skip }
       );
@@ -105,9 +107,22 @@ export function effectModalActions(
         "Add to hand": () => onAction({ type: "REVEAL_TRIGGER", reveal: false }),
         Activate: () => onAction({ type: "REVEAL_TRIGGER", reveal: true }),
       });
+    case "PLAYER_CHOICE":
+      // OPT-1080: a cost choice that opened an optional effect offers Skip,
+      // which declines the effect; the choices themselves commit on click.
+      return prompt.skipDeclinesEffect ? declineEffectActions(onAction) : [];
     default:
       return [];
   }
+}
+
+function declineEffectActions(
+  onAction: (action: GameAction) => void
+): EffectModalAction[] {
+  return bindPromptButtons(
+    [{ word: "Skip", primary: false, disabled: false }],
+    { Skip: () => onAction({ type: "PLAYER_CHOICE", choiceId: "skip" }) }
+  );
 }
 
 /** Top or Bottom, Active or Rested: one click commits (§6.6). */
@@ -177,10 +192,15 @@ export function BoardEffectModal({
     if (typedChoice) choose(typedChoice.id);
   };
   const actions = useInput
-    ? bindPromptButtons(
-        [{ word: "Confirm", primary: true, disabled: !typedChoice }],
-        { Confirm: confirmTyped }
-      )
+    ? [
+        ...(prompt.promptType === "PLAYER_CHOICE" && prompt.skipDeclinesEffect
+          ? declineEffectActions(onAction)
+          : []),
+        ...bindPromptButtons(
+          [{ word: "Confirm", primary: true, disabled: !typedChoice }],
+          { Confirm: confirmTyped }
+        ),
+      ]
     : effectModalActions(prompt, onAction, pick);
 
   let body: React.ReactNode = null;

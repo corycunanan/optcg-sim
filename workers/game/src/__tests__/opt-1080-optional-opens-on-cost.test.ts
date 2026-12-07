@@ -14,6 +14,7 @@
  * | TRASH_FROM_HAND 1 | SELECT_TARGET over the hand, skipDeclinesEffect | effect not activated, nothing trashed | "a hand-trash cost" |
  * | REST_DON ANY_NUMBER (OP13-001 shape) | PLAYER_CHOICE over the amounts, skipDeclinesEffect | effect not activated, DON!! stay active | "a DON!! cost" |
  * | REST_SELF (nothing to pick) | OPTIONAL_EFFECT | unchanged | "a cost with nothing to pick" |
+ * | PLACE_FROM_TRASH_TO_DECK N of N (opens on ARRANGE_TOP_CARDS, no Skip) | OPTIONAL_EFFECT | unchanged | "a prompt with no Skip" |
  * | TRASH_FROM_HAND 1 on a [Once Per Turn] block | SELECT_TARGET | the effect can be activated again | "[Once Per Turn]" |
  */
 import { describe, expect, it } from "vitest";
@@ -154,6 +155,21 @@ describe("OPT-1080: the cost pick is the activation step", () => {
     expect(r.state.effectStack.at(-1)?.costDeclineAbandonsEffect).toBeUndefined();
     r.accept();
     expect(r.state.pendingPrompt).toBeNull();
+  });
+
+  it("a cost that opens on a prompt with no Skip keeps the yes/no step", () => {
+    // PLACE_FROM_TRASH_TO_DECK at exactly N of N opens on the order of the
+    // placed cards (ARRANGE_TOP_CARDS), which has no way to decline.
+    const { r, source } = setup([{ type: "PLACE_FROM_TRASH_TO_DECK", amount: 2 }]);
+    r.put("opt1080-trash-0", P0, "TRASH");
+    r.put("opt1080-trash-1", P0, "TRASH");
+
+    activate(r, source.instanceId);
+
+    expect(r.promptType()).toBe("OPTIONAL_EFFECT");
+    expect(r.state.effectStack.at(-1)?.costDeclineAbandonsEffect).toBeUndefined();
+    r.accept();
+    expect(r.promptType()).toBe("ARRANGE_TOP_CARDS");
   });
 
   it("declining at the cost pick leaves a [Once Per Turn] unused (rule 10-2-13)", () => {

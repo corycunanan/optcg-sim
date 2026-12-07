@@ -14,6 +14,11 @@ import type { CardData, GameState } from "../types.js";
 import { costOpensWithPick } from "../engine/effect-resolver/cost-handler.js";
 import { resumePromptLifecycle, type PromptLifecycleServices } from "./prompt-lifecycle.js";
 
+// Prompt shapes whose Skip the client sends as a decline (PASS or
+// PLAYER_CHOICE "skip"). Others, such as ARRANGE_TOP_CARDS, have no way to
+// decline, so the yes/no step stays in front of them.
+const DECLINABLE_PICKS = new Set(["SELECT_TARGET", "PLAYER_CHOICE"]);
+
 export function openOptionalEffectOnCostPick(
   state: GameState,
   cardDb: Map<string, CardData>,
@@ -43,6 +48,7 @@ export function openOptionalEffectOnCostPick(
   // player was not asked, so keep the yes/no step instead.
   if (
     !next.pendingPrompt ||
+    !DECLINABLE_PICKS.has(next.pendingPrompt.options.promptType) ||
     next.pendingPrompt.respondingPlayer !== prompt.respondingPlayer ||
     !opening ||
     opening.costsPaid ||

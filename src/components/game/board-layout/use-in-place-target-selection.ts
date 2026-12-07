@@ -110,6 +110,11 @@ export function useInPlaceTargetSelection({
   }, [model, onAction]);
 
   const skip = useCallback(() => {
+    // OPT-1080: a pick that opened an optional effect declines it on Skip.
+    if (inPlacePrompt?.skipDeclinesEffect) {
+      onAction({ type: "PASS" });
+      return;
+    }
     if (inPlacePrompt?.countMin !== 0) return;
     onAction({ type: "SELECT_TARGET", selectedInstanceIds: [] });
   }, [inPlacePrompt, onAction]);

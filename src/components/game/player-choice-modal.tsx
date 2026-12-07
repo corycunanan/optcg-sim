@@ -136,6 +136,11 @@ export function PlayerChoiceModal({
       isHidden={isHidden}
       onHide={onHide}
       note={note}
+      onSkip={
+        confirmOrSkip
+          ? () => onAction({ type: "PLAYER_CHOICE", choiceId: "skip" })
+          : undefined
+      }
       onAction={onAction}
     />;
   }
@@ -151,6 +156,11 @@ export function PlayerChoiceModal({
         onHide={onHide}
         onConfirm={submitDonReturn}
         confirmDisabled={selectedDonCount !== donReturn.count}
+        onSkip={
+          confirmOrSkip
+            ? () => onAction({ type: "PLAYER_CHOICE", choiceId: "skip" })
+            : undefined
+        }
         note={note}
         status={`${selectedDonCount} of ${donReturn.count} selected`}
         className="sm:max-w-[400px]"

@@ -99,6 +99,7 @@ export function BoardModals({
             uniquenessConstraint={activePrompt.uniquenessConstraint}
             namedDistribution={activePrompt.namedDistribution}
             dualTargets={activePrompt.dualTargets}
+            skipDeclinesEffect={activePrompt.skipDeclinesEffect}
             cardDb={cardDb}
             isHidden={isPromptHidden}
             onHide={onHide}
@@ -123,7 +124,9 @@ export function BoardModals({
             choices={activePrompt.choices}
             donReturn={activePrompt.donReturn}
             donIdentityReturn={activePrompt.donIdentityReturn}
-            confirmOrSkip={activePrompt.confirmOrSkip}
+            confirmOrSkip={
+              activePrompt.confirmOrSkip || activePrompt.skipDeclinesEffect
+            }
             cardDb={cardDb}
             isHidden={isPromptHidden}
             onHide={onHide}

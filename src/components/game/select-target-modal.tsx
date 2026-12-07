@@ -118,6 +118,8 @@ interface SelectTargetModalProps {
   sourceCard?: PromptSourceCard;
   actionLabel?: string;
   countMin: number;
+  /** OPT-1080: Skip declines the optional effect this pick opened. */
+  skipDeclinesEffect?: boolean;
   countMax: number;
   aggregateConstraint?: {
     property: "power" | "cost";
@@ -143,6 +145,7 @@ export function SelectTargetModal({
   sourceCard,
   actionLabel,
   countMin,
+  skipDeclinesEffect = false,
   countMax,
   aggregateConstraint,
   uniquenessConstraint,
@@ -191,9 +194,12 @@ export function SelectTargetModal({
     });
   }
 
-  // "Up to N" effects accept an empty selection; a required pick does not.
-  const handleSkip =
-    countMin === 0
+  // OPT-1080: a pick that opened an optional effect declines it on Skip.
+  // Otherwise "up to N" effects accept an empty selection; a required pick
+  // does not.
+  const handleSkip = skipDeclinesEffect
+    ? () => onAction({ type: "PASS" })
+    : countMin === 0
       ? () => onAction({ type: "SELECT_TARGET", selectedInstanceIds: [] })
       : undefined;
 
