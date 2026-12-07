@@ -293,7 +293,6 @@ describe("actionLabel titles every effect modal (OPT-779)", () => {
       "PLAYER_CHOICE",
       { ...base, promptType: "PLAYER_CHOICE", choices: [{ id: "0", label: "A" }, { id: "1", label: "B" }] },
     ],
-    ["OPTIONAL_EFFECT", { ...base, promptType: "OPTIONAL_EFFECT", cards: [card] }],
     [
       "REVEAL_TRIGGER",
       {
@@ -329,5 +328,33 @@ describe("actionLabel titles every effect modal (OPT-779)", () => {
     const json = JSON.stringify(renderer.toJSON());
     expect(json).toContain("Card Effect: KO Characters");
     expect(json).not.toContain("Card Effect: On Play");
+  });
+});
+
+describe("OPTIONAL_EFFECT moved to the top-center effect modal (OPT-1081)", () => {
+  it("renders no centered dialog for it", async () => {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(
+        <BoardModals
+          activePrompt={{
+            promptType: "OPTIONAL_EFFECT",
+            effectDescription: "[On Play] You may draw 1 card.",
+          }}
+          activePromptId="p1"
+          isPromptHidden={false}
+          onHide={vi.fn()}
+          cardDb={{} as CardDb}
+          onAction={vi.fn()}
+          zonePreview={null}
+          onCloseZonePreview={vi.fn()}
+          me={null}
+          opp={null}
+          redistributeTransfers={[]}
+          onRedistributeUndo={vi.fn()}
+        />
+      );
+    });
+    expect(renderer.toJSON()).toBeNull();
   });
 });
