@@ -15,6 +15,7 @@ import {
   eligibilityLabel,
   hiddenPickCanSkip,
   hiddenPickHelperLine,
+  matchPickLook,
   ORDER_STEP_HELPER,
   moveInOrder,
   togglePick,
@@ -27,6 +28,7 @@ import {
 import type { PromptButton, PromptButtonWord } from "@/lib/game/prompt-commit";
 import { promptButtons } from "@/lib/game/prompt-commit";
 import { pickCountText } from "@/lib/game/effect-modal";
+import type { DeckLook } from "@/lib/game/deck-look";
 
 /** How one card of a hidden-zone pick shows in the fan. */
 export interface HiddenPickSlot {
@@ -64,6 +66,8 @@ export interface HiddenZonePickState {
   headline: string | null;
   /** Modal helper line of the current step (Prompt Spec §5). */
   helper: string;
+  /** Whose zone the cards come from. */
+  owner: "self" | "opponent";
 }
 
 type LocalState = {
@@ -116,11 +120,14 @@ export function useHiddenZonePick({
   cardDb,
   onAction,
   viewerIndex,
+  looks = [],
   enabled = true,
 }: {
   prompt: PromptOptions | null;
   /** The viewer's seat, to tell their zones from the opponent's. */
   viewerIndex: 0 | 1 | null;
+  /** Recent look-at-top-N events: a pick over one names its N. */
+  looks?: readonly DeckLook[];
   /** Cards a pick can offer in place (both fields and the viewer's hand). */
   visibleIds: ReadonlySet<string>;
   cardDb: CardDb;
@@ -280,6 +287,7 @@ export function useHiddenZonePick({
     return {
       pick,
       promptKey,
+      owner,
       step: "pick",
       slots,
       order: [],
@@ -293,6 +301,7 @@ export function useHiddenZonePick({
         zones: pick.zones,
         countMin: selectPrompt.countMin,
         countMax: selectPrompt.countMax,
+        lookCount: matchPickLook(looks, selectPrompt.cards)?.look.cardIds.length,
         owner,
       }),
       buttons: bind(
@@ -370,6 +379,7 @@ export function useHiddenZonePick({
     return {
       pick,
       promptKey,
+      owner,
       step: "pick",
       slots,
       order: [],
@@ -383,7 +393,7 @@ export function useHiddenZonePick({
         zones: pick.zones,
         countMin: canKeepNone ? 0 : 1,
         countMax: maxKeep,
-        lookCount: arrange.cards.length,
+        lookCount: matchPickLook(looks, arrange.cards)?.look.cardIds.length,
         owner,
       }),
       buttons: bind(
@@ -459,6 +469,7 @@ export function useHiddenZonePick({
   return {
     pick,
     promptKey,
+    owner,
     step: "order",
     slots,
     order: state.order,

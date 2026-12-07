@@ -906,6 +906,22 @@ describe("eventToTransitions — Life, mill and bounce moves (OPT-1059)", () => 
     expect(t.cardId).toBeNull();
   });
 
+  it("flies a card picked from the trash from where the pick showed it (OPT-1097)", () => {
+    const pickRegistry = mkRegistry({
+      getCardZone: (id) => (id === "trash-7" ? "pick/trash-7" : null),
+    });
+    const ev = {
+      type: "CARD_RETURNED_TO_HAND",
+      playerIndex: 0,
+      timestamp: 1,
+      payload: { cardId: "OP02-020", cardInstanceId: "trash-7", source: "TRASH" },
+    } as unknown as GameEvent;
+    const [t] = eventToTransitions(ev, 0, pickRegistry);
+    expect(t.fromZoneKey).toBe("pick/trash-7");
+    const [plain] = eventToTransitions(ev, 0, mkRegistry());
+    expect(plain.fromZoneKey).toBe("p-trash");
+  });
+
   it("uses the provenance zone for a bounce whose source id is unknown", () => {
     const ev = {
       type: "CARD_RETURNED_TO_HAND",

@@ -50,6 +50,10 @@ import { playEventTransformScenario } from "./playground/play-event-transform";
 import { arrangeTopFourScenario } from "./prompts/arrange-top-4";
 import { donIdentityFixedScenario, donIdentityVariableScenario, donIdentityLongLabelsScenario, donIdentityDuplicateHostsScenario, donIdentityDuplicateFallbackScenario } from "./prompts/don-identity-return";
 import { optionalEffectScenario } from "./prompts/optional-effect";
+import {
+  waitingLifeTriggerScenario,
+  waitingOpponentEffectScenario,
+} from "./prompts/waiting-prompt";
 import { playerChoiceThreeOptionsScenario } from "./prompts/player-choice-3-options";
 import { revealTriggerScenario } from "./prompts/reveal-trigger";
 import {
@@ -65,7 +69,12 @@ import {
   selectTargetScenario,
   selectTargetTotalScenario,
 } from "./prompts/select-target";
-import { lookTopFivePickScenario, trashPickScenario } from "./prompts/hidden-zone-picks";
+import {
+  deckSearchGridScenario,
+  lookTopFivePickScenario,
+  trashGridPickScenario,
+  trashPickScenario,
+} from "./prompts/hidden-zone-picks";
 
 export const scenarios: Scenario[] = [
   playCharacterScenario,
@@ -111,6 +120,8 @@ export const scenarios: Scenario[] = [
   selectTargetScenario,
   lookTopFivePickScenario,
   trashPickScenario,
+  trashGridPickScenario,
+  deckSearchGridScenario,
   selectTargetTotalScenario,
   arrangeTopFourScenario,
   playerChoiceThreeOptionsScenario,
@@ -125,6 +136,8 @@ export const scenarios: Scenario[] = [
   donIdentityDuplicateHostsScenario,
   donIdentityDuplicateFallbackScenario,
   optionalEffectScenario,
+  waitingOpponentEffectScenario,
+  waitingLifeTriggerScenario,
   revealTriggerScenario,
 ];
 

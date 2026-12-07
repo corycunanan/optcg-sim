@@ -120,6 +120,7 @@ function ScriptedScenarioBody({ scenario }: { scenario: Scenario }) {
     promptRespondingPlayer:
       scenario.promptRespondingPlayer ??
       (runner.activePrompt ? session.game.myIndex : null),
+    waitingPrompt: scenario.waitingPrompt ?? null,
     interactionMode: gate.interactionMode,
   };
 

@@ -14,6 +14,7 @@ import type {
   PromptOptions,
   SelectTargetPrompt,
 } from "@shared/game-types";
+import type { DeckLook } from "@/lib/game/deck-look";
 import {
   useHiddenZonePick,
   type HiddenZonePickState,
@@ -35,7 +36,7 @@ function card(instanceId: string, zone: CardInstance["zone"], owner: 0 | 1 = 0):
   };
 }
 
-function renderPick(prompt: PromptOptions) {
+function renderPick(prompt: PromptOptions, looks: DeckLook[] = []) {
   const onAction = vi.fn<(action: GameAction) => void>();
   const resultRef: { current: HiddenZonePickState | null } = { current: null };
   const report = (state: HiddenZonePickState | null) => {
@@ -49,6 +50,7 @@ function renderPick(prompt: PromptOptions) {
         cardDb,
         onAction,
         viewerIndex: 0,
+        looks,
       })
     );
     return null;
@@ -127,9 +129,23 @@ describe("useHiddenZonePick: ARRANGE_TOP_CARDS (look at the top 4)", () => {
     maxKeep: 1,
   };
 
+  const look = {
+    id: "0-1",
+    instanceIds: ["d1", "d2", "d3", "d4"],
+    cardIds: ["OP01-010", "OP01-010", "OP01-010", "OP01-010"],
+  } as DeckLook;
+
+  it("names the deck without a look, and the top N over one", () => {
+    expect(renderPick(prompt).result.current?.helper).toBe(
+      "Select up to 1 from your deck"
+    );
+    expect(renderPick(prompt, [look]).result.current?.helper).toBe(
+      "Select up to 1 from the top 4 of your deck"
+    );
+  });
+
   it("picks, then orders the rest and confirms both at once", () => {
     const { result, onAction, press } = renderPick(prompt);
-    expect(result.current?.helper).toBe("Select up to 1 from the top 4 of your deck");
     act(() => result.current?.toggle("d4"));
     press("Confirm");
     expect(result.current?.step).toBe("order");
