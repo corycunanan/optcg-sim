@@ -47,6 +47,10 @@ import { optionalEffectScenario } from "./prompts/optional-effect";
 import { playerChoiceThreeOptionsScenario } from "./prompts/player-choice-3-options";
 import { revealTriggerScenario } from "./prompts/reveal-trigger";
 import {
+  playerChoiceNumberScenario,
+  playerChoiceTopBottomScenario,
+} from "./prompts/player-choice-buttons";
+import {
   selectTargetScenario,
   selectTargetTotalScenario,
 } from "./prompts/select-target";
@@ -92,6 +96,8 @@ export const scenarios: Scenario[] = [
   selectTargetTotalScenario,
   arrangeTopFourScenario,
   playerChoiceThreeOptionsScenario,
+  playerChoiceTopBottomScenario,
+  playerChoiceNumberScenario,
   donIdentityFixedScenario,
   donIdentityVariableScenario,
   donIdentityLongLabelsScenario,

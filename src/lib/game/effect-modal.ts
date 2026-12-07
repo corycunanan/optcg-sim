@@ -7,6 +7,11 @@ import type {
   SelectTargetPrompt,
 } from "@shared/game-types";
 import type { AggregateTotal } from "./target-selection";
+import {
+  buttonChoiceCopy,
+  classifyPlayerChoice,
+  type PlayerChoiceKind,
+} from "./player-choice";
 
 /**
  * Presentation rules for the top-center effect modal
@@ -18,12 +23,21 @@ import type { AggregateTotal } from "./target-selection";
  * keep their legacy UI until their tickets move them (Prompt Spec, "Today on
  * main"). */
 const EFFECT_MODAL_PROMPT_TYPES: ReadonlySet<PromptOptions["promptType"]> =
-  new Set<PromptOptions["promptType"]>(["OPTIONAL_EFFECT"]);
+  new Set<PromptOptions["promptType"]>(["OPTIONAL_EFFECT", "REVEAL_TRIGGER"]);
+
+/** `PLAYER_CHOICE` kinds answered in the modal (OPT-777). */
+const EFFECT_MODAL_CHOICE_KINDS: ReadonlySet<PlayerChoiceKind> = new Set<
+  PlayerChoiceKind
+>(["binary", "number"]);
 
 export function usesEffectModal(
   prompt: PromptOptions | null | undefined
 ): boolean {
-  return !!prompt && EFFECT_MODAL_PROMPT_TYPES.has(prompt.promptType);
+  if (!prompt) return false;
+  if (prompt.promptType === "PLAYER_CHOICE") {
+    return EFFECT_MODAL_CHOICE_KINDS.has(classifyPlayerChoice(prompt));
+  }
+  return EFFECT_MODAL_PROMPT_TYPES.has(prompt.promptType);
 }
 
 export interface EffectModalOrigin {
@@ -109,7 +123,10 @@ export function effectModalSource(
   prompt: PromptOptions
 ): (Pick<PromptSourceCard, "cardId"> & { instanceId?: string }) | null {
   if ("sourceCard" in prompt && prompt.sourceCard) return prompt.sourceCard;
-  if (prompt.promptType === "OPTIONAL_EFFECT") {
+  if (
+    prompt.promptType === "OPTIONAL_EFFECT" ||
+    prompt.promptType === "REVEAL_TRIGGER"
+  ) {
     const card = prompt.cards?.[0];
     return card ? { cardId: card.cardId, instanceId: card.instanceId } : null;
   }
@@ -121,10 +138,25 @@ export function effectModalSource(
  * worker does not send headline copy yet, so each prompt type has a plain
  * fallback here; the copy ticket replaces these with worker-provided lines.
  */
-export function effectModalHeadline(prompt: PromptOptions): string {
+export function effectModalHeadline(
+  prompt: PromptOptions,
+  cardDb?: CardDb
+): string {
   switch (prompt.promptType) {
     case "OPTIONAL_EFFECT":
       return "Activate this effect?";
+    case "REVEAL_TRIGGER": {
+      const source = effectModalSource(prompt);
+      const name = source ? cardDb?.[source.cardId]?.name : undefined;
+      return name ? `Activate ${name}'s Trigger?` : "Activate this Trigger?";
+    }
+    case "PLAYER_CHOICE": {
+      const kind = classifyPlayerChoice(prompt);
+      if (kind === "binary" || kind === "number") {
+        return buttonChoiceCopy(prompt, kind).headline;
+      }
+      return "Choose an option";
+    }
     case "SELECT_TARGET": {
       const instruction = prompt.instruction?.trim().replace(/\.$/, "");
       return (
@@ -221,4 +253,23 @@ export function aggregateTotalText(total: AggregateTotal): string {
   const current = TOTAL_NUMBER.format(total.current);
   const limit = TOTAL_NUMBER.format(total.limit);
   return `Total ${total.property}: ${current}/${limit}`;
+}
+
+/**
+ * The full effect text the modal opens on hover or focus. Button choices
+ * whose worker sentence became the headline carry no effect text of their
+ * own (§6.6).
+ */
+export function effectModalEffectText(
+  prompt: PromptOptions
+): string | undefined {
+  if (prompt.promptType === "PLAYER_CHOICE") {
+    const kind = classifyPlayerChoice(prompt);
+    if (kind === "binary" || kind === "number") {
+      return buttonChoiceCopy(prompt, kind).effectText;
+    }
+  }
+  const text =
+    "effectDescription" in prompt ? prompt.effectDescription : undefined;
+  return text?.trim() ? text : undefined;
 }

@@ -10,6 +10,7 @@ import type {
 import type { AggregateTotal } from "@/lib/game/target-selection";
 import {
   aggregateTotalText,
+  effectModalEffectText,
   effectModalHeadline,
   effectModalOrigin,
   effectModalSource,
@@ -17,11 +18,21 @@ import {
   pickHelperLine,
 } from "@/lib/game/effect-modal";
 import {
+  choiceValue,
+  classifyPlayerChoice,
+  MAX_NUMBER_BUTTONS,
+} from "@/lib/game/player-choice";
+import {
   promptButtons,
   type PromptButton,
   type PromptButtonWord,
 } from "@/lib/game/prompt-commit";
-import { EffectModal, type EffectModalAction } from "./effect-modal";
+import {
+  EffectModal,
+  type EffectModalAction,
+  type EffectModalChoice,
+} from "./effect-modal";
+import { NumberChoiceInput, NumberChoiceRow } from "./number-choice";
 
 export interface BoardEffectModalProps {
   prompt: PromptOptions;
@@ -91,9 +102,51 @@ export function effectModalActions(
         Activate: () =>
           onAction({ type: "PLAYER_CHOICE", choiceId: "activate" }),
       });
+    case "REVEAL_TRIGGER":
+      // Life Trigger: one click either way (§6.6). Declining adds the card
+      // to hand without revealing it (rule 10-1-5-2).
+      return bindPromptButtons(promptButtons({ kind: "life-trigger" }), {
+        "Add to hand": () => onAction({ type: "REVEAL_TRIGGER", reveal: false }),
+        Activate: () => onAction({ type: "REVEAL_TRIGGER", reveal: true }),
+      });
     default:
       return [];
   }
+}
+
+/** Top or Bottom, Active or Rested: one click commits (§6.6). */
+export function effectModalChoices(
+  prompt: PromptOptions,
+  onAction: (action: GameAction) => void
+): EffectModalChoice[] {
+  if (
+    prompt.promptType !== "PLAYER_CHOICE" ||
+    classifyPlayerChoice(prompt) !== "binary"
+  ) {
+    return [];
+  }
+  return prompt.choices.map((choice) => ({
+    id: choice.id,
+    label: choice.label,
+    disabled: choice.disabled,
+    onSelect: () => onAction({ type: "PLAYER_CHOICE", choiceId: choice.id }),
+  }));
+}
+
+/** The values of a "Choose a number" prompt, in the worker's order. */
+function numberOptions(prompt: PromptOptions) {
+  if (
+    prompt.promptType !== "PLAYER_CHOICE" ||
+    classifyPlayerChoice(prompt) !== "number"
+  ) {
+    return null;
+  }
+  return prompt.choices.flatMap((choice) => {
+    const value = choiceValue(choice.id);
+    return value === null
+      ? []
+      : [{ id: choice.id, value, disabled: choice.disabled }];
+  });
 }
 
 /** Maps the active prompt onto the effect modal (Prompt Spec §2, §5). */
@@ -116,16 +169,50 @@ export function BoardEffectModal({
     cost: "actionLabel" in prompt && prompt.actionLabel === "Pay Cost",
   });
   const isPick = prompt.promptType === "SELECT_TARGET" && !!pick;
-  const effectText =
-    "effectDescription" in prompt ? prompt.effectDescription : undefined;
+  const numbers = numberOptions(prompt);
+  const [typedValue, setTypedValue] = React.useState<number | null>(null);
+  const useInput = !!numbers && numbers.length > MAX_NUMBER_BUTTONS;
+  const choose = (id: string) =>
+    onAction({ type: "PLAYER_CHOICE", choiceId: id });
+  const typedChoice = useInput
+    ? numbers.find((option) => option.value === typedValue && !option.disabled)
+    : undefined;
+  const confirmTyped = () => {
+    if (typedChoice) choose(typedChoice.id);
+  };
+  const actions = useInput
+    ? bindPromptButtons(
+        [{ word: "Confirm", primary: true, disabled: !typedChoice }],
+        { Confirm: confirmTyped }
+      )
+    : effectModalActions(prompt, onAction, pick);
+
+  let body: React.ReactNode = null;
+  if (numbers && useInput) {
+    body = (
+      <NumberChoiceInput
+        options={numbers}
+        value={typedValue}
+        onChange={setTypedValue}
+        onSubmit={confirmTyped}
+      />
+    );
+  } else if (numbers) {
+    body = (
+      <NumberChoiceRow
+        options={numbers}
+        onSelect={(option) => choose(option.id)}
+      />
+    );
+  }
 
   return (
     <EffectModal
       cardDb={cardDb}
       source={source}
       origin={origin}
-      headline={effectModalHeadline(prompt)}
-      effectText={effectText || undefined}
+      headline={effectModalHeadline(prompt, cardDb)}
+      effectText={effectModalEffectText(prompt)}
       helper={
         isPick && prompt.promptType === "SELECT_TARGET"
           ? pickHelperLine(prompt, me, opp)
@@ -139,7 +226,9 @@ export function BoardEffectModal({
             }
           : undefined
       }
-      actions={effectModalActions(prompt, onAction, pick)}
+      actions={actions}
+      choices={effectModalChoices(prompt, onAction)}
+      body={body}
       hidden={hidden}
       onToggleHidden={onToggleHidden}
       reset={
