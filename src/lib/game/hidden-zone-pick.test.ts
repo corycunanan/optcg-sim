@@ -74,6 +74,21 @@ describe("classifyHiddenZonePick (Prompt Spec §6.2)", () => {
     expect(classifyHiddenZonePick(select(cards), new Set(["h1"]))).toBeNull();
   });
 
+  it("leaves a pool across two hidden zones to the dialog", () => {
+    const cards = [card("d1", "DECK"), card("t1", "TRASH")];
+    expect(classifyHiddenZonePick(select(cards), new Set())).toBeNull();
+  });
+
+  it("leaves an arrange prompt of Life cards to its own route", () => {
+    const prompt: ArrangeTopCardsPrompt = {
+      promptType: "ARRANGE_TOP_CARDS",
+      cards: [card("l1", "LIFE"), card("l2", "LIFE")],
+      effectDescription: "",
+      canSendToBottom: false,
+    };
+    expect(classifyHiddenZonePick(prompt, new Set())).toBeNull();
+  });
+
   it("treats a blind hand pick as the opponent's hand, always in the fan", () => {
     const cards = Array.from({ length: 9 }, (_, i) => card(`b${i}`, "HAND", 1));
     const pick = classifyHiddenZonePick(
