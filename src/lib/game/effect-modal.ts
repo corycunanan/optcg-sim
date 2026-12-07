@@ -6,6 +6,7 @@ import type {
   PromptSourceCard,
   SelectTargetPrompt,
 } from "@shared/game-types";
+import type { AggregateTotal } from "./target-selection";
 import {
   buttonChoiceCopy,
   classifyPlayerChoice,
@@ -261,6 +262,19 @@ export function pickHelperLine(
     from = "the field";
   }
   return `Select ${count} from ${from}`;
+}
+
+const TOTAL_NUMBER = new Intl.NumberFormat("en-US");
+
+/**
+ * The running total shown after the helper line on a pick with a total
+ * limit (OPT-1113): "Total power: 3,000/4,000" (Cory's wording, 2026-12-07).
+ * Every limit kind reads the same; the met/unmet styling carries the rest.
+ */
+export function aggregateTotalText(total: AggregateTotal): string {
+  const current = TOTAL_NUMBER.format(total.current);
+  const limit = TOTAL_NUMBER.format(total.limit);
+  return `Total ${total.property}: ${current}/${limit}`;
 }
 
 /**
