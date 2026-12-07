@@ -41,6 +41,7 @@ import { donReturnToDonDeckScenario } from "./movement/don-return-to-don-deck";
 import { playCharacterRestedScenario } from "./playground/play-character-rested";
 import { playCharacterScenario } from "./playground/play-character";
 import { defendAttackScenario } from "./playground/defend-attack";
+import { playCharacterFullAreaScenario } from "./playground/play-character-full-area";
 import { playEventTransformScenario } from "./playground/play-event-transform";
 import { arrangeTopFourScenario } from "./prompts/arrange-top-4";
 import { donIdentityFixedScenario, donIdentityVariableScenario, donIdentityLongLabelsScenario, donIdentityDuplicateHostsScenario, donIdentityDuplicateFallbackScenario } from "./prompts/don-identity-return";
@@ -62,6 +63,7 @@ export const scenarios: Scenario[] = [
   playCharacterScenario,
   playCharacterRestedScenario,
   defendAttackScenario,
+  playCharacterFullAreaScenario,
   playEventTransformScenario,
   drawOneScenario,
   drawTwoScenario,
