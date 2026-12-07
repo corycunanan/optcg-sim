@@ -37,7 +37,7 @@ import { BoardModals } from "./board-modals";
 import { HandLayer } from "./hand-layer";
 import { fieldArrivingInstanceIds } from "@/lib/game/card-motion";
 import { grantsStageCounter } from "@/lib/game/counter-eligibility";
-import { MidZone } from "./mid-zone";
+import { MidZone, turnSides } from "./mid-zone";
 import { CardAnimationLayer } from "./card-animation-layer";
 import { BoardNavbar } from "./board-navbar";
 import { OpponentField } from "./opponent-field";
@@ -959,6 +959,14 @@ function BoardLayoutInner({
     ? [bottomPlayer?.donArtUrl ?? null, topPlayer?.donArtUrl ?? null]
     : [topPlayer?.donArtUrl ?? null, bottomPlayer?.donArtUrl ?? null];
 
+  // The turn bar in the middle strip (OPT-1070).
+  const turnBarSides = turnSides({
+    spectator: interactionMode === "spectator",
+    isMyTurn,
+    activePlayerIndex: turn?.activePlayerIndex ?? null,
+    bottomPlayerIndex,
+  });
+
   const phaseLabel =
     battlePhase === "BLOCK_STEP"
       ? bs.isDefender
@@ -1065,26 +1073,19 @@ function BoardLayoutInner({
 
           <MidZone
             top={midTop}
-            isMyTurn={isMyTurn}
+            sides={turnBarSides}
+            turnNumber={turn?.number ?? null}
             phase={bs.phase}
+            battleSubPhase={bs.inBattle ? battlePhase : null}
             canEndPhase={
               boardInputEnabled &&
               bs.canEndPhase &&
               !boardPrompt &&
               !boardBlocked
             }
-            // The Counter Step's Pass is in the effect modal (OPT-1099).
-            canPass={false}
-            inBattle={bs.inBattle}
             // A hidden-zone pick's cards sit over the strip (OPT-1093).
             activePrompt={centerPick ? null : boardPrompt}
             rejectionReason={actionRejection?.reason ?? null}
-            battleInfo={bs.battleInfo}
-            // The Block Step answers in the effect modal (OPT-1095).
-            blockerMode={undefined}
-            // On-board picks keep their Confirm and Skip in the effect
-            // modal (OPT-1091); the strip no longer shows them.
-            targetSelectionMode={undefined}
             // The effect modal carries its own "Show prompt" button.
             isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
             onShowPrompt={modalRouting.showPrompt}
