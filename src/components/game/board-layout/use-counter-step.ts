@@ -56,9 +56,9 @@ export function useCounterStep({
   const offeredTargets = useMemo(
     () =>
       card && needsTarget && battle
-        ? ownCounterTargets(me).map((target) => target.instanceId)
+        ? ownCounterTargets(me, data).map((target) => target.instanceId)
         : [],
-    [card, needsTarget, battle, me]
+    [card, data, needsTarget, battle, me]
   );
 
   const toggleCard = useCallback(
