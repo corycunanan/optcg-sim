@@ -89,7 +89,7 @@ describe("formatEvent auto-resolved prompts", () => {
       payload: { detail: "Trashed the other 4 cards", cardId: "OP01-029" },
     };
     expect(formatEvent(gameEvent, cardDb, 0)?.text).toBe(
-      "Auto-resolved (Radical Beam!!): Trashed the other 4 cards"
+      "Auto-resolved Radical Beam!!: Trashed the other 4 cards"
     );
   });
 
@@ -101,7 +101,62 @@ describe("formatEvent auto-resolved prompts", () => {
       payload: { detail: "Chose 2, the only legal value" },
     };
     expect(formatEvent(gameEvent, cardDb, 0)?.text).toBe(
-      "Auto-resolved: Chose 2, the only legal value"
+      "Auto-resolved Chose 2, the only legal value"
     );
+  });
+});
+
+describe("formatEvent line parts (OPT-1087)", () => {
+  const allTypes: GameEvent[] = [
+    { type: "CARD_PLAYED", playerIndex: 0, timestamp: 1, payload: { cardId: "OP01-029", zone: "TRASH" } },
+    { type: "CARD_DRAWN", playerIndex: 0, timestamp: 1, payload: {} },
+    { type: "CARD_KO", playerIndex: 0, timestamp: 1, payload: { cardId: "OP01-029" } },
+    { type: "ATTACK_DECLARED", playerIndex: 0, timestamp: 1, payload: { attackerInstanceId: "i1", targetInstanceId: "i2", attackerPower: 5000 } },
+    { type: "BLOCK_DECLARED", playerIndex: 1, timestamp: 1, payload: { blockerInstanceId: "i2" } },
+    { type: "COUNTER_USED", playerIndex: 1, timestamp: 1, payload: { cardId: "OP01-030", counterValue: 2000 } },
+    { type: "TRIGGER_ACTIVATED", playerIndex: 1, timestamp: 1, payload: { cardId: "OP01-029", activated: true } },
+    { type: "TURN_STARTED", playerIndex: 0, timestamp: 1, payload: {} },
+    { type: "DECK_SHUFFLED", playerIndex: 0, timestamp: 1, payload: {} },
+    { type: "POWER_MODIFIED", playerIndex: 0, timestamp: 1, payload: { targetInstanceId: "i1", amount: 1000 } },
+  ] as unknown as GameEvent[];
+  const lookup = (id: string) => ({ i1: "OP01-029", i2: "OP01-030" })[id];
+
+  it("never puts an emoji in a line", () => {
+    for (const event of allTypes) {
+      const line = formatEvent(event, cardDb, 0, lookup);
+      expect(line, event.type).not.toBeNull();
+      expect(line!.text, event.type).not.toMatch(/\p{Extended_Pictographic}/u);
+    }
+  });
+
+  it("names cards as card parts, including ones found by instance id", () => {
+    const attack = formatEvent(allTypes[3], cardDb, 0, lookup)!;
+    expect(attack.text).toBe("Radical Beam!! attacked In Two Years!! At the Sabaody Archipelago!!");
+    expect(attack.parts.filter((p) => p.kind === "card").map((p) => p.kind === "card" && p.cardId)).toEqual([
+      "OP01-029",
+      "OP01-030",
+    ]);
+  });
+
+  it("keeps keyword notation in text parts so it renders as a chip", () => {
+    const block = formatEvent(allTypes[4], cardDb, 0, lookup)!;
+    expect(block.parts[0]).toEqual({ kind: "text", text: "[Blocker] " });
+  });
+
+  it("marks Auto-resolved as a tag and keeps the action it names", () => {
+    const line = formatEvent(
+      {
+        type: "PROMPT_AUTO_RESOLVED",
+        playerIndex: 0,
+        timestamp: 1,
+        payload: { detail: "Block Step skipped: no Blocker" },
+      } as GameEvent,
+      cardDb,
+      0,
+    )!;
+    expect(line.parts).toEqual([
+      { kind: "tag", text: "Auto-resolved" },
+      { kind: "text", text: "Block Step skipped: no Blocker" },
+    ]);
   });
 });
