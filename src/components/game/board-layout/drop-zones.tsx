@@ -130,16 +130,15 @@ export const DroppableCharSlot = React.memo(function DroppableCharSlot({
     <div
       ref={slotRef}
       style={{ ...style, width: SQUARE, height: SQUARE }}
-      className="relative flex items-center justify-center rounded-md border border-gb-border-strong/30"
+      role="img"
+      aria-label={`Empty ${label} slot`}
+      className="relative flex items-center justify-center rounded-md"
     >
       <DropOverlay
         active={accepts && !!playSignalActive}
         hovered={isOver && accepts && !!playSignalActive}
         color="blue"
       />
-      <span className="text-base font-semibold text-gb-text-dim/40 leading-none select-none relative z-[1]">
-        {label}
-      </span>
     </div>
   );
 });
@@ -262,7 +261,7 @@ export const DroppableStageZone = React.memo(function DroppableStageZone({
     <div
       ref={mergedRef}
       style={style}
-      className="absolute flex items-center justify-center rounded-md border border-gb-border-strong/30"
+      className="absolute flex items-center justify-center rounded-md"
     >
       <DropOverlay
         active={accepts && !!playSignalActive}
@@ -365,9 +364,7 @@ export const DroppableStageZone = React.memo(function DroppableStageZone({
           )}
         </DropdownMenu>
       ) : (
-        <span className="text-base font-semibold text-gb-text-dim/40 leading-none select-none">
-          STG
-        </span>
+        <span className="sr-only">Empty Stage slot</span>
       )}
     </div>
   );

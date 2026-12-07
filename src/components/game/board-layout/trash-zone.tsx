@@ -53,11 +53,9 @@ export const DroppableTrashZone = React.memo(function DroppableTrashZone({
       style={{ ...style, width: BOARD_CARD_W, height: BOARD_CARD_H }}
     >
       <PileReceipt visibleCount={visibleTrash.length}>
-        <Card
+        {topCard ? <Card
           variant="trash"
           data={{ cardDb, card: topCard }}
-          empty={!topCard}
-          emptyLabel="TRASH"
           overlays={
             visibleTrash.length > 1
               ? { countBadge: visibleTrash.length }
@@ -67,7 +65,7 @@ export const DroppableTrashZone = React.memo(function DroppableTrashZone({
           onClick={onClickTrash}
           ariaLabel={`Inspect trash, ${visibleTrash.length} cards`}
           className="relative z-[1]"
-        />
+        /> : <div aria-hidden style={{ width: BOARD_CARD_W, height: BOARD_CARD_H }} />}
       </PileReceipt>
     </div>
   );

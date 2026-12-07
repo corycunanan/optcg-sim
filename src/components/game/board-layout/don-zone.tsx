@@ -487,18 +487,12 @@ export const DonZone = React.memo(function DonZone({
         `${activeDon.length} active, ${restedDon.length} rested`,
       )}
       className={cn(
-        "absolute flex items-center overflow-hidden rounded-md border border-gb-border-strong/30",
+        "absolute flex items-center overflow-hidden rounded-md",
         !hasAny && "justify-center",
         className,
       )}
       style={style}
     >
-      {!hasAny && (
-        <span className="text-base font-semibold text-gb-accent-amber/40 leading-none select-none">
-          DON!!
-        </span>
-      )}
-
       {hasAny && (
         <div className="flex items-center w-full">
           {/* Active DON group */}
