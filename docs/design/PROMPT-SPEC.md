@@ -18,12 +18,14 @@ Where another document disagrees with this one, this one wins. See "What this re
 ## 2. The modal shell
 
 - **Frame.** All sizes in this document and in new design work use the board's 1920 × 1080 design frame (`ScaledBoard`). The modal is part of the scaled board, so it scales with it and follows the inside-board floor: `text-base` (16px) for labels, `text-lg` (18px) for body text, `ring-4` focus (`BRANDING-GUIDELINES.md` §13).
-- **Position.** Top center of the board, just under the navbar, where the opponent's hand strip sits ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §1). The strip is hidden while a prompt is open. It grows taller only when effect text runs long. **Open:** at the settled board scale the modal is tall enough to overlap the opponent's back row (Leader, Stage, cost area, Life), so the earlier promise that it never covers a pickable card does not hold. What happens when a pick's eligible cards sit under the modal is waiting on Cory (§12).
-- **Canvas values.** The design canvases were drawn on a 1440-wide frame (modal 780 × 140, top 32). Multiply canvas values by 4/3 for this frame (about 1040 × 187, top 43) and check them against the live layout when building.
+- **Position and size** (settled in the [consolidated mock](https://claude.ai/artifact/JjY8PFaDf4ztn5ccTM9Hnc), Cory, 2026-12-06). Top center, centered on the field, where the opponent's hand strip sits; the strip is hidden while a prompt is open. The top is at board y 88, just under the navbar. The width is a fixed 860 board px in every state. Values here are board px in the 1920 frame.
+- **Compact at rest.** The modal shows the source line, the headline and the helper line, with the source card art at 52 px. The full effect text opens on hover or focus; a small info icon after the source line hints at it. Opening the text makes the modal taller, never wider.
+- **Overlap.** Most prompts end about 6 px above the opponent's back row. Two-line headlines and number rows overlap it slightly, and the opened effect text overlaps it more. The Hide button is the answer to that; the modal does not move or shrink by itself.
+- **Canvas values.** The older design canvases were drawn on a 1440-wide frame and are visual reference only. The sizes above replace them.
 - **Turn bar.** There is no top banner. Whose turn it is, the phase and the turn number sit in the full-width middle strip: whose-turn switch on the left, phase in the center, turn number on the right (Cory, 2026-12-03; OPT-1070).
 - **Opponent's hand count.** The hand strip is hidden while the modal is open; the count stays readable in the match stats corner ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §8).
 
-**Reset.** On prompts that stage a selection, the Reset button (§4) sits under the Hide button, outside the modal, with a reset icon.
+**Reset.** On prompts that stage a selection, the Reset button (§4) sits under the Hide button, outside the modal, with a reset icon. Both follow the modal's right edge, 12 px out.
 
 **Interruption dialog.** A small dialog in the center of the board that asks the player to confirm a drop they just made, with one question and Confirm + Back. It is used in exactly two places: a Counter dropped on a card that is not being attacked (§7.3) and a card dropped onto a Character when the Character area is full (§6.7). The dropped card hovers over its target until the player answers.
 
@@ -34,10 +36,10 @@ Layout, left to right:
 | Source card | A preview of the card whose effect is asking. Omitted on "Activate an effect?" prompts and prompts with no source card. |
 | Eyebrow | Card name (underlined, opens the card tooltip) · card ID · origin label (§5). |
 | Headline | One line, sentence case, imperative: what the player is choosing. |
-| Effect text | The full text of the effect, muted, with keyword chips. |
+| Effect text | The full text of the effect, muted, with keyword chips. Hidden at rest; shown on hover or focus. |
 | Battle line | Battle prompts only (§7). |
 | Helper line | Card picks only: "Select {count} from {zone}". |
-| Buttons | Right side, top-aligned (§4). |
+| Buttons | One row at the right, 72 px from the text. Confirm or Activate is rightmost, with Skip, Pass, Back or "Add to hand" to its left (§4). They fill the compact modal's height (73 px, or the text height when the headline wraps) and keep that height, top-aligned, when the effect text opens. |
 
 **Hide.** Every modal has a Hide button ("Look at board") to its right, outside the modal itself. It shrinks the modal to its headline only and hides anything the prompt laid over the board center (fan, grid, option cards, effect row), so the board can be read. Pressing it again brings everything back; nothing is committed or lost. It works by mouse, keyboard and touch. This replaces the hold-to-peek control (Cory, 2026-12-06).
 
@@ -256,7 +258,6 @@ The waiting modal has a red top border. Selections, drags and staged picks are n
 
 | Item | Waiting on |
 |---|---|
-| What the modal does when eligible cards are in the opponent's back row, which it overlaps (§2). Options: open collapsed to its headline, a compact one-line modal, or overlap and rely on Hide | Cory |
 | Whether the opponent's hand strip still hides while a modal is open under the new board layout (§2) | Cory |
 
 ## What this replaces
