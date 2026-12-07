@@ -264,3 +264,42 @@ describe("useHiddenZonePick: two zones (Prompt Spec §6.3)", () => {
     ]);
   });
 });
+
+describe("useHiddenZonePick: blind opponent-hand pick (OPT-1098)", () => {
+  // The server sends opaque tokens in its own shuffled order (OPT-838).
+  const tokens = [4, 7, 1, 9, 2, 6, 3, 8, 5].map((n) => ({
+    ...card(`blind-x-${n}`, "HAND", 1),
+    cardId: "hidden",
+  }));
+  const prompt: SelectTargetPrompt = {
+    promptType: "SELECT_TARGET",
+    cards: tokens,
+    validTargets: tokens.map((c) => c.instanceId),
+    blindSelection: true,
+    effectDescription: "",
+    countMin: 1,
+    countMax: 1,
+    ctaLabel: "Confirm",
+  };
+
+  it("keeps the server's order and shows every card face down, unlabelled", () => {
+    const { result } = renderPick(prompt);
+    expect(result.current?.pick).toMatchObject({ layout: "fan", blind: true });
+    expect(result.current?.slots.map((s) => s.card.instanceId)).toEqual(
+      tokens.map((c) => c.instanceId)
+    );
+    expect(result.current?.slots.every((s) => s.faceDown && s.label === null)).toBe(true);
+    expect(result.current?.helper).toBe("Select 1 from your opponent's hand");
+  });
+
+  it("is mandatory for an exact number: Confirm only, and it sends the token", () => {
+    const { result, onAction, press } = renderPick(prompt);
+    expect(result.current?.buttons.map((b) => b.word)).toEqual(["Confirm"]);
+    act(() => result.current?.toggle("blind-x-9"));
+    press("Confirm");
+    expect(onAction).toHaveBeenCalledWith({
+      type: "SELECT_TARGET",
+      selectedInstanceIds: ["blind-x-9"],
+    });
+  });
+});

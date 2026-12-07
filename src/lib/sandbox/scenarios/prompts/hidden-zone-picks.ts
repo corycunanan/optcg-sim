@@ -10,6 +10,8 @@
 //   scrolling grid (OPT-1097).
 // - hand-or-trash-pick, deck-and-trash-pick: picks across two zones
 //   (OPT-1100, Prompt Spec §6.3).
+// - blind-hand-pick: trash 1 face-down card from the opponent's 9-card
+//   hand, in two rows of the fan (OPT-1098).
 
 import type {
   CardInstance,
@@ -66,7 +68,13 @@ function baseState(
     hand = ME_HAND,
     deck = ME_DECK,
     leaderId = "OP01-001",
-  }: { hand?: CardInstance[]; deck?: CardInstance[]; leaderId?: string } = {},
+    oppHand = OPP_HAND,
+  }: {
+    hand?: CardInstance[];
+    deck?: CardInstance[];
+    leaderId?: string;
+    oppHand?: CardInstance[];
+  } = {},
 ) {
   return {
     myIndex: 0 as const,
@@ -85,7 +93,7 @@ function baseState(
       playerSlot({
         playerId: "p1",
         leader: makeCard({ instanceId: "p1-leader", cardId: "OP01-060", zone: "LEADER", controller: 1 }),
-        hand: OPP_HAND,
+        hand: oppHand,
         life: makeLifeStack({ count: 5, cardId: "OP01-060", prefix: "p1-life" }),
         donCostArea: makeDonStack({ count: 4, prefix: "p1-don" }),
         donDeck: makeDonStack({ count: 6, prefix: "p1-don-deck" }),
@@ -386,5 +394,51 @@ export const deckAndTrashPickScenario: Scenario = {
       action.selectedInstanceIds.length <= 5 &&
       action.selectedInstanceIds.every((id) => VICE_VALID.includes(id)),
     hint: "Pick up to five Characters with different names across both tabs",
+  },
+};
+
+// OPT-1098: a blind pick from the opponent's hand (rule 8-4-4-1). The server
+// sends fresh opaque tokens in a shuffled order for each prompt (OPT-838), so
+// the prompt's cards carry no card id and no hand position.
+const BLIND_OPP_HAND: CardInstance[] = Array.from({ length: 9 }, (_, i) =>
+  makeCard({ instanceId: `p1-hand-${i}`, cardId: "hidden", zone: "HAND", controller: 1 }),
+);
+const BLIND_TOKENS: CardInstance[] = [4, 7, 1, 9, 2, 6, 3, 8, 5].map((n) =>
+  makeCard({ instanceId: `blind-7f3a-${n}`, cardId: "hidden", zone: "HAND", controller: 1 }),
+);
+
+export const blindHandPickScenario: Scenario = {
+  id: "blind-hand-pick",
+  title: "Pick face-down from the opponent's hand",
+  category: "prompts",
+  description:
+    "Modelled on X.Drake (OP17-075) [On Play]: trash 1 card from your opponent's hand. The 9 cards open face down in two rows of the fan, in an order the server shuffled. An exact pick is mandatory: Confirm only, no Skip.",
+  inputMode: "interactive",
+  cardsUsed: ["OP01-001", "OP01-060", "OP01-010", "OP11-003", "ST01-006"],
+  initialState: baseState([], { oppHand: BLIND_OPP_HAND }),
+  script: [
+    {
+      type: "prompt",
+      prompt: {
+        promptType: "SELECT_TARGET",
+        cards: BLIND_TOKENS,
+        validTargets: BLIND_TOKENS.map((card) => card.instanceId),
+        blindSelection: true,
+        sourceCard: { cardId: "OP01-001", instanceId: "p0-leader" },
+        effectDescription: "[On Play] DON!! −2: Trash 1 card from your opponent's hand.",
+        instruction: "Trash 1 card from your opponent's hand.",
+        countMin: 1,
+        countMax: 1,
+        ctaLabel: "Confirm",
+      },
+    },
+  ],
+  expectedResponse: {
+    allowedActionTypes: ["SELECT_TARGET"],
+    predicate: (action) =>
+      action.type === "SELECT_TARGET" &&
+      action.selectedInstanceIds.length === 1 &&
+      action.selectedInstanceIds.every((id) => id.startsWith("blind-7f3a-")),
+    hint: "Pick one face-down card",
   },
 };
