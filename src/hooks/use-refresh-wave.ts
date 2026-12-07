@@ -130,6 +130,8 @@ export function useRefreshWave(
     const donZoneKey = boardZoneKey(playerIndex, bottomPlayerIndex, "don");
 
     const flights: CardTransition[] = [];
+    // Each card's DON!! leave from the end of its given stack, last first.
+    const leftByCard = new Map<string, number>();
     diff.returns.forEach((token, i) => {
       const fromZoneKey = zoneRegistry?.getCardZone(token.cardInstanceId);
       if (!fromZoneKey) return;
@@ -144,7 +146,12 @@ export function useRefreshWave(
         kind: "don-return",
         delay: (offsetMs + plan.returnDelaysMs[i]) / 1000,
         targetInstanceId: token.cardInstanceId,
+        // It leaves from its own place under the card, shown there until its
+        // turn by the stack itself (OPT-1069).
+        donStackFromEnd: (leftByCard.get(token.cardInstanceId) ?? 0) + 1,
+        hiddenUntilDelay: true,
       });
+      leftByCard.set(token.cardInstanceId, (leftByCard.get(token.cardInstanceId) ?? 0) + 1);
     });
 
     clearTimers();
