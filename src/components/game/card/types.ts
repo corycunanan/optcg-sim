@@ -34,7 +34,7 @@ export type CardState =
   | "blocking"
   | "kod";
 
-export type CardSize = "field" | "hand" | "modal" | "preview" | "don";
+export type CardSize = "field" | "hand" | "modal" | "preview" | "don" | "donDeck";
 
 export type CardActionBadgeState = "available" | "unavailable" | "used";
 
