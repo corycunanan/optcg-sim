@@ -175,7 +175,7 @@ function OpponentFieldComponent({
       />
 
       {/* Zone 2: Leader row — STG / LDR / DON */}
-      <ZoneRef zoneKey={zoneKey("stage")} style={{ position: "absolute", left: zone2Left, top: oppLeaderTop, width: stgDonWidth, height: SQUARE }} className="flex items-center justify-center rounded-md border border-gb-border-strong/30">
+      <ZoneRef zoneKey={zoneKey("stage")} style={{ position: "absolute", left: zone2Left, top: oppLeaderTop, width: stgDonWidth, height: SQUARE }} className="flex items-center justify-center rounded-md">
         {stage ? (
           <div
             data-target-selection={stageSelection ? "" : undefined}
@@ -240,9 +240,7 @@ function OpponentFieldComponent({
             )}
           </div>
         ) : (
-          <span className="text-base font-semibold text-gb-text-dim/40 leading-none select-none">
-            STG
-          </span>
+          <span className="sr-only">Empty Stage slot</span>
         )}
       </ZoneRef>
 

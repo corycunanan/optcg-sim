@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { Card } from "../card";
 import { getBoardZoneLabel } from "./accessibility";
+import { BOARD_CARD_H, BOARD_CARD_W } from "./constants";
 import { PileReceipt } from "./pile-receipt";
 import { ZoneRef } from "./zone-ref";
 
@@ -38,15 +39,17 @@ export function DonDeckPile({
       )}
     >
       <PileReceipt visibleCount={visibleCount}>
-        <Card
-          variant="trash"
-          faceDown
-          empty={visibleCount === 0}
-          emptyLabel="DON!!"
-          donBack
-          overlays={{ countBadge: visibleCount }}
-          interaction={{ tooltipDisabled: true }}
-        />
+        {visibleCount > 0 ? (
+          <Card
+            variant="trash"
+            faceDown
+            donBack
+            overlays={{ countBadge: visibleCount }}
+            interaction={{ tooltipDisabled: true }}
+          />
+        ) : (
+          <div aria-hidden style={{ width: BOARD_CARD_W, height: BOARD_CARD_H }} />
+        )}
       </PileReceipt>
     </ZoneRef>
   );

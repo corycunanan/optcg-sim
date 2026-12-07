@@ -254,7 +254,13 @@ export const LifeZone = React.memo(function LifeZone({
               overlays={{ countBadge: count }}
             />
           ) : (
-            <Card variant="life" data={{ cardDb }} empty emptyLabel="LIFE" />
+            <div
+              aria-hidden
+              style={{
+                width: CARD_SIZES.field.width,
+                height: CARD_SIZES.field.height,
+              }}
+            />
           )}
         </PileReceipt>
       </div>

@@ -7,10 +7,12 @@ export const SQUARE = 112;
 export const HAND_CARD_W = 84;
 export const HAND_CARD_H = 118;
 export const MID_ZONE_H = 64;
-export const CHAR_ROW_GAP = 10;
-export const ZONE_GAP = 32;
+/** Horizontal gaps widened for the board layout spec (OPT-1071, BOARD-LAYOUT-SPEC §2):
+ *  zone gaps +15%, side-column gaps +25%, so FIELD_W is 910. */
+export const CHAR_ROW_GAP = 11.5;
+export const ZONE_GAP = 40;
 export const ROW_GAP = 20;
-export const LEADER_GAP = 10;
+export const LEADER_GAP = 11.5;
 export const SIDE_ZONE_GAP = 12;
 
 export const CHAR_ROW_W = 5 * SQUARE + 4 * CHAR_ROW_GAP;
