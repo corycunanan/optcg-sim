@@ -774,9 +774,10 @@ export function generateHeadline(
 
   const noun = headlineNoun(target);
   if (!noun) return undefined;
-  const verb = (
-    TARGET_ACTION_PRESENTATION[action.type]?.verb ?? (() => "Choose")
-  )(action);
+  // An action with no headline verb (SET_BASE_POWER, for one) would read as
+  // a bare "Choose a Character" that hides what the pick does: fall back to
+  // the printed instruction instead.
+  const verb = TARGET_ACTION_PRESENTATION[action.type]?.verb?.(action);
   if (!verb) return undefined;
   // Qualifiers agree with the count the headline renders ("a Character that
   // is rested", "2 Characters that are rested"), not with the bare noun.

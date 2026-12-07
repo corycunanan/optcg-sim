@@ -301,6 +301,17 @@ describe("OPT-1075 prompt copy — headline", () => {
     expect(copy.headline).toBe("Choose 1 of your opponent's cards in hand");
   });
 
+  it("falls back to the instruction for an action with no headline verb", () => {
+    expect(
+      generateHeadline(
+        { type: "SET_BASE_POWER", params: { amount: 5000 } } as never,
+        { type: "CHARACTER", controller: "OPPONENT", count: { exact: 1 } } as never,
+        1,
+        1,
+      ),
+    ).toBeUndefined();
+  });
+
   it("words the choice, cost-choice and DON!! prompts", () => {
     const { state, cardDb } = base();
 
