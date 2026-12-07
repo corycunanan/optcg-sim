@@ -30,6 +30,7 @@ beforeEach(() => {
     winReason: null,
     player1Id: "user-1",
     player2Id: "user-1",
+    startedAt: new Date("2026-12-07T07:00:00.000Z"),
   });
 });
 
@@ -70,6 +71,7 @@ describe("GET /api/game/[id]", () => {
         winReason: true,
         player1Id: true,
         player2Id: true,
+        startedAt: true,
       },
     });
     expect(body.data).toMatchObject({
@@ -78,6 +80,7 @@ describe("GET /api/game/[id]", () => {
       status: "IN_PROGRESS",
       playerIndex: 0,
       canFallbackConcede: true,
+      startedAt: "2026-12-07T07:00:00.000Z",
     });
   });
 
@@ -91,6 +94,7 @@ describe("GET /api/game/[id]", () => {
       winReason: "Game ended",
       player1Id: "player-1",
       player2Id: "player-2",
+      startedAt: new Date("2026-12-07T07:00:00.000Z"),
     });
 
     const res = await GET(
@@ -117,6 +121,7 @@ describe("GET /api/game/[id]", () => {
       winReason: null,
       player1Id: "user-2",
       player2Id: "user-1",
+      startedAt: new Date("2026-12-07T07:00:00.000Z"),
     });
 
     const res = await GET(
@@ -142,6 +147,7 @@ describe("GET /api/game/[id]", () => {
         winReason: status === "FINISHED" ? "Game ended" : null,
         player1Id: "player-1",
         player2Id: "player-2",
+        startedAt: new Date("2026-12-07T07:00:00.000Z"),
       });
 
       const res = await GET(
