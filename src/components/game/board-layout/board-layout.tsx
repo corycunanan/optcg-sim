@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type {
   ActiveEffect,
   ActiveProhibition,
@@ -83,6 +83,11 @@ import { useBoardModalRouting } from "./use-board-modal-routing";
 import { useRedistributionState } from "./use-redistribution-state";
 import { mergeDonCountAdjustments } from "./don-count-adjustments";
 import { BoardEffectModal } from "../effect-modal/board-effect-modal";
+import { WaitingEffectModal } from "../effect-modal/waiting-effect-modal";
+import {
+  waitingPromptKey,
+  type WaitingPromptView,
+} from "@/lib/game/waiting-prompt";
 import { usesEffectModal } from "@/lib/game/effect-modal";
 
 // Transient pulse hooks intentionally produce no pulses under reduced motion,
@@ -120,6 +125,9 @@ export interface BoardLayoutProps {
   actionRejection?: ActionRejection | null;
   acceptedUpdate?: AcceptedGameUpdate | null;
   promptRespondingPlayer?: 0 | 1 | null;
+  /** The waiting player's view of the opponent's prompt, as the worker sent
+   * it (Prompt Spec §10, OPT-1076). Absent for the responding player. */
+  waitingPrompt?: WaitingPromptView | null;
   /** Suppresses board-driven user input. Default `"full"` (production game).
    *  `"spectator"` is fully read-only. `"responseOnly"` is sandbox-only and
    *  leaves prompt responses usable while suppressing ordinary board input. */
@@ -173,6 +181,7 @@ function BoardLayoutInner({
   actionRejection = null,
   acceptedUpdate = null,
   promptRespondingPlayer = null,
+  waitingPrompt = null,
   onAction,
   onLeave,
   matchClosed,
@@ -232,6 +241,21 @@ function BoardLayoutInner({
     (usesEffectModal(boardPrompt) || modalRouting.targetSelectionActive)
       ? boardPrompt
       : null;
+  // While the opponent answers a prompt, the waiting player gets the same
+  // modal read-only (§10). Only the worker's waiting view drives it.
+  const waitingView =
+    interactiveBoardOverlaysEnabled &&
+    !effectModalPrompt &&
+    waitingPrompt &&
+    waitingPrompt.respondingPlayer !== myIndex
+      ? waitingPrompt
+      : null;
+  const waitingKey = waitingView ? waitingPromptKey(waitingView) : null;
+  const [hiddenWaitingKey, setHiddenWaitingKey] = useState<string | null>(
+    null
+  );
+  const waitingHidden = waitingKey !== null && hiddenWaitingKey === waitingKey;
+  const effectModalOpen = !!effectModalPrompt || !!waitingView;
   const targetPick = modalRouting.targetSelection.model
     ? {
         selectedCount: modalRouting.targetSelection.model.selectedCount,
@@ -517,10 +541,10 @@ function BoardLayoutInner({
       <div
         className={cn(
           "pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center transition-opacity duration-200 ease-out",
-          effectModalPrompt && "opacity-0",
+          effectModalOpen && "opacity-0",
         )}
         data-testid="opponent-hand-strip"
-        data-hidden={effectModalPrompt ? "true" : "false"}
+        data-hidden={effectModalOpen ? "true" : "false"}
       >
         <div
           className="relative flex items-end justify-center"
@@ -735,7 +759,7 @@ function BoardLayoutInner({
       {interactiveBoardOverlaysEnabled && (
         <>
           {/* ── Effect modal (top center, Prompt Spec §2) ──────────────── */}
-          {effectModalPrompt && (
+          {effectModalOpen && (
             <div
               className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
               style={{ top: boardTop }}
@@ -752,22 +776,37 @@ function BoardLayoutInner({
                     transform: "translateX(-50%)",
                   }}
                 >
-                  <BoardEffectModal
-                    key={activePromptId ?? effectModalPrompt.promptType}
-                    prompt={effectModalPrompt}
-                    cardDb={cardDb}
-                    myIndex={myIndex}
-                    me={me}
-                    opp={opp}
-                    onAction={dispatchBoardAction}
-                    pick={targetPick}
-                    hidden={modalRouting.isPromptHidden}
-                    onToggleHidden={
-                      modalRouting.isPromptHidden
-                        ? modalRouting.showPrompt
-                        : modalRouting.hidePrompt
-                    }
-                  />
+                  {effectModalPrompt ? (
+                    <BoardEffectModal
+                      key={activePromptId ?? effectModalPrompt.promptType}
+                      prompt={effectModalPrompt}
+                      cardDb={cardDb}
+                      myIndex={myIndex}
+                      me={me}
+                      opp={opp}
+                      onAction={dispatchBoardAction}
+                      pick={targetPick}
+                      hidden={modalRouting.isPromptHidden}
+                      onToggleHidden={
+                        modalRouting.isPromptHidden
+                          ? modalRouting.showPrompt
+                          : modalRouting.hidePrompt
+                      }
+                    />
+                  ) : waitingView ? (
+                    <WaitingEffectModal
+                      key={waitingKey ?? undefined}
+                      view={waitingView}
+                      cardDb={cardDb}
+                      myIndex={myIndex}
+                      me={me}
+                      opp={opp}
+                      hidden={waitingHidden}
+                      onToggleHidden={() =>
+                        setHiddenWaitingKey(waitingHidden ? null : waitingKey)
+                      }
+                    />
+                  ) : null}
                 </div>
               </div>
             </div>

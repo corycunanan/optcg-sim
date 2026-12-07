@@ -16,6 +16,7 @@ import type {
   PromptOptions,
   TurnState,
 } from "@shared/game-types";
+import type { WaitingPromptView } from "@/lib/game/waiting-prompt";
 
 export type ScenarioCategory =
   | "playground"
@@ -103,4 +104,6 @@ export interface Scenario {
   };
   /** Optional public prompt owner for waiting-player presentation scenarios. */
   promptRespondingPlayer?: 0 | 1 | null;
+  /** The worker's waiting view for the non-responding player (§10). */
+  waitingPrompt?: WaitingPromptView | null;
 }

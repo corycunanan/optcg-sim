@@ -1,5 +1,6 @@
 "use client";
 
+import type { WaitingPromptView } from "@/lib/game/waiting-prompt";
 import type {
   ActiveEffect,
   ActiveProhibition,
@@ -41,6 +42,8 @@ export interface BoardState {
   actionRejection?: ActionRejection | null;
   acceptedUpdate?: AcceptedGameUpdate | null;
   promptRespondingPlayer?: 0 | 1 | null;
+  /** The waiting player's view of the opponent's prompt (§10, OPT-1076). */
+  waitingPrompt?: WaitingPromptView | null;
   interactionMode?: InteractionMode;
 }
 

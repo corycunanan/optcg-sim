@@ -44,6 +44,10 @@ import { playEventTransformScenario } from "./playground/play-event-transform";
 import { arrangeTopFourScenario } from "./prompts/arrange-top-4";
 import { donIdentityFixedScenario, donIdentityVariableScenario, donIdentityLongLabelsScenario, donIdentityDuplicateHostsScenario, donIdentityDuplicateFallbackScenario } from "./prompts/don-identity-return";
 import { optionalEffectScenario } from "./prompts/optional-effect";
+import {
+  waitingLifeTriggerScenario,
+  waitingOpponentEffectScenario,
+} from "./prompts/waiting-prompt";
 import { playerChoiceThreeOptionsScenario } from "./prompts/player-choice-3-options";
 import { revealTriggerScenario } from "./prompts/reveal-trigger";
 import { selectTargetScenario } from "./prompts/select-target";
@@ -94,6 +98,8 @@ export const scenarios: Scenario[] = [
   donIdentityDuplicateHostsScenario,
   donIdentityDuplicateFallbackScenario,
   optionalEffectScenario,
+  waitingOpponentEffectScenario,
+  waitingLifeTriggerScenario,
   revealTriggerScenario,
 ];
 
