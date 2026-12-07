@@ -376,10 +376,13 @@ export function payCostsWithSelection(
 
     // OPT-371: PLACE_FROM_TRASH_TO_DECK — the player chooses WHICH trash
     // cards go back, and for multi-card costs also their ORDER ("in any
-    // order"). Selection is skipped when the trash offers no choice, and
-    // ordering is skipped when the block shuffles the deck afterward
+    // order"). Ordering is skipped when the block shuffles the deck afterward
     // (e.g. OP05-080) or for a single card.
-    let autoPayTrashToDeck = false;
+    //
+    // OPT-1079 (PROMPT-SPEC §9): a cost is never auto-paid, even when exactly
+    // N of N candidates exist — the player still stages and confirms the
+    // payment. A forced selection therefore falls through to the cost prompt
+    // below with countMin === countMax === the whole candidate pool.
     if (cost.type === "PLACE_FROM_TRASH_TO_DECK") {
       const amount = resolveAmount(cost);
       const validTargets = computeCostTargets(nextState, cost, controller, cardDb, sourceCardInstanceId);
@@ -463,10 +466,9 @@ export function payCostsWithSelection(
             cost.position === "TOP" ? "TOP" : "BOTTOM",
           ));
       }
-      // No choice and order is moot — pay automatically below.
-      autoPayTrashToDeck = !needsSelection;
-      // needsSelection → generic SELECT_TARGET prompt below; the arrange
-      // step (if any) is chained by the resume handler after selection.
+      // Otherwise the generic cost prompt below stages the selection — the
+      // whole pool when it is forced — and the arrange step (if any) is
+      // chained by the resume handler after the player confirms.
     }
 
     // OPT-431/OPT-430: PLACE_SELF_AND_TRASH_TO_DECK — "place this Character
@@ -580,7 +582,7 @@ export function payCostsWithSelection(
     const nativeDonSelection = hasNativeCostSemantics(nextState) &&
       (cost.type === "DON_MINUS" || cost.type === "VARIABLE_DON_RETURN") &&
       !(typeof cost.amount === "number" && cost.amount <= 0);
-    if (!autoPayTrashToDeck && (costNeedsPlayerSelection(cost) || nativeDonSelection)) {
+    if (costNeedsPlayerSelection(cost) || nativeDonSelection) {
       // Special handling for life costs with TOP_OR_BOTTOM — use PLAYER_CHOICE
       if ((cost.type === "LIFE_TO_HAND" || cost.type === "TRASH_FROM_LIFE") &&
           cost.position === "TOP_OR_BOTTOM") {
@@ -644,9 +646,13 @@ export function payCostsWithSelection(
       const donPlan = nativeDonSelection ? buildDonIdentityPlans(nextState, controller, validTargets, amount,
         cost.type === "VARIABLE_DON_RETURN" && cost.amount === undefined ? validTargets.length : amount, cardDb) : null;
       const donChoices = donPlan?.choices ?? [];
+      // OPT-1079 (PROMPT-SPEC §9) audit, kept: a proven single DON!! plan is a
+      // resource payment, not a pick between candidate cards — the DON!! in the
+      // cost area are interchangeable, so there is no staging for the player to
+      // confirm. Prompting here would put a Confirm in front of every DON!!
+      // spend in the game. "Never auto-pay a cost" governs cost picks, which
+      // the branch below always prompts, even at exactly N of N candidates.
       if (donChoices.length === 1) {
-        // The grouped planner proved a single semantic payment. Execute that
-        // exact plan; equivalent donor multiplicity alone is not a choice.
         const beforePayment = nextState;
         const ids = decodeDonReturnIds(donChoices[0].id)!;
         const applied = applyCostSelection(nextState, cost, ids, controller, cardDb, sourceCardInstanceId);

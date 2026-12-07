@@ -52,16 +52,25 @@ const cost = (amount: number, extra: Partial<SimpleCost> = {}): Cost =>
   ({ type: "PLACE_FROM_TRASH_TO_DECK", amount, ...extra }) as Cost;
 
 describe("OPT-372: position TOP", () => {
-  it("auto-pay places the card on top of the deck", () => {
+  // OPT-1079 (PROMPT-SPEC §9): the forced single candidate is confirmed, not
+  // auto-paid; the fixed TOP position still asks for no arrangement.
+  it("a confirmed forced payment places the card on top of the deck", () => {
     const cardDb = createTestCardDb();
     const state = withTrash(createBattleReadyState(cardDb), [trashCard(CARDS.VANILLA.id, "a")]);
 
     const block = makeBlock([cost(1, { position: "TOP" })]);
     const result = payCostsWithSelection(state, block.costs!, 0, 0, cardDb, SOURCE_CHAR_ID, block, resolverExecutionServices);
 
-    expect(result.pendingPrompt).toBeUndefined();
     expect(result.cannotPay).toBeFalsy();
-    expect(result.state.players[0].deck[0].instanceId).not.toBe("trash-a");
+    expect(result.pendingPrompt?.options.promptType).toBe("SELECT_TARGET");
+
+    const done = resumeFromStack(
+      result.state,
+      { type: "SELECT_TARGET", selectedInstanceIds: ["trash-a"] },
+      cardDb,
+    );
+    expect(done.pendingPrompt).toBeUndefined();
+    expect(done.state.players[0].deck[0].instanceId).not.toBe("trash-a");
   });
 
   it("select → arrange places the arranged order at the top (deck[0] = first arranged)", () => {
@@ -181,10 +190,18 @@ describe("OPT-372: position TOP_OR_BOTTOM prompts the player first", () => {
     const first = payCostsWithSelection(state, block.costs!, 0, 0, cardDb, SOURCE_CHAR_ID, block, resolverExecutionServices);
     expect(first.pendingPrompt?.options.promptType).toBe("PLAYER_CHOICE");
 
-    // Choose Bottom (id "1") — amount 1 + trash 1 → auto-pays, no more prompts.
-    const done = resumeFromStack(
+    // Choose Bottom (id "1"). amount 1 + trash 1 leaves no card to choose,
+    // but OPT-1079 still has the player confirm the payment itself.
+    const afterPosition = resumeFromStack(
       first.state,
       { type: "PLAYER_CHOICE", choiceId: "1" },
+      cardDb,
+    );
+    expect(afterPosition.pendingPrompt?.options.promptType).toBe("SELECT_TARGET");
+
+    const done = resumeFromStack(
+      afterPosition.state,
+      { type: "SELECT_TARGET", selectedInstanceIds: ["trash-a"] },
       cardDb,
     );
     expect(done.pendingPrompt).toBeUndefined();

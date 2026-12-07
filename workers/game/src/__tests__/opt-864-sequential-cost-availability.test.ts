@@ -184,6 +184,13 @@ describe("OPT-864 an earlier cost enables a later one (rule 8-3-1-1)", () => {
     r.act({ type: "ACTIVATE_EFFECT", cardInstanceId: source.instanceId, effectId: ENABLED_ACTIVATE.id });
     expect(r.promptType()).toBe("SELECT_TARGET");
     r.select([handCard.instanceId]);
+    // OPT-1079: the second cost's only candidate is the card the first cost
+    // just trashed, and a cost is never auto-paid — the player confirms it.
+    expect(r.promptType()).toBe("SELECT_TARGET");
+    const prompt = r.state.pendingPrompt!.options;
+    if (prompt.promptType !== "SELECT_TARGET") throw new Error("expected a cost pick");
+    expect(prompt.validTargets).toHaveLength(1);
+    r.select([prompt.validTargets[0]]);
     // The trashed card went to the deck bottom; DRAW 1 then resolved.
     expect(r.state.pendingPrompt).toBeNull();
     expect(r.state.players[P0].trash).toEqual([]);
