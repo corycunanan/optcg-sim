@@ -798,6 +798,12 @@ export interface GameState {
    * prohibitions. Absent on stored state and on older saves.
    */
   boardEffects?: BoardEffectSummary[];
+  /**
+   * Transport-only (OPT-1076): what the waiting player may see of the prompt
+   * the other player is answering. Set only on the non-responding player's
+   * snapshot, by `visibleStateForPlayer`; the engine never writes it.
+   */
+  waitingPrompt?: WaitingPromptView | null;
 }
 
 // ─── Board effect summaries (OPT-1074) ────────────────────────────────────────
@@ -863,12 +869,14 @@ export interface BoardEffectDuration {
 }
 
 /** Origin label of the card an effect came from, per Prompt Spec §5. */
-export type BoardEffectOriginLabel =
+export type EffectOriginLabel =
   | "Leader effect"
   | "Character effect"
   | "Stage effect"
   | "Event effect"
   | "Effect";
+
+export type BoardEffectOriginLabel = EffectOriginLabel;
 
 /**
  * The card an effect came from. `cardId` is null when that card sits in a
@@ -1159,4 +1167,44 @@ export interface EffectSourceIdentity {
   instanceId: string;
   cardId: string;
   cardType: "Leader" | "Character" | "Event" | "Stage";
+}
+
+// ─── Waiting player's view of a prompt (OPT-1076) ─────────────────────────────
+
+/**
+ * How much the waiting player is told, per Prompt Spec §10.
+ *
+ * - EFFECT: an effect of a card on the field or a played Event. The source
+ *   card, its printed effect text and its origin label come with it.
+ * - LIFE_TRIGGER: an Activate-or-add-to-hand decision. Nothing else travels:
+ *   a declined Trigger goes to hand unrevealed (rule 10-1-5-2).
+ * - BATTLE: the Block or Counter Step. The battle itself is already in both
+ *   views; no source card and no selection.
+ * - DECISION: a decision with no source the waiting player may see (a pregame
+ *   decision, or an effect whose source card they cannot see).
+ */
+export type WaitingPromptKind = "EFFECT" | "LIFE_TRIGGER" | "BATTLE" | "DECISION";
+
+export interface WaitingPromptSource {
+  instanceId: string;
+  cardId: string;
+  originLabel: EffectOriginLabel;
+  /** The player whose card it is; the client words the label from their seat. */
+  controller: 0 | 1;
+}
+
+/**
+ * The redacted prompt view the waiting player's modal renders (OPT-1076).
+ * It never carries card faces from a hidden zone, a valid-target list, or any
+ * part of a selection in progress.
+ */
+export interface WaitingPromptView {
+  respondingPlayer: 0 | 1;
+  kind: WaitingPromptKind;
+  /** Present only on EFFECT, and only for a card in a public zone. */
+  source?: WaitingPromptSource;
+  /** The source card's printed effect text, where it has one. */
+  effectText?: string;
+  /** How many face-down cards the pick lays out, when it picks from a hidden zone. */
+  faceDownCount?: number;
 }
