@@ -91,10 +91,22 @@ function GivenDonGroup({
   children: React.ReactNode;
 }) {
   const reducedMotion = !!useReducedMotion();
+  // DON!! still flying in keep their place, drawn empty, so the flight
+  // lands in it (OPT-1069); DON!! still on their way out stay as stand-ins.
   const shown = displayedGivenDon(
     card.instanceId,
     card.attachedDon,
-    donAdjust,
+    Math.max(0, donAdjust ?? 0),
+  );
+  const arriving = Math.min(shown.length, Math.max(0, -(donAdjust ?? 0)));
+  const hiddenIds = React.useMemo(
+    () =>
+      arriving > 0
+        ? new Set(shown.slice(shown.length - arriving).map((d) => d.instanceId))
+        : undefined,
+    // `shown` is rebuilt each render; its ids are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [arriving, shown.map((d) => d.instanceId).join(",")],
   );
   const preview = Array.from({ length: previewCount }, (_, i) => ({
     instanceId: `${card.instanceId}:preview-don:${i}`,
@@ -123,6 +135,8 @@ function GivenDonGroup({
         onToggle={onToggle}
         previewCount={previewCount}
         dragHostId={draggable ? card.instanceId : undefined}
+        hostId={card.instanceId}
+        hiddenIds={hiddenIds}
       />
       {children}
     </motion.div>

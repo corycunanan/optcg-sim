@@ -40,6 +40,8 @@ export const GivenDonStack = React.memo(function GivenDonStack({
   onToggle,
   previewCount = 0,
   dragHostId,
+  hostId,
+  hiddenIds,
 }: {
   /** The DON!! shown, in order. */
   don: readonly DonInstance[];
@@ -57,6 +59,11 @@ export const GivenDonStack = React.memo(function GivenDonStack({
   /** Set when each DON!! can be dragged onto a recipient (OPT-1107): the
    * card they sit under. */
   dragHostId?: string;
+  /** The card the DON!! sit under: DON!! flights find their place by it. */
+  hostId?: string;
+  /** DON!! still flying in (OPT-1069): their place is kept, empty, so the
+   * flight lands exactly there and the card is never seen twice. */
+  hiddenIds?: ReadonlySet<string>;
 }) {
   const reducedMotion = useReducedMotion();
   // The held DON!! leaves its place: the one under the pointer is the card
@@ -72,7 +79,9 @@ export const GivenDonStack = React.memo(function GivenDonStack({
 
   const layout = givenDonLayout(count);
   const picking = don.some((d) => selectionById?.has(d.instanceId));
-  const label = givenDonLabel(count, hostName);
+  // DON!! still in flight are not counted until they land.
+  const landed = count - (hiddenIds?.size ?? 0);
+  const label = givenDonLabel(landed, hostName);
   // The count stays upright on screen whatever the group's rotation.
   const countBox = {
     left: layout.peek.left + layout.peek.width / 2,
@@ -83,7 +92,9 @@ export const GivenDonStack = React.memo(function GivenDonStack({
     <motion.div
       aria-hidden={picking ? undefined : true}
       data-given-don-stack=""
-      data-given-don-count={count}
+      data-given-don-count={landed}
+      data-given-don-host={hostId}
+      data-given-don-rotation={rotation}
       className="pointer-events-none absolute left-1/2 top-1/2 z-0 size-0"
       initial={false}
       animate={{ rotate: rotation }}
@@ -96,12 +107,17 @@ export const GivenDonStack = React.memo(function GivenDonStack({
           <div
             key={d.instanceId}
             data-given-don-id={d.instanceId}
+            data-given-don-index={i}
             data-given-don-preview={i >= count - previewCount ? "" : undefined}
             className={cn(
-              "absolute transition-opacity duration-150",
+              // Only a pick dims smoothly: a DON!! landing from a flight
+              // shows in the same frame the flight ends (OPT-1069).
+              "absolute",
+              selection && "transition-opacity duration-150",
               selection?.disabledReason && "opacity-30 saturate-30",
               i >= count - previewCount && "opacity-60",
-              d.instanceId === heldDonId && "opacity-0",
+              (d.instanceId === heldDonId || hiddenIds?.has(d.instanceId)) &&
+                "opacity-0",
             )}
             style={{
               left: box.left,
@@ -173,6 +189,7 @@ export const GivenDonStack = React.memo(function GivenDonStack({
         </TooltipContent>
       </TooltipRoot>
 
+      {landed > 0 && (
       <motion.div
         aria-hidden
         data-given-don-count-label=""
@@ -182,8 +199,9 @@ export const GivenDonStack = React.memo(function GivenDonStack({
         animate={{ rotate: -rotation }}
         transition={reducedMotion ? { duration: 0 } : rotateTransition}
       >
-        ×{count}
+        ×{landed}
       </motion.div>
+      )}
     </motion.div>
   );
 });

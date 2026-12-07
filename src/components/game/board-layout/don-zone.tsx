@@ -109,13 +109,18 @@ export function donFanSteps({
 const ENTRY_INITIAL = { scale: 0.9, opacity: 0, y: 4 } as const;
 const ENTRY_ANIMATE = { scale: 1, opacity: 1, y: 0 } as const;
 
+/** Shows or hides a token at once: a landing DON!! never cross-fades with
+ *  its flight. */
+const INSTANT_OPACITY = { opacity: { duration: 0 } } as const;
+
 function entryTransition(index: number) {
   return { ...cardEntry, delay: index * DON_ENTRY_STAGGER_SECONDS };
 }
 
 /** Mount motion for one token. A token whose DON!! is still flying in from
  *  the DON!! deck (OPT-1057) stays invisible in its slot until the flight
- *  lands, then shows under the fading ghost; it skips the entry pop, which
+ *  lands, then shows in the same frame the flight leaves, with no fade, so
+ *  one DON!! is seen the whole way (OPT-1069); it skips the entry pop, which
  *  only plays for DON!! that arrive without a flight. */
 function tokenMotion({
   entering,
@@ -138,7 +143,7 @@ function tokenMotion({
   return {
     initial: entering ? ENTRY_INITIAL : (false as const),
     animate: { ...ENTRY_ANIMATE, opacity },
-    transition: entering ? entryTransition(entryIndex) : undefined,
+    transition: entering ? entryTransition(entryIndex) : INSTANT_OPACITY,
   };
 }
 
