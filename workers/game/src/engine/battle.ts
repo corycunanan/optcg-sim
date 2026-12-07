@@ -348,6 +348,32 @@ export function executeUseCounter(
   // Add counter power to battle context. getEffectivePower reads it from the
   // battle (value layer 4), so record it first and then re-read the target.
   const battle = nextState.turn.battle!;
+  if (counterTargetInstanceId && counterTargetInstanceId !== battle.targetInstanceId) {
+    // OPT-1110: rules §7-1-3-1-1 lets a Counter raise any of the defender's
+    // Leader or Character cards for the battle. Power on a card that is not
+    // the battle target goes on counterPowerByInstance; the target's power
+    // (and defenderPower) is unchanged.
+    const byInstance = battle.counterPowerByInstance ?? {};
+    nextState = {
+      ...nextState,
+      turn: {
+        ...nextState.turn,
+        battle: {
+          ...battle,
+          counterPowerByInstance: {
+            ...byInstance,
+            [counterTargetInstanceId]: (byInstance[counterTargetInstanceId] ?? 0) + counterValue,
+          },
+        },
+      },
+    };
+    events.push({
+      type: "COUNTER_USED",
+      playerIndex: inactiveIdx,
+      payload: { cardId: cardData.id, counterValue, counterTargetInstanceId },
+    });
+    return { state: nextState, events };
+  }
   const targetFound = findCardInState(nextState, battle.targetInstanceId);
   if (targetFound) {
     const targetData = cardDb.get(targetFound.card.cardId);
