@@ -8,7 +8,7 @@ Where another document disagrees with this one, this one wins. See "What this re
 
 ## 1. Principles
 
-1. **One place for prompts.** Every prompt is answered through the effect modal at the top center of the board. The left column holds only the event log. There is no left prompt panel. The only centered dialogs are the two interruption dialogs (§2).
+1. **One place for prompts.** Every prompt is answered through the effect modal at the top center of the board. The left side of the screen holds no prompts: it has the event log with chat and the buff and debuff diamonds ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md)). There is no left prompt panel. The only centered dialogs are the two interruption dialogs (§2).
 2. **Cards are picked where they sit.** Cards in a visible zone (Leader, Characters, Stage, DON!!, own hand) are picked on the board. Cards in a hidden zone (deck, Life, trash, the opponent's hand) are laid out in the board center for the pick. The modal never contains the cards being picked.
 3. **Nothing is spent by accident.** See the commit rule (§3).
 4. **Nothing is leaked.** A prompt, a skip or a waiting view never tells the other player something the rules keep secret (§10).
@@ -18,10 +18,10 @@ Where another document disagrees with this one, this one wins. See "What this re
 ## 2. The modal shell
 
 - **Frame.** All sizes in this document and in new design work use the board's 1920 × 1080 design frame (`ScaledBoard`). The modal is part of the scaled board, so it scales with it and follows the inside-board floor: `text-base` (16px) for labels, `text-lg` (18px) for body text, `ring-4` focus (`BRANDING-GUIDELINES.md` §13).
-- **Position.** Top center of the board, where the opponent's hand strip sits. The strip is hidden while a prompt is open. The modal ends above the opponent's back row, so it never covers a pickable card. It grows taller only when effect text runs long.
+- **Position.** Top center of the board, just under the navbar, where the opponent's hand strip sits ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §1). The strip is hidden while a prompt is open. The modal ends above the opponent's back row, so it never covers a pickable card. It grows taller only when effect text runs long.
 - **Canvas values.** The design canvases were drawn on a 1440-wide frame (modal 780 × 140, top 32). Multiply canvas values by 4/3 for this frame (about 1040 × 187, top 43) and check them against the live layout when building.
 - **Turn bar.** There is no top banner. Whose turn it is, the phase and the turn number sit in the full-width middle strip: whose-turn switch on the left, phase in the center, turn number on the right (Cory, 2026-12-03; OPT-1070).
-- **Opponent's hand count.** Not shown while the modal is open. Persistent Life, deck, trash and hand counts beside the board are planned separately.
+- **Opponent's hand count.** The hand strip is hidden while the modal is open; the count stays readable in the match stats corner ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §8).
 
 **Reset.** On prompts that stage a selection, the Reset button (§4) sits under the Hide button, outside the modal, with a reset icon.
 
@@ -248,7 +248,7 @@ The waiting modal has a red top border. Selections, drags and staged picks are n
 
 - A turn or prompt timer.
 - An animation speed setting.
-- Persistent Life, deck, trash and hand counts beside the board.
+- The board itself: scale, spacing, Life and DON!! deck layout, match stats, buff and debuff diamonds, and the event log with chat. See the [Board Layout Spec](./BOARD-LAYOUT-SPEC.md).
 - The pregame overlay.
 - The event log's own refresh (no emojis, effect and keyword chips, card names that open the card tooltip). It is still wanted and will get its own ticket.
 
