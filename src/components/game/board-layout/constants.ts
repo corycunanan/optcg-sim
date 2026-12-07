@@ -27,10 +27,33 @@ export const BOARD_CARD_W = 80;
 export const BOARD_CARD_H = SQUARE;
 export const CARD_OFFSET_X = (SQUARE - BOARD_CARD_W) / 2;
 
-/** How far Life cards may peek out under the top Life card (OPT-1057): the
- *  DON!! deck sits one row gap below Life, so the stack stays a few px clear
- *  of it. */
-export const DON_DECK_CLEARANCE = ROW_GAP - 4;
+/* ─── Life and DON!! deck column (OPT-1085, BOARD-LAYOUT-SPEC §4) ──── */
+
+/** Life cards lie sideways: a field card turned a quarter (112 × 80). */
+export const LIFE_CARD_W = BOARD_CARD_H;
+export const LIFE_CARD_H = BOARD_CARD_W;
+/** How far the Life cascade may reach past the top Life card, in total. */
+export const LIFE_CASCADE_MAX = 60;
+/** The most one Life card peeks past the one above it. */
+export const LIFE_STRIP_MAX = 30;
+/** The whole Life column: the top card plus the cascade behind it. */
+export const LIFE_COLUMN_H = LIFE_CARD_H + LIFE_CASCADE_MAX;
+/** DON!! deck backs: small portrait cards fanned across the column. */
+export const DON_DECK_CARD_W = 60;
+export const DON_DECK_CARD_H = 84;
+/** Space between the Life column and the DON!! deck fan. */
+export const LIFE_DON_DECK_GAP = FIELD_H - LIFE_COLUMN_H - DON_DECK_CARD_H;
+
+/** Strip each Life card shows past the one above it: `min(30, 60/(n-1))`. */
+export function lifeStrip(count: number): number {
+  return count > 1 ? Math.min(LIFE_STRIP_MAX, LIFE_CASCADE_MAX / (count - 1)) : 0;
+}
+
+/** Horizontal step between DON!! deck backs so the fan always spans the Life
+ *  column (`52/(n-1)`); a single card has no step and sits centered. */
+export function donDeckFanStep(count: number): number {
+  return count > 1 ? (SQUARE - DON_DECK_CARD_W) / (count - 1) : 0;
+}
 
 /** DON!! art used when a player has no DON!! art selected. */
 export const DEFAULT_DON_IMG = "/images/DON/zoro.jpg";
