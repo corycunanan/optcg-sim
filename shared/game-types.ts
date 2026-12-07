@@ -1079,6 +1079,12 @@ export interface SelectTargetPrompt {
   blindSelection?: boolean;
   aggregateConstraint?: { property: "power" | "cost"; operator: "<=" | ">=" | "=="; value: number };
   uniquenessConstraint?: { field: "name" | "color" };
+  /**
+   * OPT-1107: the pick chooses who receives DON!! — how many each recipient
+   * gets and in which state they arrive, so the client can offer dragging
+   * DON!! onto a recipient. Derived when the prompt is sent; never stored.
+   */
+  giveDon?: { amount: number; donState: "ACTIVE" | "RESTED" };
   namedDistribution?: { names: string[] };
   dualTargets?: {
     slots: Array<{
