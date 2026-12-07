@@ -5,7 +5,9 @@ import {
   counterAction,
   counterEventTargetsOwnCard,
   counterNeedsTarget,
+  counterTakesTarget,
   counterUsability,
+  ownCounterTargets,
 } from "./counter-step";
 
 const event = (effectText: string, cost = 1) =>
@@ -106,5 +108,62 @@ describe("answersCounterEventPick", () => {
     expect(answersCounterEventPick(pick({ sourceCard: { cardId: "OTHER", instanceId: "o" } }), pending)).toBe(false);
     expect(answersCounterEventPick(pick(), null)).toBe(false);
     expect(answersCounterEventPick(null, pending)).toBe(false);
+  });
+});
+
+describe("counterTakesTarget (Leader-only and Character-only Counter Events)", () => {
+  // OP10-019's printed wording.
+  const LEADER_ONLY = event(
+    "[Counter] Up to 1 of your Leader gains +3000 power during this battle.",
+  );
+  const CHARACTER_ONLY = event(
+    "[Counter] Up to 1 of your Character cards gains +2000 power during this battle.",
+  );
+
+  it("lets a Character Counter go to any of your cards", () => {
+    expect(counterTakesTarget(character(1000), "leader")).toBe(true);
+    expect(counterTakesTarget(character(1000), "character")).toBe(true);
+  });
+
+  it("limits a Counter Event to the kind its text names", () => {
+    expect(counterTakesTarget(BUFF, "leader")).toBe(true);
+    expect(counterTakesTarget(BUFF, "character")).toBe(true);
+    expect(counterTakesTarget(LEADER_ONLY, "leader")).toBe(true);
+    expect(counterTakesTarget(LEADER_ONLY, "character")).toBe(false);
+    expect(counterTakesTarget(CHARACTER_ONLY, "leader")).toBe(false);
+    expect(counterTakesTarget(CHARACTER_ONLY, "character")).toBe(true);
+    expect(counterTakesTarget(KO, "leader")).toBe(false);
+  });
+
+  it("reads the short \"Leader or Characters gains\" wording after a cost or a condition", () => {
+    const afterCost = event(
+      "[Counter] You may trash 1 card from your hand: Up to 1 of your Leader or Characters gains +3000 power during this battle.",
+    );
+    const afterIf = event(
+      "[Counter] If you have 4 or more Events in your trash, up to 1 of your Leader gains +4000 power during this battle.",
+    );
+    expect(counterTakesTarget(afterCost, "character")).toBe(true);
+    expect(counterTakesTarget(afterIf, "leader")).toBe(true);
+    expect(counterTakesTarget(afterIf, "character")).toBe(false);
+  });
+
+  it("does not read a second own-side pick after Then as the drop target", () => {
+    const twoPicks = event(
+      "[Counter] Give up to 1 of your opponent's Characters −3000 power during this turn. Then, up to 1 of your Characters gains +3000 power during this turn.",
+    );
+    expect(counterEventTargetsOwnCard(twoPicks)).toBe(false);
+  });
+
+  it("offers only the Leader for a Leader-only Event", () => {
+    const me = {
+      leader: inst("L"),
+      characters: [inst("C1"), null, inst("C2")],
+    } as never;
+    expect(ownCounterTargets(me, LEADER_ONLY).map((c) => c.instanceId)).toEqual(["L"]);
+    expect(ownCounterTargets(me, CHARACTER_ONLY).map((c) => c.instanceId)).toEqual([
+      "C1",
+      "C2",
+    ]);
+    expect(ownCounterTargets(me).map((c) => c.instanceId)).toEqual(["L", "C1", "C2"]);
   });
 });
