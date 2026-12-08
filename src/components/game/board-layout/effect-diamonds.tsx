@@ -282,7 +282,11 @@ function EffectDiamond({
         reducedMotion ? effectDiamondIn.initialReduced : effectDiamondIn.initial
       }
       animate={effectDiamondIn.animate}
-      transition={effectDiamondIn.transition}
+      transition={
+        reducedMotion
+          ? effectDiamondIn.transitionReduced
+          : effectDiamondIn.transition
+      }
     >
       <TooltipRoot delayDuration={150} open={open} onOpenChange={setOpen}>
         <TooltipTrigger asChild {...hold}>

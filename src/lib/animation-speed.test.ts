@@ -61,7 +61,7 @@ describe("animation speed (OPT-1126)", () => {
 
   it("keeps hover feedback and reduced-motion fallbacks at 1×", () => {
     setAnimationSpeed(2);
-    expect(promptModalMotion.reduced.transition.duration).toBe(0.15);
+    expect(promptModalMotion.reduced.transition.duration).toBe(0.1);
     expect(cardHover.transition.duration).toBe(0.15);
     expect(handCardHover.transition.duration).toBe(0.15);
   });

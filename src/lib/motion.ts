@@ -83,7 +83,7 @@ const promptModalBase = {
     initial: { opacity: 0, y: 0 },
     animate: { opacity: 1, y: 0 },
     exit: { opacity: 0, y: 0 },
-    transition: { duration: 0.15, ease: "easeOut" as const },
+    transition: { duration: 0.1, ease: "easeOut" as const },
   },
 } as const;
 
@@ -366,16 +366,17 @@ const boardBase = {
       ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number],
     },
     /** A new event log line (OPT-1132, prototype `logIn`): fades in and
-     *  rises 6px over 260ms. Reduced motion keeps only the fade. */
+     *  rises 6px over 260ms. Reduced motion keeps only a 100ms fade. */
     logLineIn: {
       initial: { opacity: 0, y: 6 },
       initialReduced: { opacity: 0 },
       animate: { opacity: 1, y: 0 },
       transition: { duration: 0.26, ease: "easeOut" as const },
+      transitionReduced: { duration: 0.1, ease: "easeOut" as const },
     },
     /** A new effect diamond (OPT-1132, prototype `diaIn`): pops in from
      *  0.2× over 360ms with a slight overshoot. Reduced motion keeps only a
-     *  fade. */
+     *  100ms fade. */
     effectDiamondIn: {
       initial: { opacity: 0, scale: 0.2 },
       initialReduced: { opacity: 0 },
@@ -384,6 +385,7 @@ const boardBase = {
         duration: 0.36,
         ease: [0.2, 1.4, 0.4, 1] as [number, number, number, number],
       },
+      transitionReduced: { duration: 0.1, ease: "easeOut" as const },
     },
     /** Hand card hover: lift + scale on the same short easeOut tween as
      *  the field hover. No spring overshoot, no wiggle. */

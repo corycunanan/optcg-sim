@@ -452,12 +452,11 @@ export function EventLog({
   // Lines already there on the first render (a reload, a spectator joining)
   // appear at once; later lines fade and rise in (OPT-1132).
   const reducedMotion = !!useReducedMotion();
-  const firstKeysRef = useRef<ReadonlySet<string> | null>(null);
-  if (firstKeysRef.current === null) {
-    firstKeysRef.current = new Set(entries.map((entry) => entry.key));
-  }
+  const [firstKeys] = useState<ReadonlySet<string>>(
+    () => new Set(entries.map((entry) => entry.key)),
+  );
   const lineEnter = (key: string) =>
-    firstKeysRef.current?.has(key)
+    firstKeys.has(key)
       ? false
       : reducedMotion
         ? logLineIn.initialReduced
@@ -519,7 +518,11 @@ export function EventLog({
                 key={entry.key}
                 initial={lineEnter(entry.key)}
                 animate={logLineIn.animate}
-                transition={logLineIn.transition}
+                transition={
+                  reducedMotion
+                    ? logLineIn.transitionReduced
+                    : logLineIn.transition
+                }
                 data-chat-line
                 className={cn(
                   "text-gb-text-bright text-base leading-6 break-words",
@@ -541,7 +544,11 @@ export function EventLog({
                 key={entry.key}
                 initial={lineEnter(entry.key)}
                 animate={logLineIn.animate}
-                transition={logLineIn.transition}
+                transition={
+                  reducedMotion
+                    ? logLineIn.transitionReduced
+                    : logLineIn.transition
+                }
                 className={cn(
                   "text-base leading-6 break-words",
                   entry.line.accent ?? "text-gb-text",
