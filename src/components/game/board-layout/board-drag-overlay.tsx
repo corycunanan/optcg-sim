@@ -49,7 +49,8 @@ export function BoardDragOverlay({
 }: BoardDragOverlayProps) {
   const { over } = useDndContext();
   const returnsHome =
-    activeDrag?.type === "active-don" && over?.data.current?.type !== "don-target";
+    (activeDrag?.type === "active-don" || activeDrag?.type === "give-don") &&
+    over?.data.current?.type !== "don-target";
   return (
     <DragOverlay dropAnimation={returnsHome ? DON_RETURN : null}>
       {activeDrag && (
@@ -97,6 +98,12 @@ export function BoardDragOverlay({
             {(activeDrag.type === "active-don" ||
               activeDrag.type === "redistribute-don") && (
               <DonCard donArtUrl={donArtUrl} />
+            )}
+            {activeDrag.type === "give-don" && (
+              <DonCard
+                donArtUrl={donArtUrl}
+                rested={activeDrag.don.state === "RESTED"}
+              />
             )}
             {activeDrag.type === "attacker" && (
               <Card

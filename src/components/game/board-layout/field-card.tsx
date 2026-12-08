@@ -290,10 +290,12 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   });
 
   // A cost-area DON!! may be given to any of the player's cards; a held
-  // given DON!! lights only the recipients its move allows (OPT-1107).
+  // given DON!! lights only the recipients its move allows (OPT-1107), and a
+  // DON!! held for a give pick only that pick's recipients (OPT-1121).
   const acceptsDon =
     activeDragType === "active-don" ||
-    (activeDragType === "redistribute-don" && !!donDropTarget);
+    ((activeDragType === "redistribute-don" || activeDragType === "give-don") &&
+      !!donDropTarget);
 
   const acceptsCounter = !!counterTarget && activeDragType === "hand-card";
   const acceptsEvent = !!eventDropTarget && activeDragType === "hand-card";

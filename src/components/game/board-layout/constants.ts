@@ -97,15 +97,27 @@ export interface RedistributeDonDrag {
   fromCardInstanceId: string;
 }
 
-export type DragPayload = HandCardDrag | ActiveDonDrag | AttackerDrag | RedistributeDonDrag;
+/** A cost-area DON!! held to answer a give-DON!! recipient pick (OPT-1121). */
+export interface GiveDonDrag {
+  type: "give-don";
+  don: DonInstance;
+}
+
+export type DragPayload =
+  | HandCardDrag
+  | ActiveDonDrag
+  | AttackerDrag
+  | RedistributeDonDrag
+  | GiveDonDrag;
 
 /**
  * Drags that answer the open prompt rather than start a new action: a given
- * DON!! dropped on a recipient answers REDISTRIBUTE_DON (OPT-1107). A lock on
- * board input while a prompt is open must exempt these.
+ * DON!! dropped on a recipient answers REDISTRIBUTE_DON (OPT-1107), and a
+ * cost-area DON!! dropped on a recipient answers a give pick (OPT-1121). A
+ * lock on board input while a prompt is open must exempt these.
  */
 export function isPromptAnswerDrag(type: DragPayload["type"] | null | undefined): boolean {
-  return type === "redistribute-don";
+  return type === "redistribute-don" || type === "give-don";
 }
 
 /* ─── Top-center effect modal (docs/design/PROMPT-SPEC.md §2) ─────── */

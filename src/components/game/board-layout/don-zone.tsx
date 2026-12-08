@@ -11,7 +11,11 @@ import { useFieldArrivals } from "@/hooks/use-field-arrivals";
 import { cardEntry } from "@/lib/motion";
 import { Card } from "../card";
 import { getBoardZoneLabel } from "./accessibility";
-import { DEFAULT_DON_IMG, type ActiveDonDrag } from "./constants";
+import {
+  DEFAULT_DON_IMG,
+  type ActiveDonDrag,
+  type GiveDonDrag,
+} from "./constants";
 import { donSlotZoneKey, stgDonWidth } from "./board-geometry";
 
 const DON_CARD_W = 50;
@@ -185,6 +189,8 @@ function DraggableDonCard({
   index,
   step,
   disabled,
+  give = false,
+  rested = false,
   donArtUrl,
   motionDelay,
   entering,
@@ -196,6 +202,11 @@ function DraggableDonCard({
   index: number;
   step: number;
   disabled?: boolean;
+  /** Held to answer a give-DON!! recipient pick (OPT-1121) instead of the
+   *  Main Phase give. The prompt's DON!! wear the eligible ring. */
+  give?: boolean;
+  /** A give pick may name rested DON!!, which drag from the rested group. */
+  rested?: boolean;
   donArtUrl?: string | null;
   motionDelay?: number;
   /** True while this DON!! is flying in from the DON!! deck (OPT-1057). */
@@ -209,9 +220,12 @@ function DraggableDonCard({
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `don-${don.instanceId}`,
-    data: { type: "active-don", don } satisfies ActiveDonDrag,
+    data: give
+      ? ({ type: "give-don", don } satisfies GiveDonDrag)
+      : ({ type: "active-don", don } satisfies ActiveDonDrag),
     disabled,
   });
+  const stateWord = rested ? "Rested" : "Active";
   const slotRef = useDonSlotRef(zoneKey, don.instanceId);
   const ref = useCallback(
     (node: HTMLElement | null) => {
@@ -227,23 +241,35 @@ function DraggableDonCard({
       {...attributes}
       {...listeners}
       role="button"
-      aria-label={isDragging ? "Active DON!!, dragging" : "Active DON!!, draggable"}
+      aria-label={
+        isDragging
+          ? `${stateWord} DON!!, dragging`
+          : give
+            ? `${stateWord} DON!!, drag onto a card to give it`
+            : `${stateWord} DON!!, draggable`
+      }
       data-don-instance-id={don.instanceId}
+      data-give-don={give ? "" : undefined}
       {...tokenMotion({ entering, flying, entryIndex, opacity: isDragging ? 0 : 1 })}
       style={{
-        marginLeft: index > 0 ? step - DON_CARD_W : 0,
+        ...(rested ? { width: DON_CARD_H, height: DON_CARD_W } : {}),
+        marginLeft: index > 0 ? step - (rested ? DON_CARD_H : DON_CARD_W) : 0,
         zIndex: index,
         cursor: disabled ? "default" : "grab",
       }}
       // Shrink-wraps the DON token `<Card>`, so the drag focus ring traces that
       // card's outline rather than a chrome corner.
-      className="touch-none rounded-card focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gb-signal-eligible"
+      className={cn(
+        "touch-none rounded-card focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gb-signal-eligible",
+        rested && "flex items-center justify-center shrink-0",
+      )}
     >
       <Card
         variant="don"
-        state={isDragging ? "dragging" : "active"}
+        state={isDragging ? "dragging" : rested ? "rest" : "active"}
         artUrl={donArtUrl || DEFAULT_DON_IMG}
         motionDelay={motionDelay}
+        overlays={give ? { highlightRing: "eligible" } : undefined}
       />
     </motion.div>
   );
@@ -407,6 +433,7 @@ export const DonZone = React.memo(function DonZone({
   style,
   className,
   enableDrag,
+  giveDragState = null,
   zoneKey,
   motionDelayById,
   hiddenDonIds,
@@ -420,6 +447,9 @@ export const DonZone = React.memo(function DonZone({
   style: React.CSSProperties;
   className?: string;
   enableDrag?: boolean;
+  /** A give-DON!! recipient pick a drag can answer (OPT-1121): the DON!! of
+   *  this state can be dragged onto a recipient. */
+  giveDragState?: "ACTIVE" | "RESTED" | null;
   zoneKey?: string;
   /** Refresh Phase stand-up transition by DON!! (OPT-1058): a DON!! listed
    *  here stands up with the short refresh tween. */
@@ -539,11 +569,12 @@ export const DonZone = React.memo(function DonZone({
                   />
                 );
               }
-              if (enableDrag) {
+              if (enableDrag || giveDragState === "ACTIVE") {
                 return (
                   <DraggableDonCard
                     key={don.instanceId}
                     don={don}
+                    give={giveDragState === "ACTIVE"}
                     index={i}
                     step={steps.active}
                     donArtUrl={donArtUrl}
@@ -594,6 +625,24 @@ export const DonZone = React.memo(function DonZone({
                       don={don}
                       selection={selection}
                       onToggle={onTargetToggle}
+                      rested
+                      index={i}
+                      step={steps.rested}
+                      donArtUrl={donArtUrl}
+                      motionDelay={motionDelayById?.get(don.instanceId)}
+                      entering={entering}
+                      flying={flying}
+                      entryIndex={entryIndexById.get(don.instanceId) ?? i}
+                      zoneKey={zoneKey}
+                    />
+                  );
+                }
+                if (giveDragState === "RESTED") {
+                  return (
+                    <DraggableDonCard
+                      key={don.instanceId}
+                      don={don}
+                      give
                       rested
                       index={i}
                       step={steps.rested}

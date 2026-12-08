@@ -71,12 +71,14 @@ function renderZone(
   currentPlayer: PlayerState,
   enableDrag = false,
   mirrored = false,
+  giveDragState: "ACTIVE" | "RESTED" | null = null,
 ) {
   act(() => {
     const element = (
       <DonZone
         player={currentPlayer}
         enableDrag={enableDrag}
+        giveDragState={giveDragState}
         mirrored={mirrored}
         zoneKey="p-don"
         style={{ position: "absolute", left: 0, top: 0 }}
@@ -357,5 +359,41 @@ describe("DonZone fan stays put at the shared limit (OPT-792 review A)", () => {
     // Limit reached by Characters: every DON!! is ineligible and unselected.
     expect(margin(["c1", "c2"])).toBe(-14);
     expect(margin(["c1"])).toBe(-14);
+  });
+});
+
+describe("DonZone give-DON!! drag (OPT-1121)", () => {
+  it("makes only the named state's DON!! draggable for a give pick", () => {
+    const root = renderZone(
+      player(don("active-1", "ACTIVE"), don("rested-1", "RESTED")),
+      false,
+      false,
+      "RESTED",
+    );
+
+    const rested = findDonWrapper(root, "rested-1");
+    expect(rested.props.role).toBe("button");
+    expect(rested.props["data-give-don"]).toBe("");
+    expect(rested.props["aria-label"]).toBe(
+      "Rested DON!!, drag onto a card to give it",
+    );
+    const active = findDonWrapper(root, "active-1");
+    expect(active.props["data-give-don"]).toBeUndefined();
+    expect(active.props.role).toBeUndefined();
+  });
+
+  it("offers active DON!! for an active give even while Main Phase drag is off", () => {
+    const root = renderZone(
+      player(don("active-1", "ACTIVE")),
+      false,
+      false,
+      "ACTIVE",
+    );
+
+    const active = findDonWrapper(root, "active-1");
+    expect(active.props["data-give-don"]).toBe("");
+    expect(active.props["aria-label"]).toBe(
+      "Active DON!!, drag onto a card to give it",
+    );
   });
 });
