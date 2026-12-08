@@ -12,8 +12,10 @@
  *   - a Life Trigger decision: nothing but "a decision is pending" (rule
  *     10-1-5-2 — a declined Trigger goes to hand unrevealed, so naming the card
  *     or even the word Trigger would leak it);
- *   - a pick from a hidden zone: no card faces, only how many face-down cards
- *     are laid out;
+ *   - a pick from a hidden zone: nothing about the cards at all. A prompt's
+ *     card list holds only the eligible cards, so even its length would tell
+ *     the waiting player how many matching cards a hand or deck holds
+ *     (OPT-1117);
  *   - the Block and Counter Steps: the battle alone, which both views already
  *     carry.
  *
@@ -43,9 +45,6 @@ const PUBLIC_SOURCE_ZONES: ReadonlySet<string> = new Set([
   "TRASH",
 ]);
 
-/** Zones whose cards are face-down or hidden for the waiting player. */
-const HIDDEN_PICK_ZONES: ReadonlySet<string> = new Set(["HAND", "DECK", "LIFE"]);
-
 function originLabelFor(type: string | undefined): EffectOriginLabel {
   switch (type?.toUpperCase()) {
     case "LEADER":
@@ -69,14 +68,6 @@ function waitingKind(prompt: PendingPromptState): WaitingPromptKind {
     return "DECISION";
   }
   return "EFFECT";
-}
-
-/** How many face-down cards the pick lays out, when it picks from a hidden zone. */
-function faceDownCount(prompt: PendingPromptState): number | undefined {
-  const cards = (prompt.options as { cards?: ReadonlyArray<{ zone?: string }> }).cards;
-  if (!cards) return undefined;
-  const hidden = cards.filter((card) => HIDDEN_PICK_ZONES.has(card.zone ?? "")).length;
-  return hidden > 0 ? hidden : undefined;
 }
 
 /**
@@ -105,9 +96,6 @@ export function buildWaitingPromptView(
   // A Life Trigger decision says only that a decision is pending: no source
   // card, no effect text, no card count (rule 10-1-5-2).
   if (kind === "LIFE_TRIGGER") return view;
-
-  const count = faceDownCount(prompt);
-  if (count !== undefined) view.faceDownCount = count;
 
   if (kind === "BATTLE" || kind === "DECISION") return view;
 
