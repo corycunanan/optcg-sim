@@ -97,6 +97,7 @@ import {
   type WaitingPromptView,
 } from "@/lib/game/waiting-prompt";
 import { isPromptAnsweredByDrag } from "@/lib/game/prompt-commit";
+import { giveDonDrag } from "@/lib/game/give-don-drag";
 import { usesEffectModal } from "@/lib/game/effect-modal";
 import { matchPickLook } from "@/lib/game/hidden-zone-pick";
 import {
@@ -485,6 +486,35 @@ function BoardLayoutInner({
     [dropDonMove],
   );
 
+  // Drag a cost-area DON!! onto its recipient when an effect gives one DON!!
+  // to one card (OPT-1121, the worker's `giveDon`). Click to stage plus
+  // Confirm keeps working; "Look at board" keeps the board locked. Like the
+  // given-DON!! move drag, it is a response, so it works where only
+  // responses are accepted.
+  const giveDrag = useMemo(
+    () =>
+      !spectatorMode &&
+      modalRouting.targetSelectionActive &&
+      !modalRouting.isPromptHidden
+        ? giveDonDrag(boardPrompt, me)
+        : null,
+    [
+      spectatorMode,
+      modalRouting.targetSelectionActive,
+      modalRouting.isPromptHidden,
+      boardPrompt,
+      me,
+    ],
+  );
+  const giveDonDragEnabled = giveDrag !== null && !boardBlocked;
+  const onGiveDonDrop = useCallback(
+    (toCardId: string) => {
+      if (!giveDonDragEnabled || !giveDrag.recipientIds.has(toCardId)) return;
+      dispatchBoardAction({ type: "SELECT_TARGET", selectedInstanceIds: [toCardId] });
+    },
+    [giveDonDragEnabled, giveDrag, dispatchBoardAction],
+  );
+
   /* ── Derived state from extracted hooks ───────────────────────────── */
 
   const { boardScale, boardTop, playerHandTop } = computeBoardScaling(viewport);
@@ -697,12 +727,13 @@ function BoardLayoutInner({
     battle: bs.battle,
     onAction: handleDropAction,
     onRedistributeDrop,
+    onGiveDonDrop,
     onHandReorder: reorderPlayerHand,
     // A prompt response by drag (OPT-1107) is still a response, so it works
     // where only responses are accepted.
     disabled:
-      (dndDisabled && !donMoveDragEnabled) ||
-      modalRouting.targetSelectionActive ||
+      (dndDisabled && !donMoveDragEnabled && !giveDonDragEnabled) ||
+      (modalRouting.targetSelectionActive && !giveDonDragEnabled) ||
       promptLocksDrag ||
       modalRouting.donPickActive ||
       (donMoveActive && !donMoveDragEnabled) ||
@@ -788,9 +819,16 @@ function BoardLayoutInner({
     donMoveDragEnabled && drag.activeDrag?.type === "redistribute-don"
       ? drag.activeDrag.don.instanceId
       : null;
+  const heldGiveDon =
+    giveDonDragEnabled && drag.activeDrag?.type === "give-don";
   const donDropTargetIds = useMemo(
-    () => (heldDonId ? donMoveDropTargetsFor(heldDonId) : null),
-    [donMoveDropTargetsFor, heldDonId],
+    () =>
+      heldDonId
+        ? donMoveDropTargetsFor(heldDonId)
+        : heldGiveDon
+          ? (giveDrag?.recipientIds ?? null)
+          : null,
+    [donMoveDropTargetsFor, heldDonId, heldGiveDon, giveDrag],
   );
 
   const reducedMotion = useReducedMotion();
@@ -1280,6 +1318,11 @@ function BoardLayoutInner({
             onPreviewZone={modalRouting.openZonePreview}
             previewDonCountByCard={previewDonCountByCard}
             givenDonDraggable={donMoveDragEnabled}
+            giveDonDragState={
+              giveDonDragEnabled && composition.bottomOwner === "me"
+                ? giveDrag.donState
+                : null
+            }
             donDropTargetIds={donDropTargetIds}
             donCountAdjustments={mergedDonCountAdjustments}
             attackerInstanceId={attackerInstanceId}

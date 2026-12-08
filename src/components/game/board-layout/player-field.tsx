@@ -80,6 +80,8 @@ interface PlayerFieldProps {
   onPreviewZone: (preview: { type: "deck" | "trash" | "life"; owner: "me" | "opp" }) => void;
   /** Given DON!! may be dragged one at a time onto a recipient (OPT-1107). */
   givenDonDraggable?: boolean;
+  /** Cost-area DON!! of this state answer a give pick by drag (OPT-1121). */
+  giveDonDragState?: "ACTIVE" | "RESTED" | null;
   /** The cards the held given DON!! may drop on (OPT-1107). */
   donDropTargetIds?: ReadonlySet<string> | null;
   donCountAdjustments?: Map<string, number>;
@@ -129,6 +131,7 @@ function PlayerFieldComponent({
   onAction,
   onPreviewZone,
   givenDonDraggable,
+  giveDonDragState,
   donDropTargetIds,
   donCountAdjustments,
   previewDonCountByCard,
@@ -360,6 +363,7 @@ function PlayerFieldComponent({
         targetSelectionById={targetSelectionById}
         onTargetToggle={onTargetToggle}
         enableDrag={canInteract}
+        giveDragState={giveDonDragState}
         zoneKey={zoneKey("don")}
         donArtUrl={me?.donArtUrl}
         arrivingDonIds={arrivingInstanceIds}

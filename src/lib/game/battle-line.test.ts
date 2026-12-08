@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BattlePreview, CardDb } from "@shared/game-types";
 import {
   battleLineModel,
+  boardPowerTag,
   counterDragTag,
   markedPower,
   outcomeBadge,
@@ -166,5 +167,26 @@ describe("plainBattleLine (no worker preview)", () => {
     expect(line.attacker.total).toBeNull();
     expect(line.target.changes).toBeNull();
     expect(line.outcome).toBeNull();
+  });
+});
+
+describe("boardPowerTag (OPT-1120)", () => {
+  it("marks raised and lowered power with the spoken form", () => {
+    expect(boardPowerTag({ basePower: 5000, effectivePower: 6000 })).toEqual({
+      mark: "up",
+      text: "▲ 6,000",
+      spoken: "6,000 power, raised",
+    });
+    expect(boardPowerTag({ basePower: 5000, effectivePower: 3000 })).toEqual({
+      mark: "down",
+      text: "▼ 3,000",
+      spoken: "3,000 power, lowered",
+    });
+  });
+
+  it("shows nothing for unchanged power or missing worker fields", () => {
+    expect(boardPowerTag({ basePower: 5000, effectivePower: 5000 })).toBeNull();
+    expect(boardPowerTag({ effectivePower: 5000 })).toBeNull();
+    expect(boardPowerTag({})).toBeNull();
   });
 });

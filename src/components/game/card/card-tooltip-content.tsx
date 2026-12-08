@@ -18,9 +18,9 @@ import { EffectSegments } from "@/components/cards/effect-text";
 import { parseEffectLine } from "@/lib/cards/effect-notation";
 import { COLOR_SWATCH_CLASSES, type CardColorName } from "@/lib/cards/colors-ui";
 import { cn } from "@/lib/utils";
+import { powerMark } from "@/lib/game/battle-line";
 import {
   buildTooltipStatuses,
-  ChevronPair,
   TooltipStatusRow,
 } from "./tooltip-glyphs";
 
@@ -64,8 +64,8 @@ const TRAIT_BADGE_CLASS =
 
 /**
  * One labelled figure, centered over its column. Values are always white per
- * the Tier-5 amendment; the chevron pair leads the number and carries the
- * modifier, coloured for whether the change helps this card (a cheaper cost
+ * the Tier-5 amendment; a ▲ or ▼ leads the number (Prompt Spec §5 "Power",
+ * the board's power tag uses the same marks) and carries the modifier, coloured for whether the change helps this card (a cheaper cost
  * and a stronger power are both green).
  */
 function TooltipStat({
@@ -88,12 +88,15 @@ function TooltipStat({
       </span>
       <span className="text-gb-text-bright flex items-center justify-center gap-1 text-lg font-semibold tabular-nums">
         {modified && (
-          <ChevronPair
-            direction={modified}
+          <span
+            aria-hidden="true"
+            data-stat-mark={modified}
             className={
               beneficial ? "text-gb-accent-green" : "text-gb-accent-red"
             }
-          />
+          >
+            {modified === "up" ? "▲" : "▼"}
+          </span>
         )}
         <span>{String(value)}</span>
       </span>
@@ -141,7 +144,6 @@ export const CardTooltipContent = React.memo(function CardTooltipContent({
   const instanceId = card?.instanceId ?? "";
 
   const canonicalEffectivePower = card?.effectivePower;
-  const canonicalPowerDelta = card?.powerDelta;
   const hasCanonicalPower = canonicalEffectivePower !== undefined;
   const effectivePower = hasCanonicalPower
     ? canonicalEffectivePower
@@ -152,12 +154,10 @@ export const CardTooltipContent = React.memo(function CardTooltipContent({
   const baseCost = data.cost ?? 0;
   const effectiveCost = card?.effectiveCost ?? baseCost;
 
+  // Same comparison as the board's power tag and the battle line (§7.4):
+  // the effective power, DON!! bonus included, against the printed base.
   const powerMod = hasCanonicalPower
-    ? canonicalPowerDelta === undefined || canonicalPowerDelta === 0
-      ? null
-      : canonicalPowerDelta > 0
-        ? "up"
-        : "down"
+    ? powerMark(card?.basePower ?? basePower, canonicalEffectivePower)
     : instanceId
       ? getPowerModDirection(activeEffects, instanceId, basePower)
       : null;

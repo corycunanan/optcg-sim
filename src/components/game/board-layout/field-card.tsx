@@ -37,6 +37,7 @@ import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 import { useEffectAvailability } from "@/contexts/effect-availability-context";
 import { resolveCardHighlightRingColor } from "../card/overlays/card-highlight-ring";
 import type { PowerModPulse } from "@/hooks/use-power-modified-pulse";
+import { boardPowerTag } from "@/lib/game/battle-line";
 
 /** Initial transform for the summon-entry pop (OPT-274). Field card mounts
  *  with these values and animates to `{ scale: 1, opacity: 1 }` on its first
@@ -289,10 +290,12 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   });
 
   // A cost-area DON!! may be given to any of the player's cards; a held
-  // given DON!! lights only the recipients its move allows (OPT-1107).
+  // given DON!! lights only the recipients its move allows (OPT-1107), and a
+  // DON!! held for a give pick only that pick's recipients (OPT-1121).
   const acceptsDon =
     activeDragType === "active-don" ||
-    (activeDragType === "redistribute-don" && !!donDropTarget);
+    ((activeDragType === "redistribute-don" || activeDragType === "give-don") &&
+      !!donDropTarget);
 
   const acceptsCounter = !!counterTarget && activeDragType === "hand-card";
   const acceptsEvent = !!eventDropTarget && activeDragType === "hand-card";
@@ -399,6 +402,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
     !readOnlyViewer && (!!blockerSelectable || !!targetSelection);
   const disabledReason = targetSelection?.disabledReason ?? null;
   const cardName = cardDb[card.cardId]?.name ?? card.cardId;
+  const powerTag = boardPowerTag(card);
   // In a DON!! prompt that offers this card's given DON!! (and not the card
   // itself), clicking the card picks one of them (Prompt Spec §8).
   const donPickControl =
@@ -520,6 +524,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   const ariaLabel = [
     cardName,
     card.state === "RESTED" ? "rested" : "active",
+    powerTag?.spoken ?? null,
     donCount > 0 ? `${donCount} DON attached` : null,
     selectionControl && selectionSelected
       ? "selected"
@@ -631,6 +636,9 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
                 highlightRingNonce,
                 powerMod,
                 effectAction,
+                powerTag: powerTag
+                  ? { mark: powerTag.mark, text: powerTag.text, edge: "top" }
+                  : undefined,
               }}
               interaction={{
                 tooltipNotice: targetSelection?.disabledReason ?? undefined,
@@ -781,6 +789,7 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
   const winnerFeedbackActive = !!winnerPulse && !reducedMotion;
   const donCount = card.attachedDon.length + (donCountAdjust ?? 0);
   const cardName = cardDb[card.cardId]?.name ?? card.cardId;
+  const powerTag = boardPowerTag(card);
   const disabledReason = targetSelection?.disabledReason ?? null;
   const selectionControl = !!targetSelection;
 
@@ -826,6 +835,7 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
       aria-label={[
         cardName,
         card.state === "RESTED" ? "rested" : "active",
+        powerTag?.spoken ?? null,
         donCount > 0 ? `${donCount} DON attached` : null,
         targetSelection?.selected
           ? "selected"
@@ -870,6 +880,9 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
             highlightRing,
             highlightRingNonce,
             powerMod,
+            powerTag: powerTag
+              ? { mark: powerTag.mark, text: powerTag.text, edge: "bottom" }
+              : undefined,
           }}
           interaction={{
             tooltipNotice: targetSelection?.disabledReason ?? undefined,
