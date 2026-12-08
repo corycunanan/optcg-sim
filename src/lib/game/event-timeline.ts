@@ -118,16 +118,13 @@ export function isDonDeckMove(event: GameEvent): boolean {
 
 function mayFlip(event: GameEvent): boolean {
   if (isNamedDeckTrash(event) || isDonDeckMove(event)) return true;
-  // OPT-1056: the looking player sees the fan face-up, everyone else
-  // face-down, so the top card turns on the deck, rest cards turn before
-  // they go back, and trashed cards turn for the viewer who saw their backs.
-  if (
-    event.type === "DECK_TOP_LOOKED" ||
-    event.type === "CARDS_PLACED_IN_DECK" ||
-    isLookTrash(event)
-  ) {
-    return true;
+  // OPT-1128: the look fan's cards turn over during their flights, in and
+  // out, so their beats hold no flip. A trashed card still turns for the
+  // viewer who saw its back (OPT-1056).
+  if (event.type === "DECK_TOP_LOOKED" || event.type === "CARDS_PLACED_IN_DECK") {
+    return false;
   }
+  if (isLookTrash(event)) return true;
   if (!FLIPPING_TRAVEL_EVENTS.has(event.type)) return false;
   // Life to hand flips only when the event names the Life side (OPT-1059).
   if (event.type === "CARD_ADDED_TO_HAND_FROM_LIFE" && !event.payload.sourceFace) {
@@ -155,11 +152,13 @@ export function siblingStaggerMs(type: GameEventType): number {
     case "DON_DETACHED":
     case "CARD_RETURNED_TO_DECK":
     case "LIFE_CARD_TO_DECK":
-    case "DECK_TOP_LOOKED":
     case "CARDS_PLACED_IN_DECK":
     case "CARD_ADDED_TO_LIFE":
     case "CARD_TRASHED":
       return cardStagger.pileMs;
+    // Cards dealt into the look fan with the prompt (OPT-1128).
+    case "DECK_TOP_LOOKED":
+      return cardStagger.fanMs;
     default:
       return cardStagger.defaultMs;
   }
@@ -316,16 +315,18 @@ export interface EventTimeline {
   durationMs: number;
   /** Number of sequenced steps. */
   beatCount: number;
-  /** The update opens a look fan (OPT-1056): its selection prompt waits for
-   *  the cards to land in the fan, even when that is the only step. */
-  holdsPrompt: boolean;
+  /** How long prompts and board input wait, in ms from arrival. Usually
+   *  `durationMs`; an update that opens a look fan releases its selection
+   *  prompt as the look's beat starts, so the modal, the scrim and the deal
+   *  play as one beat (OPT-1128). */
+  holdMs: number;
 }
 
 const EMPTY_TIMELINE: EventTimeline = {
   offsets: new Map(),
   durationMs: 0,
   beatCount: 0,
-  holdsPrompt: false,
+  holdMs: 0,
 };
 
 export interface BuildEventTimelineOptions {
@@ -350,7 +351,7 @@ export function buildEventTimeline(
       offsets: new Map(events.map((event) => [event.timestamp, 0])),
       durationMs: 0,
       beatCount: 0,
-      holdsPrompt: false,
+      holdMs: 0,
     };
   }
 
@@ -430,9 +431,13 @@ export function buildEventTimeline(
 
   let start = 0;
   let durationMs = 0;
+  let lookStartMs: number | null = null;
   for (const beat of beats) {
     for (const member of beat.members) {
       offsets.set(member.timestamp, start + member.innerOffsetMs);
+    }
+    if (beat.type === "DECK_TOP_LOOKED" && lookStartMs === null) {
+      lookStartMs = start;
     }
     durationMs = start + beat.leadMs;
     start = durationMs + gapMs;
@@ -442,7 +447,7 @@ export function buildEventTimeline(
     offsets,
     durationMs,
     beatCount: beats.length,
-    holdsPrompt: events.some((event) => event.type === "DECK_TOP_LOOKED"),
+    holdMs: lookStartMs ?? (beats.length < 2 ? 0 : durationMs),
   };
 }
 

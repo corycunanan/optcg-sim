@@ -15,7 +15,8 @@ import type {
   TurnState,
 } from "@shared/game-types";
 import { DndContext, MeasuringStrategy } from "@dnd-kit/core";
-import { useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { pickScrimFade } from "@/lib/motion";
 import { TooltipProvider } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import {
@@ -890,6 +891,18 @@ function BoardLayoutInner({
     () => new Set(pickLook ? [pickLook.look.id] : []),
     [pickLook],
   );
+  // The pick opens with the deal (OPT-1128): its cards show as their
+  // flights land in the look's slots.
+  const pickLookArrivingIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!pickLook) return ids;
+    const view = deckLook.looks.find((v) => v.look.id === pickLook.look.id);
+    for (const slot of view?.slots ?? []) {
+      const instanceId = view?.look.instanceIds[slot.index];
+      if (slot.hidden && !slot.collapsed && instanceId) ids.add(instanceId);
+    }
+    return ids;
+  }, [pickLook, deckLook.looks]);
   // The order the player set stays on the look's fan after Confirm, so the
   // cards leave from where they were put.
   const [lookOrders, setLookOrders] = useState<
@@ -1218,14 +1231,22 @@ function BoardLayoutInner({
             slotOrders={lookOrders}
           />
 
-          {centerPick && !modalRouting.isPromptHidden && (
-            // The board dims behind the cards being picked from.
-            <div
-              aria-hidden="true"
-              data-testid="hidden-pick-scrim"
-              className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
-            />
-          )}
+          <AnimatePresence>
+            {centerPick && !modalRouting.isPromptHidden && (
+              // The board dims behind the cards being picked from, fading
+              // in with the modal and the deal (OPT-1128).
+              <motion.div
+                key="hidden-pick-scrim"
+                aria-hidden="true"
+                data-testid="hidden-pick-scrim"
+                className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={pickScrimFade}
+              />
+            )}
+          </AnimatePresence>
           {centerPick?.pick.layout === "grid" && (
             <HiddenZonePickGrid
               key={centerPick.promptKey}
@@ -1256,6 +1277,7 @@ function BoardLayoutInner({
                 bottomPlayerIndex,
               )}
               fromLook={!!pickLook}
+              arrivingIds={pickLookArrivingIds}
               hidden={modalRouting.isPromptHidden}
               reducedMotion={!!reducedMotion}
             />

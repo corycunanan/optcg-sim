@@ -423,12 +423,16 @@ const board = {
     },
     /** Start-time offsets between siblings of one batch (OPT-1054). Draws
      *  (and DON!! tokens) deal `drawMs` apart; moves into a stacked pile
-     *  (deck, trash, Life) `pileMs` apart; any other travel keeps the
-     *  original `defaultMs` (OPT-274). */
+     *  (deck, trash, Life) `pileMs` apart; cards dealt into a prompt fan
+     *  `fanMs` apart; any other travel keeps the original `defaultMs`
+     *  (OPT-274). */
     stagger: {
       drawMs: 90,
       pileMs: 70,
       defaultMs: 60,
+      /** Cards dealt into a prompt fan (look at the top N, OPT-1128), as in
+       *  the prompt prototype's `openFan`. */
+      fanMs: 45,
     },
     /** Card entering a zone (scale in) */
     zoneEnter: { type: "spring" as const, stiffness: 300, damping: 25 },
@@ -609,6 +613,12 @@ export const cardAttackerPulse = board.card.attackerPulse;
 export const cardEligibleBreathe = board.card.eligibleBreathe;
 export const cardEligibleLift = board.card.eligibleLift;
 export const pickStateTransition = board.card.pickState;
+/** A pick fan's eligibility label fading in as its card arrives (OPT-1128,
+ *  prototype `.flabel`): 180ms ease-out. */
+export const pickLabelIn = { duration: 0.18, ease: "easeOut" as const };
+/** The board scrim behind a hidden-zone pick fading in and out (OPT-1128,
+ *  prototype `.scrim`): 180ms ease-out. */
+export const pickScrimFade = { duration: 0.18, ease: "easeOut" as const };
 /** Reduced motion: pick states change at once (OPT-1129). */
 export const pickStateTransitionReduced = { duration: 0 } as const;
 export const handPickRise = board.card.handPickRise;

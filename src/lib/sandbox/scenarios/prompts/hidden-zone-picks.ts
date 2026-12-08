@@ -119,13 +119,13 @@ export const lookTopFivePickScenario: Scenario = {
   title: "Look at top 5: pick and order",
   category: "prompts",
   description:
-    "Five cards fan out of the deck, then the pick answers in the fan: up to 1 of the 3 eligible cards, each labelled, then drag to order the rest. Look at board hides the fan and brings it back.",
+    "Five cards fly out of the deck and turn face-up on the way while the modal opens, then the pick answers in the fan: up to 1 of the 3 eligible cards, each labelled, then drag to order the rest. Look at board hides the fan and brings it back.",
   inputMode: "interactive",
   cardsUsed: ["OP01-001", "OP01-060", "OP01-010", "OP11-003", ...TOP_IDS],
   initialState: baseState(),
   script: [
+    // The prompt opens with the look, as in a game: one beat (OPT-1128).
     { type: "event", event: myLook, delayMs: 300 },
-    { type: "wait", ms: 1600 },
     {
       type: "prompt",
       prompt: {
