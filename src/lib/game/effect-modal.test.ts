@@ -6,6 +6,7 @@ import type {
   PromptOptions,
 } from "@shared/game-types";
 import {
+  distinctPickHeadline,
   aggregateTotalText,
   effectModalHeadline,
   effectModalOrigin,
@@ -363,5 +364,33 @@ describe("usesEffectModal for trigger order (OPT-1096)", () => {
         },
       } as PromptOptions)
     ).toBe(true);
+  });
+});
+
+describe("distinctPickHeadline (OPT-1122)", () => {
+  it("drops the count the helper line already gives", () => {
+    expect(
+      distinctPickHeadline(
+        "Select up to 3",
+        "Select up to 3 from your Characters",
+        3
+      )
+    ).toBe("Select cards");
+    expect(
+      distinctPickHeadline("Select 1", "Select 1 from your hand", 1)
+    ).toBe("Select a card");
+  });
+
+  it("keeps a headline the helper line does not repeat", () => {
+    expect(
+      distinctPickHeadline(
+        "K.O. up to 1 of your opponent's Characters",
+        "Select up to 1 from your opponent's Characters",
+        1
+      )
+    ).toBe("K.O. up to 1 of your opponent's Characters");
+    expect(distinctPickHeadline("Select up to 3", undefined, 3)).toBe(
+      "Select up to 3"
+    );
   });
 });

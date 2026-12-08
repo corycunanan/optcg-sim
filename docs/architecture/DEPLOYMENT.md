@@ -239,7 +239,7 @@ Both workers (`workers/game/` and `workers/images/`) are deployed by GitHub Acti
 
 `workflow_dispatch` still runs only the schema sync, from the tip of `main`.
 
-The worker rollback floor rules still apply. A green CI run does not make an older commit a safe rollback target: before redeploying or reverting the game worker to an earlier commit, check that it is at or above the current rollback floor in `docs/game-engine/SAVED-STATE-COMPATIBILITY.md` (as of OPT-958 cost mode 9, `c3a4907` or newer). The "newer green run supersedes" rule above exists so the automatic path never rolls back on its own.
+The worker rollback floor rules still apply. A green CI run does not make an older commit a safe rollback target: before redeploying or reverting the game worker to an earlier commit, check that it is at or above the current rollback floor in `docs/game-engine/SAVED-STATE-COMPATIBILITY.md` (as of OPT-1080, `8922396` or newer; before it, OPT-958 cost mode 9 set `c3a4907`). OPT-1080 (#897) added `costDeclineAbandonsEffect` to the strict saved-state schema in the same PR that writes it, so a worker older than `8922396` rejects any game saved while an optional effect waits on its cost pick. The "newer green run supersedes" rule above exists so the automatic path never rolls back on its own.
 
 | Context | Command | Targets |
 |--------|---------|---------|

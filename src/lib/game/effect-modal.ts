@@ -202,6 +202,21 @@ export function effectModalHeadline(
   }
 }
 
+/**
+ * A pick's headline when the helper line under it would repeat it: with no
+ * headline from the worker and no instruction, the fallback "Select up to 3"
+ * sat over "Select up to 3 from your Characters" (OPT-1122). The helper line
+ * keeps the count and the zone, so the headline drops both.
+ */
+export function distinctPickHeadline(
+  headline: string,
+  helper: string | undefined,
+  countMax: number
+): string {
+  if (!helper || !helper.startsWith(`${headline} `)) return headline;
+  return countMax === 1 ? "Select a card" : "Select cards";
+}
+
 /** "1", "2", "up to 2", "1 to 3" (§5). */
 export function pickCountText(countMin: number, countMax: number): string {
   if (countMin === countMax) return String(countMax);

@@ -52,6 +52,40 @@ describe("EffectModal focus and announcement", () => {
     expect(announcement()).toBe("");
   });
 
+  it("opens compact although it takes focus; keyboard focus opens the text (OPT-1118)", () => {
+    render(<EffectModal {...props} effectText="Draw 2 cards." />);
+    const dialog = screen.getByRole("dialog");
+    expect(document.activeElement).toBe(dialog);
+    expect(dialog.getAttribute("data-expanded")).toBe("false");
+
+    // A click on a button focuses it without a focus ring: still compact.
+    const skip = screen.getByRole("button", { name: "Skip" });
+    const activate = screen.getByRole("button", { name: "Activate" });
+    const matches = vi.spyOn(Element.prototype, "matches");
+    matches.mockImplementation(() => false);
+    act(() => skip.focus());
+    expect(dialog.getAttribute("data-expanded")).toBe("false");
+
+    // Tab to a button shows the ring and opens the text.
+    matches.mockImplementation(() => true);
+    act(() => activate.focus());
+    expect(dialog.getAttribute("data-expanded")).toBe("true");
+    matches.mockRestore();
+  });
+
+  it("opens the text when the info button takes focus, however it got there", () => {
+    render(<EffectModal {...props} effectText="Draw 2 cards." />);
+    const dialog = screen.getByRole("dialog");
+    const info = screen.getByRole("button", {
+      name: "Show the full effect text",
+    });
+    const matches = vi.spyOn(Element.prototype, "matches");
+    matches.mockImplementation(() => false);
+    act(() => info.focus());
+    expect(dialog.getAttribute("data-expanded")).toBe("true");
+    matches.mockRestore();
+  });
+
   it("never takes focus from the chat input and announces instead", () => {
     const input = document.createElement("input");
     document.body.append(input);
