@@ -199,8 +199,8 @@ export function useFanReorder({
 /* ── One card of a pick ─────────────────────────────────────────── */
 
 /**
- * A fan card that can be picked (Prompt Spec §6.1, §6.2): eligible cards
- * carry the blue ring, the selected card the green ring and check,
+ * A fan card that can be picked (Prompt Spec §6.1, §6.2): the selected
+ * card carries the green ring and check, eligible cards no ring,
  * cards that cannot be picked fade and desaturate. The eligibility label
  * sits under the card.
  */
@@ -337,9 +337,12 @@ export function PickFanCard({
           sleeveUrl={sleeveUrl}
           interaction={{ tooltipDisabled: !faceUp || dragging }}
           overlays={{
+            // Only a selected card wears a ring (Cory, 2026-12-08): the dim
+            // on cards that cannot be picked marks the pickable ones. A card
+            // picked up by keyboard in the order step keeps its ring.
             highlightRing: selected
               ? "selected"
-              : eligible || (reorderable && grabbed)
+              : reorderable && grabbed
                 ? "eligible"
                 : undefined,
           }}

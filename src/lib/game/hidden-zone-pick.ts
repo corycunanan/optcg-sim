@@ -354,6 +354,22 @@ export function sortGridCards<C extends Pick<CardInstance, "instanceId" | "cardI
   });
 }
 
+/**
+ * While a grid is being picked from, cards that can be picked come first and
+ * the dimmed ones go to the bottom (Cory, 2026-12-08). Each group keeps its
+ * grid order. `dimmed` is read once, when the grid opens, so a card does not
+ * jump if its state changes mid-pick.
+ */
+export function pickableFirst<T>(
+  items: readonly T[],
+  dimmed: (item: T) => boolean
+): T[] {
+  return [
+    ...items.filter((item) => !dimmed(item)),
+    ...items.filter((item) => dimmed(item)),
+  ];
+}
+
 /** Filter chips of a grid: "All" first, then each type present, with counts. */
 export function gridTypeChips(
   types: readonly (string | undefined)[]
