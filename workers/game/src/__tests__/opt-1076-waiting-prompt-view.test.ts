@@ -12,7 +12,10 @@ import type {
   PendingPromptState,
   ResumeContext,
 } from "../types.js";
-import { visibleStateForPlayer } from "../session/visibility.js";
+import {
+  visibleStateForPlayer,
+  visibleStateForSpectator,
+} from "../session/visibility.js";
 import { buildWaitingPromptView } from "../engine/waiting-prompt.js";
 import { revealTriggerPromptOptions } from "../engine/damage-frames.js";
 import {
@@ -165,7 +168,7 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
     expect(JSON.stringify(view)).not.toContain("Trigger");
   });
 
-  it("gives a count of face-down cards for a pick from a hidden zone, and no faces", () => {
+  it("tells nothing of a pick from a hidden zone: no faces, no count (OPT-1117)", () => {
     const { state, cardDb } = battleState();
     const handCards = state.players[1].hand.slice(0, 3);
     expect(handCards.length).toBe(3);
@@ -178,29 +181,12 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
       cardDb
     );
 
-    expect(view?.faceDownCount).toBe(3);
+    expect(view).not.toHaveProperty("faceDownCount");
     const serialized = JSON.stringify(view);
     for (const card of handCards) {
       expect(serialized).not.toContain(card.cardId);
       expect(serialized).not.toContain(card.instanceId);
     }
-  });
-
-  it("counts no face-down cards for a pick of cards on the field", () => {
-    const { state, cardDb } = battleState();
-    const view = buildWaitingPromptView(
-      withPrompt(
-        state,
-        selectTargetPrompt(
-          1,
-          [firstCharacter(state, 0)],
-          state.players[1].leader.instanceId
-        )
-      ),
-      0,
-      cardDb
-    );
-    expect(view?.faceDownCount).toBeUndefined();
   });
 
   it("carries only the battle for the Block Step", () => {
@@ -291,6 +277,52 @@ describe("OPT-1076 waiting prompt view — §10 rows", () => {
     expect(view?.kind).toBe("EFFECT");
     expect(view?.source?.originLabel).toBe("Event effect");
     expect(view?.source?.cardId).toBe(CARDS.EVENT_COUNTER.id);
+  });
+});
+
+describe("OPT-1117 waiting prompt view — independent of the hidden cards", () => {
+  // A prompt's card list holds only the eligible cards, so any number or
+  // identity read from it would tell the waiting player how many matching
+  // cards the responder's hand or deck holds.
+  function viewWith(zone: "HAND" | "DECK", eligible: number) {
+    const { state, cardDb } = battleState();
+    const pool = zone === "HAND" ? state.players[1].hand : state.players[1].deck;
+    expect(pool.length).toBeGreaterThanOrEqual(3);
+    const cards = pool.slice(0, eligible);
+    const prompt = {
+      ...selectTargetPrompt(1, cards, state.players[1].leader.instanceId),
+      promptId: "prompt-1",
+    };
+    const prompted = withPrompt(state, prompt);
+    return {
+      direct: buildWaitingPromptView(prompted, 0, cardDb),
+      snapshot: visibleStateForPlayer(prompted, cardDb, 0).waitingPrompt,
+      spectator: visibleStateForSpectator(prompted, cardDb),
+    };
+  }
+
+  it.each(["HAND", "DECK"] as const)(
+    "a filtered pick from the %s gives the same waiting view for 1 or 3 matches",
+    (zone) => {
+      const one = viewWith(zone, 1);
+      const three = viewWith(zone, 3);
+
+      expect(one.direct).toEqual(three.direct);
+      expect(one.snapshot).toEqual(three.snapshot);
+      expect(one.direct).toEqual({
+        promptId: "prompt-1",
+        respondingPlayer: 1,
+        kind: "EFFECT",
+        source: expect.objectContaining({ controller: 1 }),
+        ...(one.direct?.effectText ? { effectText: one.direct.effectText } : {}),
+      });
+    }
+  );
+
+  it("gives a spectator no waiting view and no battle preview", () => {
+    const { spectator } = viewWith("DECK", 3);
+    expect(spectator).not.toHaveProperty("waitingPrompt");
+    expect(spectator).not.toHaveProperty("battlePreview");
   });
 });
 
