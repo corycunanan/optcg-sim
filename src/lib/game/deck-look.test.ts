@@ -7,7 +7,6 @@ import {
   collectDeckLooks,
   fanSlotPoses,
   indexDeckLooks,
-  lookReturnLeadMs,
   lookSlotZoneKey,
 } from "./deck-look";
 
@@ -123,7 +122,7 @@ describe("look picks and returns (OPT-1056)", () => {
 });
 
 describe("look fan flights (OPT-1056)", () => {
-  it("deals the looked-at cards face-down from the deck into the fan slots", () => {
+  it("deals the looked-at cards from the deck into the fan slots, 45ms apart", () => {
     const events = [look(0, ["A", "B"])];
     const index = indexDeckLooks(collectDeckLooks(events));
     const flights = eventToTransitions(events[0], 0, null, null, undefined, index);
@@ -131,11 +130,23 @@ describe("look fan flights (OPT-1056)", () => {
       ["p-deck", lookSlotZoneKey("p", { timestamp: 1 }, 0)],
       ["p-deck", lookSlotZoneKey("p", { timestamp: 1 }, 1)],
     ]);
-    // The looking player's row turns face-up in the fan once it is all in.
+    // The looking player's cards turn face-up during the flight (OPT-1128).
+    expect(flights[0]).toMatchObject({
+      sourceFaceDown: true,
+      destinationFaceDown: false,
+      flipInFlight: true,
+    });
+    expect(flights.map((f) => f.delay)).toEqual([0, 0.045]);
+  });
+
+  it("keeps an opponent's look face-down all the way", () => {
+    const events = [look(1, ["hidden", "hidden"])];
+    const index = indexDeckLooks(collectDeckLooks(events));
+    const flights = eventToTransitions(events[0], 0, null, null, undefined, index);
     expect(flights[0]).toMatchObject({ sourceFaceDown: true, destinationFaceDown: true });
   });
 
-  it("returns the rest face-down after the fan closes up and turns them over", () => {
+  it("returns the rest to the deck, turning them over in flight", () => {
     const events: GameEvent[] = [
       look(0, ["A", "B"]),
       {
@@ -151,13 +162,13 @@ describe("look fan flights (OPT-1056)", () => {
     expect(flights[1]).toMatchObject({
       cardId: "B",
       toZoneKey: "p-deck",
-      sourceFaceDown: true,
+      sourceFaceDown: false,
       destinationFaceDown: true,
+      flipInFlight: true,
       hiddenUntilDelay: true,
     });
-    const leadSeconds = lookReturnLeadMs(false, FLIP_SECONDS * 1000) / 1000;
-    expect(flights[0].delay).toBeCloseTo(leadSeconds);
-    expect(flights[1].delay).toBeGreaterThan(leadSeconds);
+    expect(flights[0].delay).toBe(0);
+    expect(flights[1].delay).toBeCloseTo(0.07);
   });
 
   it("flies an opponent's revealed pick face-up and turns it over in the hand", () => {
@@ -203,8 +214,21 @@ describe("look fan flights (OPT-1056)", () => {
     expect(flight).toMatchObject({ toZoneKey: "o-trash", sourceFaceDown: true, destinationFaceDown: false });
   });
 
-  it("holds the selection prompt for a lone look beat", () => {
-    expect(buildEventTimeline([look(0, ["A", "B"])]).holdsPrompt).toBe(true);
+  it("opens the selection prompt with the look's beat (OPT-1128)", () => {
+    expect(buildEventTimeline([look(0, ["A", "B"])]).holdMs).toBe(0);
+    const drawThenLook: GameEvent[] = [
+      {
+        type: "CARD_DRAWN",
+        playerIndex: 0,
+        timestamp: 0,
+        payload: { cardId: "Q", cardInstanceId: "q" },
+      } as GameEvent,
+      { ...look(0, ["A", "B"]), timestamp: 5 },
+    ];
+    const timeline = buildEventTimeline(drawThenLook);
+    expect(timeline.holdMs).toBe(timeline.offsets.get(5));
+    expect(timeline.holdMs).toBeGreaterThan(0);
+    expect(timeline.holdMs).toBeLessThan(timeline.durationMs);
   });
 });
 

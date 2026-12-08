@@ -23,7 +23,6 @@ import { cardStagger, cardTravel, counterReveal } from "@/lib/motion";
 import { isPickCardZoneKey } from "@/lib/game/hidden-zone-pick";
 import {
   EMPTY_DECK_LOOK_INDEX,
-  lookReturnLeadMs,
   lookSlotZoneKey,
   type DeckLookIndex,
 } from "@/lib/game/deck-look";
@@ -95,6 +94,9 @@ export interface CardTransition {
   /** For `flip: "under"`, seconds after mount when the top card's flip ends
    *  and this card swaps to its destination side. */
   pileFlipAt?: number;
+  /** Turns over during its flight, not before it (a look fan's card,
+   *  OPT-1128). See `planFlight`. */
+  flipInFlight?: boolean;
   /** Stay invisible until `delay` (OPT-1056). A card leaving the look fan
    *  shows its fan slot until then, and may not have arrived there yet. */
   hiddenUntilDelay?: boolean;
@@ -126,7 +128,7 @@ export function receivedHandsByPlayerIndex(
  *  up front, so this must cover a whole update's playback (OPT-1040). */
 const MAX_CONCURRENT = 24;
 // Safety net past a transition's own start delay (OPT-1040): the flip that
-// precedes a turned-over flight (300ms) plus the longest flight (380ms)
+// precedes a turned-over flight (260ms) plus the longest flight (420ms)
 // before the flight completes, with margin (OPT-1054). `onComplete` is the
 // normal cleanup path.
 const AUTO_EXPIRE_MS = 1500;
@@ -375,11 +377,13 @@ function deckLookTransitions(
       toZoneKey: lookSlotZoneKey(prefix, look, index),
       playerIndex: event.playerIndex,
       startedAt,
-      delay: (index * cardStagger.pileMs) / 1000,
-      // Every card lands face-down; the looking player's row turns face-up
-      // once it is all in place (`useDeckLook`).
+      // One beat with the prompt (OPT-1128): the cards deal `fanMs` apart
+      // straight to their places, and the looking player's cards turn
+      // face-up on the way. Everyone else's fan stays face-down.
+      delay: (index * cardStagger.fanMs) / 1000,
       sourceFaceDown: true,
-      destinationFaceDown: true,
+      destinationFaceDown: look.faceDown,
+      flipInFlight: true,
     }));
   }
 
@@ -388,8 +392,8 @@ function deckLookTransitions(
   const { look, slots } = source;
 
   if (event.type === "CARDS_PLACED_IN_DECK") {
-    // The fan closes up behind the pick and turns face-down first.
-    const leadMs = lookReturnLeadMs(look.faceDown, FLIP_SECONDS * 1000);
+    // The rest leave on their own beat, once the fan has closed up behind
+    // the pick, and turn face-down on their way back (OPT-1128).
     return slots.map((slot, index) => ({
       id: nextId(),
       cardId: look.cardIds[slot] ?? null,
@@ -398,9 +402,10 @@ function deckLookTransitions(
       toZoneKey: deckKey,
       playerIndex: event.playerIndex,
       startedAt,
-      delay: (leadMs + index * cardStagger.pileMs) / 1000,
-      sourceFaceDown: true,
+      delay: (index * cardStagger.pileMs) / 1000,
+      sourceFaceDown: look.faceDown,
       destinationFaceDown: true,
+      flipInFlight: true,
       hiddenUntilDelay: true,
     }));
   }

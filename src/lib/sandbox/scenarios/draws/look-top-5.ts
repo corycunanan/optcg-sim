@@ -88,7 +88,7 @@ export const lookTopFiveScenario: Scenario = {
   title: "Look at top 5 (you)",
   category: "draws",
   description:
-    "The top card flips on the deck and five cards fan into the center face-up. The pick joins the end of the hand; the rest flip face-down and go to the bottom of the deck.",
+    "Five cards fly from the deck into the center, turning face-up on the way. The pick joins the end of the hand; the rest turn face-down on their way to the bottom of the deck.",
   inputMode: "spectator",
   cardsUsed: ["OP01-001", "OP01-060", "OP01-010", "OP11-003", ...TOP_IDS],
   initialState: baseState(0),

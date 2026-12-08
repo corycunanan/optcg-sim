@@ -35,18 +35,18 @@ export function useEventPlayback(eventLog: GameEvent[]): boolean {
     if (newEvents.length === 0) return;
     lastTimestampRef.current = latest ?? since;
 
-    const { durationMs, beatCount, holdsPrompt } = buildEventTimeline(
-      newEvents,
-      { reducedMotion: !!reducedMotion },
-    );
+    const { holdMs } = buildEventTimeline(newEvents, {
+      reducedMotion: !!reducedMotion,
+    });
     // A single step reads on its own and holds nothing back, so routine
-    // plays do not flicker the board's controls. A look fan (OPT-1056) holds
-    // its selection prompt until the cards have landed.
-    if ((beatCount < 2 && !holdsPrompt) || durationMs <= 0) return;
+    // plays do not flicker the board's controls. A look fan's selection
+    // prompt opens as the look's beat starts (OPT-1128), so the modal and
+    // the deal play together.
+    if (holdMs <= 0) return;
 
     // A newer update extends playback; it never cuts a running one short.
     const now = Date.now();
-    const until = Math.max(playingUntilRef.current, now + durationMs);
+    const until = Math.max(playingUntilRef.current, now + holdMs);
     playingUntilRef.current = until;
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {

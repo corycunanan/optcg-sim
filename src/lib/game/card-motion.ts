@@ -92,6 +92,10 @@ export interface FlipCandidate {
   destinationFaceDown?: boolean;
   flip?: FlightFlip;
   pileFlipAt?: number;
+  /** A multi-card prompt move (a fan or grid, OPT-1128): every card turns
+   *  over during its flight instead of before it, and none waits under a
+   *  pile top. */
+  flipInFlight?: boolean;
 }
 
 /** DON!! moving between the DON!! deck and the field (OPT-1057). DON!! have
@@ -140,6 +144,7 @@ export function assignPileFlips<T extends FlipCandidate>(
   const piles = new Map<string, { topDelay: number; lastDelay: number }>();
   return batch.map((transition) => {
     if (!needsFlip(transition)) return transition;
+    if (transition.flipInFlight) return { ...transition, flip: "turn" };
     const fromPile =
       isFaceDownPile(transition.fromZoneKey) &&
       transition.sourceFaceDown === true;
@@ -180,7 +185,10 @@ export interface FlightPlan {
 
 /** Resolve one travel transition into its flip-then-fly timeline. A card
  *  that turns over (or sits under one that does) departs only after the
- *  flip, so it never changes side mid-air. */
+ *  flip, so it never changes side mid-air. A prompt fan's card
+ *  (`flipInFlight`, OPT-1128) departs at once and turns over on the way
+ *  (Cory 2026-12-08: fans and grids flip in flight; single board cards still
+ *  flip first). */
 export function planFlight(transition: FlipCandidate): FlightPlan {
   const delay = transition.delay ?? 0;
   const hidden =
@@ -194,6 +202,15 @@ export function planFlight(transition: FlipCandidate): FlightPlan {
       initialFaceDown: destinationFaceDown,
       faceDown: destinationFaceDown,
       flipAt: null,
+      flipInstant: false,
+      departAt: delay,
+    };
+  }
+  if (transition.flipInFlight && transition.flip === "turn") {
+    return {
+      initialFaceDown: !destinationFaceDown,
+      faceDown: destinationFaceDown,
+      flipAt: delay,
       flipInstant: false,
       departAt: delay,
     };

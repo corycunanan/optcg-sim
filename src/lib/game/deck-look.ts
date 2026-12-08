@@ -50,12 +50,6 @@ export interface DeckLook {
 /** How long the fan takes to close up behind a pick, in ms. It finishes
  *  well inside the pick's beat, before the rest move. */
 export const LOOK_REFLOW_MS = 320;
-/** Rest cards going back to the deck wait this long after their event's
- *  beat: the looking player's face-up cards first turn face-down where
- *  they lie (one shared flip). */
-export function lookReturnLeadMs(faceDown: boolean, flipMs: number): number {
-  return faceDown ? 0 : flipMs + 40;
-}
 
 /** Zone-registry key of one card in a look's fan. */
 export function lookSlotZoneKey(
