@@ -29,7 +29,7 @@ import {
 } from "@/lib/game/target-selection";
 import type { PromptButton, PromptButtonWord } from "@/lib/game/prompt-commit";
 import { promptButtons } from "@/lib/game/prompt-commit";
-import { pickCountText } from "@/lib/game/effect-modal";
+import { generatedPickHeadline, pickCountText } from "@/lib/game/effect-modal";
 import type { DeckLook } from "@/lib/game/deck-look";
 
 /** How one card of a hidden-zone pick shows in the fan. */
@@ -443,7 +443,7 @@ export function useHiddenZonePick({
       move,
       clear,
       placeById: null,
-      headline: `Choose ${keepCount} to keep`,
+      headline: generatedPickHeadline(arrange) ?? `Choose ${keepCount} to keep`,
       helper: hiddenPickHelperLine({
         zones: pick.zones,
         countMin: canKeepNone ? 0 : 1,

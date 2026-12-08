@@ -9,6 +9,7 @@ import {
   distinctPickHeadline,
   aggregateTotalText,
   effectModalHeadline,
+  generatedPickHeadline,
   effectModalOrigin,
   effectModalSource,
   isOpponentCard,
@@ -202,6 +203,57 @@ describe("effectModalHeadline", () => {
         headline: "K.O. a Character with a cost of 4 or less",
       } as unknown as PromptOptions)
     ).toBe("K.O. a Character with a cost of 4 or less");
+  });
+});
+
+describe("copy-doc headlines (OPT-1125)", () => {
+  const binary = (effectDescription: string, headline?: string) =>
+    ({
+      promptType: "PLAYER_CHOICE",
+      effectDescription,
+      choices: [
+        { id: "top", label: "Top" },
+        { id: "bottom", label: "Bottom" },
+      ],
+      ...(headline ? { headline } : {}),
+    }) as unknown as PromptOptions;
+
+  it("uses the worker's headline for an engine instruction choice", () => {
+    expect(
+      effectModalHeadline(
+        binary(
+          "Choose top or bottom of your Life cards to trash",
+          "Trash your top or bottom Life card"
+        )
+      )
+    ).toBe("Trash your top or bottom Life card");
+  });
+
+  it("keeps the button copy's line when the choice carries effect text", () => {
+    expect(
+      effectModalHeadline(
+        binary(
+          "[On Play] Place this card at the top or bottom of your deck.",
+          "[On Play] Place this card at the top or bottom of your deck"
+        )
+      )
+    ).toBe("Choose the top or bottom");
+  });
+
+  it("takes a generated keep-step headline, not the printed effect text", () => {
+    expect(
+      generatedPickHeadline({
+        headline: "Add up to 1 {Straw Hat Crew} card to your hand",
+        effectDescription: "[On Play] Look at 5 cards from the top of your deck.",
+      })
+    ).toBe("Add up to 1 {Straw Hat Crew} card to your hand");
+    expect(
+      generatedPickHeadline({
+        headline: "[On Play] Look at 5 cards from the top of your deck",
+        effectDescription: "[On Play] Look at 5 cards from the top of your deck.",
+      })
+    ).toBeUndefined();
+    expect(generatedPickHeadline({ effectDescription: "x" })).toBeUndefined();
   });
 });
 
