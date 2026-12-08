@@ -93,7 +93,12 @@ describe("EffectModal", () => {
     expect(root().props["data-expanded"]).toBe("true");
     act(() => root().props.onPointerLeave());
     expect(root().props["data-expanded"]).toBe("false");
-    act(() => root().props.onFocus());
+    // Focus from a click (no focus ring) leaves it compact (OPT-1118).
+    const mouseTarget = { id: "button", matches: () => false };
+    act(() => root().props.onFocus({ target: mouseTarget }));
+    expect(root().props["data-expanded"]).toBe("false");
+    const keyboardTarget = { id: "button", matches: () => true };
+    act(() => root().props.onFocus({ target: keyboardTarget }));
     expect(root().props["data-expanded"]).toBe("true");
     act(() =>
       root().props.onBlur({
