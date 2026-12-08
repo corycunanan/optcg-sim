@@ -18,6 +18,7 @@
 import { useMemo, useCallback } from "react";
 import type { CardData } from "@engine/types";
 import { SANDBOX_CARD_DB } from "@/lib/sandbox/sandbox-card-data";
+import { sandboxBattlePreview } from "@/lib/sandbox/battle-preview";
 import { scenarios } from "@/lib/sandbox/scenarios";
 import type { Scenario } from "@/lib/sandbox/scenarios";
 import { useScenarioRunner } from "./use-scenario-runner";
@@ -57,6 +58,11 @@ export function ScenarioRunner({ scenarioId }: ScenarioRunnerProps) {
   );
 }
 
+// The engine reads a Map; built once for the scripted body's battle preview.
+const SANDBOX_CARD_MAP = new Map<string, CardData>(
+  Object.entries(SANDBOX_CARD_DB),
+);
+
 // ─── Scripted body (OPT-289 + OPT-290 + OPT-286) ───────────────────────
 
 function ScriptedScenarioBody({ scenario }: { scenario: Scenario }) {
@@ -86,6 +92,15 @@ function ScriptedScenarioBody({ scenario }: { scenario: Scenario }) {
   );
 
   const session = useSandboxGameSession(sessionInput);
+  const battlePreview = useMemo(
+    () =>
+      sandboxBattlePreview(
+        session.game.gameState,
+        session.game.myIndex,
+        SANDBOX_CARD_MAP,
+      ),
+    [session.game.gameState, session.game.myIndex],
+  );
 
   const onLeave = useCallback(
     () => void session.navigation.handleBackToLobbies(),
@@ -106,7 +121,7 @@ function ScriptedScenarioBody({ scenario }: { scenario: Scenario }) {
     activeEffects: session.game.gameState.activeEffects,
     prohibitions: session.game.gameState.prohibitions,
     boardEffects: session.game.gameState.boardEffects,
-    battlePreview: session.game.gameState.battlePreview ?? null,
+    battlePreview,
     ...sandboxBoardPrompt(session.game),
     matchClosed: session.game.matchClosed,
     canUndo: session.game.canUndo,
@@ -165,6 +180,15 @@ function PlaygroundScenarioBody({ scenario }: { scenario: Scenario }) {
     initialState: scenario.initialState,
     cardDb: cardDbMap,
   });
+  const battlePreview = useMemo(
+    () =>
+      sandboxBattlePreview(
+        session.game.gameState,
+        session.game.myIndex,
+        cardDbMap,
+      ),
+    [session.game.gameState, session.game.myIndex, cardDbMap],
+  );
 
   const onLeave = useCallback(
     () => void session.navigation.handleBackToLobbies(),
@@ -185,7 +209,7 @@ function PlaygroundScenarioBody({ scenario }: { scenario: Scenario }) {
     activeEffects: session.game.gameState.activeEffects,
     prohibitions: session.game.gameState.prohibitions,
     boardEffects: session.game.gameState.boardEffects,
-    battlePreview: session.game.gameState.battlePreview ?? null,
+    battlePreview,
     ...sandboxBoardPrompt(session.game),
     matchClosed: session.game.matchClosed,
     canUndo: session.game.canUndo,

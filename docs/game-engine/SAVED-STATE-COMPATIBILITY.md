@@ -1252,6 +1252,16 @@ Writer test changes: assertions that new setup is mode 8 now expect 9; tests tha
 
 Tests: `opt-958-mode9-replaced-cost.test.ts` (authored Oden/Ganzui accept/decline with reload at every prompt, synthetic fixed exit, synthetic K.O. cost with authored OP08-045 Thatch, initial infeasibility), the mode 9 case in `opt-824-give-don-cost.test.ts` (OP13-007). The mode 8 deviation suites (`opt-864-decision-10-replaced-cost-rollback.test.ts`, `opt-969-mode8-policy.test.ts`, the Decision 10 cases in `opt-1001-field-trash.test.ts` and the frozen mode 8 corpora) stay unchanged.
 
+## Optional effect opened on its cost pick (OPT-1080)
+
+When an optional effect opens on its first cost pick (`session/optional-cost-opening.ts`), the cost frame carries one new optional key:
+
+* `costDeclineAbandonsEffect: true` on the effect-stack frame, so Skip on the pick declines the effect. The strict reader (`persisted-game-state.ts`) validates it; the version 5 trigger-execution owner map lists it as `absent`.
+
+No version bump, and no separate reader release: #897 (squash `89223962d1a9b088524ce814869bd2e12011322e`) added the reader and the writer together. Found in redesign audit 2 (OPT-1122).
+
+**Rollback floor:** `8922396` or newer. An earlier build rejects a game saved while an optional effect waits on its cost pick, by its unknown key (`SessionLoadError`, §5.2). Games saved at any other moment load on either side.
+
 ## DON!! split rounds (OPT-955)
 
 A `DISTRIBUTE_DON` with `max_per_target` asks its split in rounds of `SELECT_TARGET` prompts (BATCH-CONTRACT.md §5). Between rounds, the action-choice frame carries one new optional key:

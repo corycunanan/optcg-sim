@@ -11,6 +11,7 @@ import type { AggregateTotal } from "@/lib/game/target-selection";
 import {
   aggregateTotalText,
   effectModalEffectText,
+  distinctPickHeadline,
   effectModalHeadline,
   effectModalOrigin,
   effectModalSource,
@@ -382,32 +383,37 @@ export function BoardEffectModal({
     );
   }
 
+  const helper = centerStep
+    ? centerStep.helper
+    : isPick && prompt.promptType === "SELECT_TARGET"
+      ? (prompt.helperLine ?? pickHelperLine(prompt, me, opp))
+      : isDonPick && donPick
+        ? donPick.helper
+        : moveCopy
+          ? moveCopy.helper
+          : undefined;
+  const headline = centerStep?.headline
+    ? centerStep.headline
+    : moveCopy
+      ? moveCopy.headline
+      : isDonPick && donPick
+        ? donPick.headline
+        : prompt.promptType === "SELECT_TARGET"
+          ? distinctPickHeadline(
+              effectModalHeadline(prompt, cardDb),
+              helper,
+              prompt.countMax
+            )
+          : effectModalHeadline(prompt, cardDb);
+
   return (
     <EffectModal
       cardDb={cardDb}
       source={source}
       origin={origin}
-      headline={
-        centerStep?.headline
-          ? centerStep.headline
-          : moveCopy
-            ? moveCopy.headline
-            : isDonPick && donPick
-              ? donPick.headline
-              : effectModalHeadline(prompt, cardDb)
-      }
+      headline={headline}
       effectText={effectModalEffectText(prompt)}
-      helper={
-        centerStep
-          ? centerStep.helper
-          : isPick && prompt.promptType === "SELECT_TARGET"
-            ? (prompt.helperLine ?? pickHelperLine(prompt, me, opp))
-            : isDonPick && donPick
-              ? donPick.helper
-              : moveCopy
-                ? moveCopy.helper
-                : undefined
-      }
+      helper={helper}
       helperTotal={
         isPick && pick?.aggregateTotal
           ? {

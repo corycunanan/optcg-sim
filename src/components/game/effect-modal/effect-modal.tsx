@@ -124,6 +124,10 @@ export function EffectModal({
   const effectId = useId();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  // Set around the open effect's own focus() call: that focus announces the
+  // modal but must not open the effect text (OPT-1118).
+  const openingFocusRef = useRef(false);
+  const infoId = useId();
   const expanded = !hidden && !!effectText && (hovered || focused);
   const textRef = useRef<HTMLDivElement>(null);
   const [compactHeight, setCompactHeight] = useState<number>(
@@ -185,7 +189,12 @@ export function EffectModal({
     const active =
       typeof document === "undefined" ? null : document.activeElement;
     if (opening.takeFocus && !opening.hidden && !isTextEntry(active)) {
-      panelRef.current?.focus({ preventScroll: true });
+      openingFocusRef.current = true;
+      try {
+        panelRef.current?.focus({ preventScroll: true });
+      } finally {
+        openingFocusRef.current = false;
+      }
       return;
     }
     const text = promptAnnouncement(opening.origin, opening.headline);
@@ -227,7 +236,16 @@ export function EffectModal({
         )}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
-        onFocus={() => setFocused(true)}
+        onFocus={(event) => {
+          // The modal opens compact (§4): its own focus on open, and focus a
+          // mouse click leaves on a button, do not open the text. Keyboard
+          // focus does, and so does the info button however it is reached.
+          if (openingFocusRef.current) return;
+          const target = event.target as HTMLElement;
+          if (target.id === infoId || isKeyboardFocus(target)) {
+            setFocused(true);
+          }
+        }}
         onBlur={(event) => {
           if (
             !event.currentTarget.contains(event.relatedTarget as Node | null)
@@ -289,6 +307,7 @@ export function EffectModal({
               )}
               {effectText && (
                 <span
+                  id={infoId}
                   tabIndex={0}
                   role="button"
                   aria-label="Show the full effect text"
@@ -426,6 +445,17 @@ export function EffectModal({
       </div>
     </div>
   );
+}
+
+/** True when the element shows a keyboard focus ring (`:focus-visible`),
+ * that is, focus arrived by Tab rather than by a click. Engines that cannot
+ * parse the selector count every focus as keyboard focus. */
+function isKeyboardFocus(element: HTMLElement): boolean {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
 }
 
 /** "Opponent is choosing..." — three dots that fade in turn. Static under

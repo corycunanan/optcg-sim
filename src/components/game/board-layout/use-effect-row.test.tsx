@@ -43,6 +43,27 @@ const zoroFollowUp: PromptOptions = {
   sourceCard: { cardId: "OP01-025", instanceId: "p0-char-1" },
 } as PromptOptions;
 
+const leaderYouMay: PromptOptions = {
+  promptType: "OPTIONAL_EFFECT",
+  effectDescription: "You may add 1 Life card to your hand.",
+  sourceCard: { cardId: "OP01-001", instanceId: "p0-leader" },
+} as PromptOptions;
+
+const trashedFollowUp: PromptOptions = {
+  promptType: "OPTIONAL_EFFECT",
+  effectDescription: "Draw 1 card.",
+  sourceCard: { cardId: "OP01-030" },
+} as PromptOptions;
+
+const zoroCostPick: PromptOptions = {
+  promptType: "SELECT_TARGET",
+  effectDescription: "Rest 1 DON!!",
+  sourceCard: { cardId: "OP01-025", instanceId: "p0-char-1" },
+  validTargets: [],
+  countMin: 1,
+  countMax: 1,
+} as unknown as PromptOptions;
+
 const otherFollowUp: PromptOptions = {
   promptType: "OPTIONAL_EFFECT",
   effectDescription: "Draw 1 card.",
@@ -126,6 +147,59 @@ describe("useEffectRow (OPT-1096)", () => {
 
     rerender({ prompt: zoroFollowUp, promptKey: "f1" });
     expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("never answers a yes/no from a required effect picked from the row (OPT-1119)", () => {
+    const { result, onAction, rerender } = setup({ prompt: rowPrompt(), promptKey: "r1" });
+    const leader = result.current.choice!.row.tiles[0]!.pending[0]!;
+    act(() => result.current.choice!.chooseEffect(leader));
+    onAction.mockClear();
+
+    rerender({ prompt: null, promptKey: null, blocked: true });
+    expect(result.current.choice?.held).toBe(true);
+
+    // "You may add 1 Life card to your hand" from inside the Leader's effect.
+    rerender({ prompt: leaderYouMay, promptKey: "f1" });
+    expect(result.current.suppressPrompt).toBe(false);
+    rerender({ prompt: leaderYouMay, promptKey: "f1" });
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("answers only the repeat ask; a later yes/no from the same card is shown (OPT-1119)", () => {
+    const { result, onAction, rerender } = setup({ prompt: rowPrompt(), promptKey: "r1" });
+    const trashed = result.current.choice!.row.tiles[2]!.pending[0]!;
+    act(() => result.current.choice!.chooseEffect(trashed));
+    onAction.mockClear();
+
+    rerender({ prompt: trashedFollowUp, promptKey: "f1" });
+    expect(result.current.suppressPrompt).toBe(true);
+    expect(onAction).toHaveBeenCalledTimes(1);
+
+    // Still hidden until the worker moves on, with the row held.
+    rerender({ prompt: trashedFollowUp, promptKey: "f1" });
+    expect(result.current.suppressPrompt).toBe(true);
+    rerender({ prompt: null, promptKey: null, blocked: true });
+    expect(result.current.choice?.held).toBe(true);
+
+    rerender({ prompt: trashedFollowUp, promptKey: "f2" });
+    expect(result.current.suppressPrompt).toBe(false);
+    rerender({ prompt: trashedFollowUp, promptKey: "f2" });
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a yes/no after an optional effect's cost pick to the player (OPT-1119)", () => {
+    const { result, onAction, rerender } = setup({ prompt: rowPrompt(), promptKey: "r1" });
+    const zoro = result.current.choice!.row.tiles[1]!.pending[0]!;
+    act(() => result.current.choice!.chooseEffect(zoro));
+    act(() => result.current.choice!.confirm());
+    onAction.mockClear();
+
+    // OPT-1080: the effect opens on its cost pick, with no repeat ask.
+    rerender({ prompt: zoroCostPick, promptKey: "c1" });
+    expect(result.current.suppressPrompt).toBe(false);
+    rerender({ prompt: zoroFollowUp, promptKey: "f1" });
+    expect(result.current.suppressPrompt).toBe(false);
+    expect(onAction).not.toHaveBeenCalled();
   });
 
   it("leaves an ask about another card to the player and drops the held row", () => {

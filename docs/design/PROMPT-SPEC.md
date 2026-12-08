@@ -147,7 +147,7 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
 | Choose one between effects | Large option cards in the board center over a dimmed board: emblem, short title, option text | Click |
 | Choose a cost to pay | The same option cards | Select, then Confirm |
 | Top or Bottom, Active or Rested | Two buttons in the modal | Click |
-| Choose a number | One button per value in the modal. All current cards choose a cost from 0 to 10 | Click |
+| Choose a number | One button per value in the modal, up to 11 values (every current card chooses a cost from 0 to 10). Beyond 11 values, a number input with Confirm (Cory, kept in audit 2, OPT-1122) | Click; number input: Confirm (Enter) |
 | Life Trigger | Two buttons: Activate / Add to hand | Click |
 
 An option that cannot be chosen is shown dimmed, with the reason in its tooltip.
