@@ -241,7 +241,7 @@ The server sends the waiting player only what this table allows.
 | An effect of a card on the field or a played Event | "Opponent is choosing" with dots, the source card and its effect text, origin "Opponent's … effect". No buttons |
 | An effect of my card that makes the opponent choose | The same, with origin "Character effect" (my card) |
 | Life Trigger: Activate or Add to hand | A plain "Opponent is deciding". No source card and no "Trigger" label (rule 10-1-5-2: a declined Trigger is added to hand without being revealed) |
-| Picks from their hand, deck or Life | The waiting modal only. Face-down cards may show in the fan; faces never |
+| Picks from their hand, deck or Life | The waiting modal only. No faces and no card count: a pick lists only the eligible cards, so its size would reveal how many match (OPT-1117) |
 | Counter Step | "Opponent is choosing Counters", the battle line and each reveal |
 
 The waiting modal has a red top border. Selections, drags and staged picks are never shown live; moves play when they resolve.

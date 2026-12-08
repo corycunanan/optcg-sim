@@ -81,11 +81,13 @@ export interface PowerChangeRow {
 
 /**
  * One row per change, by source card ID: "OP01-006: +2000" (§7.4). The DON!!
- * bonus has no source card, so it reads "DON!!". A "becomes" effect shows
- * the power it sets.
+ * bonus has no source card, so it reads "DON!!". An effect whose source the
+ * viewer cannot see (the worker leaves it unnamed, OPT-1117) reads "Effect".
+ * A "becomes" effect shows the power it sets.
  */
 export function powerChangeRow(change: BattlePowerChange): PowerChangeRow {
-  const source = change.sourceCardId ?? "DON!!";
+  const source =
+    change.sourceCardId ?? (change.kind === "DON" ? "DON!!" : "Effect");
   const value = change.sets
     ? `becomes ${formatBattlePower(change.amount)}`
     : signed(change.amount);
@@ -171,7 +173,9 @@ export function battleLineModel(
   cardDb: CardDb,
 ): BattleLineModel {
   const defender = preview.target.controller;
-  const koId = preview.outcome.koInstanceId;
+  // The worker sends the outcome to the defender only (OPT-1117).
+  const outcome = viewer !== null && viewer === defender ? preview.outcome : undefined;
+  const koId = outcome?.koInstanceId;
   const koName =
     koId === preview.attacker.instanceId
       ? cardName(preview.attacker.cardId, cardDb)
@@ -179,10 +183,7 @@ export function battleLineModel(
   return {
     attacker: fighter(preview.attacker, cardDb),
     target: fighter(preview.target, cardDb),
-    outcome:
-      viewer !== null && viewer === defender
-        ? outcomeBadge(preview.outcome, koName)
-        : null,
+    outcome: outcome ? outcomeBadge(outcome, koName) : null,
   };
 }
 

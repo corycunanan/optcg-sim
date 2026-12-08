@@ -49,7 +49,9 @@ function powerChangesFor(
   card: CardInstance,
   data: CardData,
   printed: number,
+  power: number,
   state: GameState,
+  receivingPlayer: 0 | 1,
   cardDb: Map<string, CardData>,
 ): BattlePowerChange[] {
   const changes: BattlePowerChange[] = [];
@@ -87,7 +89,7 @@ function powerChangesFor(
         effect.sourceEffectBlockId,
       );
       if (amount === undefined) continue;
-      const source = findCardInState(state, effect.sourceCardInstanceId)?.card;
+      const source = visibleSource(state, effect.sourceCardInstanceId, receivingPlayer);
       const change: BattlePowerChange = {
         sourceCardId: source?.cardId ?? null,
         ...(source ? { sourceInstanceId: source.instanceId } : {}),
@@ -103,7 +105,47 @@ function powerChangesFor(
   changes.push(...additive);
 
   changes.push(...counterChangesFor(card, state));
+
+  // OPT-1117: the rows must add up to the total shown. A change the list
+  // cannot attribute (a base set by a layer with no active effect of its
+  // own, a value rule the scan does not model) gets one unnamed row, so the
+  // tooltip never shows a total its rows do not explain.
+  const listed = changes.reduce(
+    (sum, change) => sum + (change.sets ? change.amount - printed : change.amount),
+    0,
+  );
+  const rest = power - printed - listed;
+  if (rest !== 0) changes.push({ sourceCardId: null, kind: "EFFECT", amount: rest });
   return changes;
+}
+
+/**
+ * The effect's source card, or null when the receiving player cannot see it
+ * (OPT-1117): a card in a deck, the other player's hand, or face-down Life is
+ * never named in a power-change row. Its amount still shows, unnamed.
+ */
+function visibleSource(
+  state: GameState,
+  instanceId: string,
+  receivingPlayer: 0 | 1,
+): CardInstance | null {
+  const found = findCardInState(state, instanceId);
+  if (!found) return null;
+  const { card, playerIndex } = found;
+  switch (card.zone) {
+    case "DECK":
+      return null;
+    case "HAND":
+      return playerIndex === receivingPlayer ? card : null;
+    case "LIFE": {
+      const life = state.players[playerIndex].life.find(
+        (lifeCard) => lifeCard.instanceId === instanceId,
+      );
+      return life?.face === "UP" ? card : null;
+    }
+    default:
+      return card;
+  }
 }
 
 /**
@@ -135,6 +177,7 @@ function counterChangesFor(card: CardInstance, state: GameState): BattlePowerCha
 function combatantPreview(
   card: CardInstance,
   state: GameState,
+  receivingPlayer: 0 | 1,
   cardDb: Map<string, CardData>,
 ): BattleCombatantPreview | null {
   const data = cardDb.get(card.cardId);
@@ -147,7 +190,7 @@ function combatantPreview(
     controller: card.controller,
     basePower,
     power,
-    powerChanges: powerChangesFor(card, data, basePower, state, cardDb),
+    powerChanges: powerChangesFor(card, data, basePower, power, state, receivingPlayer, cardDb),
     powerChangeTotal: power - basePower,
   };
 }
@@ -209,9 +252,14 @@ function outcomeFor(
       return { kind: "PREVENTED", preventedBy: "REPLACEMENT" };
     }
 
+    // OPT-1116: the win check is made once, when the attack's first damage
+    // is determined (rule 7-1-4-1-1-1). A [Double Attack]'s second damage
+    // repeats only the Life-to-hand step (7-1-4-1-1-3), so at 1 Life both
+    // points are dealt and the defender ends at 0 Life without losing
+    // (qa_rules.md:156, OPT-886). Only an empty Life area loses.
     const life = state.players[target.controller].life.length;
     const outcome: BattlePreviewOutcome =
-      life < damage ? { kind: "LOSE_GAME" } : { kind: "TAKE_DAMAGE", damage };
+      life === 0 ? { kind: "LOSE_GAME" } : { kind: "TAKE_DAMAGE", damage };
     return replacement.optional ? { ...outcome, mayChange: true } : outcome;
   }
 
@@ -335,8 +383,8 @@ export function buildBattlePreview(
   if (attackerCard.zone !== "LEADER" && attackerCard.zone !== "CHARACTER") return null;
   if (targetCard.zone !== "LEADER" && targetCard.zone !== "CHARACTER") return null;
 
-  const attacker = combatantPreview(attackerCard, state, cardDb);
-  const target = combatantPreview(targetCard, state, cardDb);
+  const attacker = combatantPreview(attackerCard, state, receivingPlayer, cardDb);
+  const target = combatantPreview(targetCard, state, receivingPlayer, cardDb);
   if (!attacker || !target) return null;
 
   const preview: BattlePreview = {
@@ -344,17 +392,23 @@ export function buildBattlePreview(
     ...(battle.step ? { step: battle.step } : {}),
     attacker,
     target,
-    outcome: outcomeFor(
+  };
+
+  // OPT-1117: the outcome goes to the defender only. Its replacement checks
+  // (a "may change" mark, a mandatory substitute) can turn on what the
+  // defender holds in hand, which the attacker must not learn.
+  const defender = targetCard.controller;
+  if (receivingPlayer === defender) {
+    preview.outcome = outcomeFor(
       state,
       attackerCard,
       targetCard,
       attacker.power,
       target.power,
       cardDb,
-    ),
-  };
+    );
+  }
 
-  const defender = targetCard.controller;
   if (receivingPlayer === defender && state.turn.battleSubPhase === "COUNTER_STEP") {
     preview.counterOptions = counterOptionsFor(
       state,

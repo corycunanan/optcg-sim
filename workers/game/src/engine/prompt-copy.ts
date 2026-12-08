@@ -44,7 +44,7 @@ export const BLOCK_STEP_HEADLINE = "Block with a [Blocker] Character?";
 const FIXED_HEADLINES = {
   SELECT_BLOCKER: BLOCK_STEP_HEADLINE,
   REVEAL_TRIGGER: "Activate this Life card's Trigger?",
-  OPTIONAL_EFFECT: "Use this effect?",
+  OPTIONAL_EFFECT: "Activate this effect?",
   TRIGGER_ORDER: "Choose which effect to activate first",
   PLAYER_CHOICE: "Choose one of the following actions",
   COST_CHOICE: "Choose a cost to pay",
