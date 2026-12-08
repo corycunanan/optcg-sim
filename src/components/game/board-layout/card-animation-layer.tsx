@@ -14,7 +14,7 @@ import type { CardDb } from "@shared/game-types";
 import type { CardTransition } from "@/hooks/use-card-transitions";
 import { useZonePosition } from "@/contexts/zone-position-context";
 import {
-  FLIP_SECONDS,
+  flipSeconds,
   flightDurationMs,
   flightPose,
   onNextFrame,
@@ -405,7 +405,7 @@ function TravelGhost({
         // so the card is never seen face-up on top of the board's chrome.
         landTimer = setTimeout(
           () => setLanded(true),
-          Math.max(0, plan.departAt * 1000 + durationMs - FLIP_SECONDS * 1000),
+          Math.max(0, plan.departAt * 1000 + durationMs - flipSeconds() * 1000),
         );
       }
       if (dipPx) {

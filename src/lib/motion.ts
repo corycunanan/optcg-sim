@@ -15,6 +15,8 @@
 // keyframe arrays. Assertions in this token-only module preserve those
 // library contracts; no external or runtime data enters here.
 
+import { speedScaled } from "@/lib/animation-speed";
+
 // ─── UI Transitions ──────────────────────────────────────────────────
 
 const transitions = {
@@ -64,7 +66,7 @@ const variants = {
  *  prototype's `.modal` CSS: opacity over 200ms ease-out, y from -14px over
  *  240ms on the flight ease. Exit is the same in reverse. Reduced motion is
  *  a plain 150ms fade. */
-const promptModal = {
+const promptModalBase = {
   standard: {
     initial: { opacity: 0, y: -14 },
     animate: { opacity: 1, y: 0 },
@@ -87,7 +89,7 @@ const promptModal = {
 
 // ─── Game Board ──────────────────────────────────────────────────────
 
-const board = {
+const boardBase = {
   card: {
     /** Field card hover: a plain scale-up. Short easeOut tween with no
      *  spring overshoot and no wiggle (the bounce + tilt-wiggle was removed
@@ -590,6 +592,23 @@ const board = {
   },
 } as const;
 
+// ─── Animation speed (OPT-1126) ──────────────────────────────────────
+
+/** Game tokens read their times at the player's animation speed
+ *  (`src/lib/animation-speed.ts`): every duration, delay and stagger is a
+ *  getter, so a token read when an animation starts uses the speed set at
+ *  that moment. Hover and press feedback stay at 1×. App-wide UI tokens
+ *  above (`transitions`, `springs`, `variants`) are not game animations and
+ *  stay at 1×. */
+const FEEDBACK_KEYS: ReadonlySet<string> = new Set([
+  "hover",
+  "tap",
+  "tapReduced",
+  "handHover",
+]);
+const promptModal = speedScaled(promptModalBase);
+const board = speedScaled(boardBase, FEEDBACK_KEYS);
+
 // ─── Combined Export ─────────────────────────────────────────────────
 
 export const motionPresets = {
@@ -615,10 +634,16 @@ export const cardEligibleLift = board.card.eligibleLift;
 export const pickStateTransition = board.card.pickState;
 /** A pick fan's eligibility label fading in as its card arrives (OPT-1128,
  *  prototype `.flabel`): 180ms ease-out. */
-export const pickLabelIn = { duration: 0.18, ease: "easeOut" as const };
+export const pickLabelIn = speedScaled({
+  duration: 0.18,
+  ease: "easeOut" as const,
+});
 /** The board scrim behind a hidden-zone pick fading in and out (OPT-1128,
  *  prototype `.scrim`): 180ms ease-out. */
-export const pickScrimFade = { duration: 0.18, ease: "easeOut" as const };
+export const pickScrimFade = speedScaled({
+  duration: 0.18,
+  ease: "easeOut" as const,
+});
 /** Reduced motion: pick states change at once (OPT-1129). */
 export const pickStateTransitionReduced = { duration: 0 } as const;
 export const handPickRise = board.card.handPickRise;

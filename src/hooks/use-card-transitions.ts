@@ -14,7 +14,7 @@ import {
 } from "@/lib/game/spotlight";
 import { boardZonePrefix } from "@/components/game/board-layout/board-geometry";
 import {
-  FLIP_SECONDS,
+  flipSeconds,
   assignPileFlips,
   zoneFaceDown,
   type FlightFlip,
@@ -27,11 +27,12 @@ import {
   type DeckLookIndex,
 } from "@/lib/game/deck-look";
 import {
-  SPOTLIGHT_DWELL_MS,
+  spotlightDwellMs,
   buildEventTimeline,
   eventOffsetMs,
   isNamedDeckTrash,
 } from "@/lib/game/event-timeline";
+import { motionTime } from "@/lib/animation-speed";
 
 export interface CardTransition {
   id: string;
@@ -134,13 +135,14 @@ const MAX_CONCURRENT = 24;
 const AUTO_EXPIRE_MS = 1500;
 /** A Counter reveal holds and settles on the trash after its flight
  *  (OPT-1103): its safety net is that much longer. */
-const COUNTER_REVEAL_EXTRA_MS = counterReveal.holdMs + counterReveal.settleMs;
+const counterRevealExtraMs = () =>
+  counterReveal.holdMs + counterReveal.settleMs;
 
 /** How long one Counter reveal takes from its start, in ms. */
 export function counterRevealLengthMs(reducedMotion: boolean): number {
   const settle = counterReveal.holdMs + counterReveal.settleMs;
   if (reducedMotion) return settle;
-  return Math.round(FLIP_SECONDS * 1000) + cardTravel.maxMs + settle;
+  return Math.round(flipSeconds() * 1000) + cardTravel.maxMs + settle;
 }
 
 /** A Counter dropped on a card starts its reveal from that card (OPT-1103).
@@ -1081,7 +1083,7 @@ export function useCardTransitions(
         newSpotlight
           ? {
               id: newSpotlight.id,
-              releaseOffsetMs: spotlightOffsetMs + SPOTLIGHT_DWELL_MS,
+              releaseOffsetMs: spotlightOffsetMs + spotlightDwellMs(),
             }
           : null
       ).slice(-MAX_CONCURRENT)
@@ -1130,12 +1132,12 @@ export function useCardTransitions(
           (t) =>
             t.waitForSpotlightId !== undefined ||
             now - t.startedAt <
-              AUTO_EXPIRE_MS +
+              motionTime(AUTO_EXPIRE_MS) +
                 (t.delay ?? 0) * 1000 +
-                (t.counterReveal ? COUNTER_REVEAL_EXTRA_MS : 0)
+                (t.counterReveal ? counterRevealExtraMs() : 0)
         )
       );
-    }, AUTO_EXPIRE_MS);
+    }, motionTime(AUTO_EXPIRE_MS));
 
     return () => clearTimeout(timer);
   }, [transitions]);

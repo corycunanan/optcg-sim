@@ -17,6 +17,7 @@ import {
   type DeckLook,
 } from "@/lib/game/deck-look";
 import { buildEventTimeline, eventOffsetMs } from "@/lib/game/event-timeline";
+import { motionTime } from "@/lib/animation-speed";
 
 /** How long an answered look stays mounted for its departures to pick up
  *  their slots, when no flight references it yet. */
@@ -274,7 +275,7 @@ export function useDeckLook(
       const live =
         !look.closed ||
         inUse ||
-        now - closedSince < DECK_LOOK_CLOSE_GRACE_MS;
+        now - closedSince < motionTime(DECK_LOOK_CLOSE_GRACE_MS);
       if (!live) continue;
       let out = 0;
       // A card whose move the update already carries has left the deck in
@@ -285,7 +286,7 @@ export function useDeckLook(
       // never comes (dropped by the concurrency cap), the card shows anyway.
       const opened = openedAt.get(look.id) ?? now;
       const awaitsDeal =
-        !atMount && now - opened < DECK_LOOK_DEAL_FALLBACK_MS;
+        !atMount && now - opened < motionTime(DECK_LOOK_DEAL_FALLBACK_MS);
       const slots = look.cardIds.map((cardId, index): DeckLookSlotView => {
         const zoneKey = lookSlotZoneKey(prefix, look, index);
         const arriving =
@@ -297,7 +298,7 @@ export function useDeckLook(
           departed.has(zoneKey) ||
           (startsAt !== undefined &&
             !flying &&
-            now >= startsAt + DEPARTURE_FALLBACK_MS);
+            now >= startsAt + motionTime(DEPARTURE_FALLBACK_MS));
         // Out of the deck: resting in the fan or flying in, and not yet
         // counted by the board state or a flight back. A card still waiting
         // for its deal flight stays in the deck until the flight appears.
@@ -349,16 +350,16 @@ export function useDeckLook(
       for (const slot of view.slots) {
         const startsAt = departAt.get(slot.zoneKey);
         if (startsAt !== undefined) {
-          consider(startsAt + DEPARTURE_FALLBACK_MS);
+          consider(startsAt + motionTime(DEPARTURE_FALLBACK_MS));
         }
       }
       const opened = openedAt.get(view.look.id);
       if (opened !== undefined && !mountedLookIds.has(view.look.id)) {
-        consider(opened + DECK_LOOK_DEAL_FALLBACK_MS);
+        consider(opened + motionTime(DECK_LOOK_DEAL_FALLBACK_MS));
       }
       const closedSince = closedAt.get(view.look.id);
       if (closedSince !== undefined && Number.isFinite(closedSince)) {
-        consider(closedSince + DECK_LOOK_CLOSE_GRACE_MS);
+        consider(closedSince + motionTime(DECK_LOOK_CLOSE_GRACE_MS));
       }
     }
     if (!Number.isFinite(nextAt)) return;

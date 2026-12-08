@@ -14,6 +14,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { PlayerState } from "@shared/game-types";
 import { cn } from "@/lib/utils";
+import { motionTime } from "@/lib/animation-speed";
 
 /** How long a changed number stays gold. */
 export const MATCH_STAT_FLASH_MS = 700;
@@ -117,7 +118,10 @@ function useFlashOnChange(value: number): boolean {
   }
   useEffect(() => {
     if (flashCount === 0) return;
-    const timer = window.setTimeout(() => setFlashing(false), MATCH_STAT_FLASH_MS);
+    const timer = window.setTimeout(
+      () => setFlashing(false),
+      motionTime(MATCH_STAT_FLASH_MS),
+    );
     return () => window.clearTimeout(timer);
   }, [flashCount]);
   return flashing;

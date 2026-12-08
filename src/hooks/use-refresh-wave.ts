@@ -21,6 +21,7 @@ import {
   standUpDelays,
   type RefreshReturnToken,
 } from "@/lib/game/refresh-wave";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Players by player index. */
 export type PlayersByIndex = readonly [PlayerState | null, PlayerState | null];
@@ -214,7 +215,7 @@ export function useRefreshWave(
     // With DON!! returning, the stand-up follows their landing (see the
     // effect below); this timer is only a fallback if a flight never ends.
     schedule(
-      flights.length > 0 ? offsetMs + plan.standStartMs + STAND_FALLBACK_MS : offsetMs,
+      flights.length > 0 ? offsetMs + plan.standStartMs + motionTime(STAND_FALLBACK_MS) : offsetMs,
       startStandUp
     );
 

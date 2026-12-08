@@ -17,7 +17,7 @@ import {
 } from "@/lib/game/spotlight";
 
 import {
-  SPOTLIGHT_DWELL_MS,
+  spotlightDwellMs,
   buildEventTimeline,
 } from "@/lib/game/event-timeline";
 
@@ -133,7 +133,7 @@ export function useCardSpotlight({
 
   useEffect(() => {
     if (!active || isWaiting) return;
-    const timer = window.setTimeout(dismiss, SPOTLIGHT_DWELL_MS);
+    const timer = window.setTimeout(dismiss, spotlightDwellMs());
     return () => window.clearTimeout(timer);
   }, [active, dismiss, isWaiting]);
 

@@ -10,7 +10,7 @@ import {
 import type { CardDb, CardInstance } from "@shared/game-types";
 import { flightPose, onNextFrame } from "@/lib/game/card-motion";
 import {
-  MULLIGAN_SHUFFLE_MS,
+  mulliganShuffleMs,
   mulliganPilePoint,
   planMulliganDeal,
   planMulliganReturn,
@@ -99,7 +99,7 @@ export function MulliganRedrawStage({
     if (phase !== "shuffle") return;
     const id = window.setTimeout(
       () => setShuffleDone(true),
-      MULLIGAN_SHUFFLE_MS
+      mulliganShuffleMs()
     );
     return () => window.clearTimeout(id);
   }, [phase]);

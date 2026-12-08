@@ -18,10 +18,15 @@
  */
 
 import { cardFlip, cardTravel } from "@/lib/motion";
+import { motionTime } from "@/lib/animation-speed";
 
-/** Seconds the shared flip takes. Flights that turn a card over first hold
- *  their departure for this long. */
+/** Seconds the shared flip takes at 1× animation speed. */
 export const FLIP_SECONDS = cardFlip.duration;
+/** Seconds the shared flip takes at the player's animation speed (OPT-1126).
+ *  Flights that turn a card over first hold their departure for this long. */
+export function flipSeconds(): number {
+  return cardFlip.duration;
+}
 
 // ─── Zone sides ──────────────────────────────────────────────────────
 
@@ -154,7 +159,7 @@ export function assignPileFlips<T extends FlipCandidate>(
     const pile = piles.get(transition.fromZoneKey);
     // Siblings of one beat deal a stagger apart; a card further out belongs
     // to a later beat (OPT-1040) and is that beat's own top card.
-    if (!pile || delay - pile.lastDelay > PILE_SIBLING_WINDOW_SECONDS) {
+    if (!pile || delay - pile.lastDelay > motionTime(PILE_SIBLING_WINDOW_SECONDS)) {
       piles.set(transition.fromZoneKey, { topDelay: delay, lastDelay: delay });
       return { ...transition, flip: "turn" };
     }
@@ -162,7 +167,7 @@ export function assignPileFlips<T extends FlipCandidate>(
     return {
       ...transition,
       flip: "under",
-      pileFlipAt: pile.topDelay + FLIP_SECONDS,
+      pileFlipAt: pile.topDelay + flipSeconds(),
     };
   });
 }
@@ -219,9 +224,9 @@ export function planFlight(transition: FlipCandidate): FlightPlan {
   return {
     initialFaceDown: !destinationFaceDown,
     faceDown: destinationFaceDown,
-    flipAt: under ? (transition.pileFlipAt ?? delay + FLIP_SECONDS) : delay,
+    flipAt: under ? (transition.pileFlipAt ?? delay + flipSeconds()) : delay,
     flipInstant: under,
-    departAt: delay + FLIP_SECONDS,
+    departAt: delay + flipSeconds(),
   };
 }
 

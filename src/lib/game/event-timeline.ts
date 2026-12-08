@@ -6,7 +6,8 @@ import {
   counterReveal,
   deckRiffle,
 } from "@/lib/motion";
-import { FLIP_SECONDS } from "@/lib/game/card-motion";
+import { flipSeconds } from "@/lib/game/card-motion";
+import { motionTime } from "@/lib/animation-speed";
 import {
   counterEventInstanceIds,
   eventToSpotlight,
@@ -51,16 +52,23 @@ export const PULSE_READ_MS = 400;
  *  does not know, so the next beat may start under the wave's tail. */
 export const REFRESH_READ_MS = 400;
 
+// Lengths below read at the player's animation speed (OPT-1126): tokens
+// through their getters, the 1× constants above through `motionTime`.
 /** The longest card flight (OPT-1130 travel spec: 240–420ms by distance). */
-const FLIGHT_MS = cardTravel.maxMs;
+const flightMs = () => cardTravel.maxMs;
 /** The shared flip a card plays at its source before it travels. */
-const FLIP_MS = Math.round(FLIP_SECONDS * 1000);
-const FIZZLE_MS = Math.round(cardFizzle.transition.duration * 1000);
+const flipMs = () => Math.round(flipSeconds() * 1000);
+const fizzleMs = () => Math.round(cardFizzle.transition.duration * 1000);
 /** A Counter reveal (OPT-1103): flip, flight, hold on the trash, settle.
  *  The viewer's own Counter does not flip; the beat keeps the longer
  *  opponent's length so both players see the same pacing. */
-export const COUNTER_REVEAL_MS =
-  FLIP_MS + FLIGHT_MS + counterReveal.holdMs + counterReveal.settleMs;
+export function counterRevealMs(): number {
+  return flipMs() + flightMs() + counterReveal.holdMs + counterReveal.settleMs;
+}
+/** `SPOTLIGHT_DWELL_MS` at the current animation speed. */
+export function spotlightDwellMs(): number {
+  return motionTime(SPOTLIGHT_DWELL_MS);
+}
 
 /** Events that move a card between zones along a flight path. Siblings in the
  *  same beat fan out by `siblingStaggerMs`. */
@@ -278,19 +286,19 @@ function countedFanOut(event: GameEvent): number {
 function leadMsFor(kind: BeatKind): number {
   switch (kind) {
     case "reveal":
-      return COUNTER_REVEAL_MS;
+      return counterRevealMs();
     case "spotlight":
-      return SPOTLIGHT_DWELL_MS;
+      return spotlightDwellMs();
     case "travel":
-      return FLIGHT_MS;
+      return flightMs();
     case "transform":
-      return FIZZLE_MS;
+      return fizzleMs();
     case "pulse":
-      return PULSE_READ_MS;
+      return motionTime(PULSE_READ_MS);
     case "shuffle":
       return deckRiffle.totalMs;
     case "refresh":
-      return REFRESH_READ_MS;
+      return motionTime(REFRESH_READ_MS);
   }
 }
 
@@ -391,7 +399,7 @@ export function buildEventTimeline(
     const staggerMs = siblingStaggerMs(event.type);
     // A card that flips first holds its departure for the flip; siblings
     // under a flipping pile top wait for it too (OPT-1054).
-    const flipMs = kind === "travel" && mayFlip(event) ? FLIP_MS : 0;
+    const flipHoldMs = kind === "travel" && mayFlip(event) ? flipMs() : 0;
 
     if (joinsCurrent) {
       const innerOffsetMs = kind === "travel" ? current.nextTravelOffsetMs : 0;
@@ -400,7 +408,7 @@ export function buildEventTimeline(
         current.nextTravelOffsetMs = innerOffsetMs + fanOut * staggerMs;
         current.leadMs = Math.max(
           current.leadMs,
-          innerOffsetMs + (fanOut - 1) * staggerMs + flipMs + FLIGHT_MS
+          innerOffsetMs + (fanOut - 1) * staggerMs + flipHoldMs + flightMs()
         );
       }
       continue;
@@ -410,7 +418,7 @@ export function buildEventTimeline(
       kind,
       type: event.type,
       playerIndex: event.playerIndex,
-      leadMs: leadMsFor(kind) + flipMs + (fanOut - 1) * staggerMs,
+      leadMs: leadMsFor(kind) + flipHoldMs + (fanOut - 1) * staggerMs,
       members: [{ timestamp: event.timestamp, innerOffsetMs: 0 }],
       nextTravelOffsetMs: fanOut * staggerMs,
     });
@@ -418,11 +426,13 @@ export function buildEventTimeline(
 
   const totalLead = beats.reduce((sum, beat) => sum + beat.leadMs, 0);
   const gapCount = Math.max(0, beats.length - 1);
-  let gapMs = BEAT_GAP_MS;
-  if (gapCount > 0 && totalLead + gapCount * BEAT_GAP_MS > MAX_PLAYBACK_MS) {
+  const beatGapMs = motionTime(BEAT_GAP_MS);
+  const maxPlaybackMs = motionTime(MAX_PLAYBACK_MS);
+  let gapMs = beatGapMs;
+  if (gapCount > 0 && totalLead + gapCount * beatGapMs > maxPlaybackMs) {
     gapMs = Math.max(
-      MIN_BEAT_GAP_MS,
-      Math.floor((MAX_PLAYBACK_MS - totalLead) / gapCount)
+      motionTime(MIN_BEAT_GAP_MS),
+      Math.floor((maxPlaybackMs - totalLead) / gapCount)
     );
   }
 

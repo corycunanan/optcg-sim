@@ -29,6 +29,7 @@ import { Card } from "../card";
 import { CARD_SIZES } from "../card/sizes";
 import { FIELD_W } from "./constants";
 import type { HiddenPickSlot, HiddenZonePickState } from "./use-hidden-zone-pick";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Fan cards use the modal size token (about 1.5× a board card). */
 export const PICK_FAN_CARD = CARD_SIZES.modal;
@@ -541,7 +542,7 @@ export function HiddenZonePickFan({
                 (entered
                   ? 0
                   : cardTransitions.handReflow.duration + entryDelay) +
-                (index * PICK_LABEL_STAGGER_MS) / 1000;
+                motionTime(index * PICK_LABEL_STAGGER_MS) / 1000;
               return (
                 <motion.div
                   key={id}

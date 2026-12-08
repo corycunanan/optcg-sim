@@ -24,11 +24,15 @@ import {
   type Point,
 } from "./card-motion";
 
-const FLIP_MS = cardFlip.duration * 1000;
+const flipMs = () => cardFlip.duration * 1000;
 
 /** How long the deck shuffle takes: the shared riffle plus its closing pop
  *  (`DeckRiffle`, OPT-1055). The deal starts once the pile has settled. */
 export const MULLIGAN_SHUFFLE_MS = deckRiffle.totalMs + deckRiffle.popMs;
+/** `MULLIGAN_SHUFFLE_MS` at the player's animation speed (OPT-1126). */
+export function mulliganShuffleMs(): number {
+  return deckRiffle.totalMs + deckRiffle.popMs;
+}
 
 export interface MulliganStageGeometry {
   cardWidth: number;
@@ -99,7 +103,7 @@ export function planMulliganReturn(
 ): MulliganPhasePlan {
   const pile = mulliganPilePoint(geometry);
   const flipsEndMs =
-    count > 0 ? (count - 1) * mulliganMotion.flipStaggerMs + FLIP_MS : 0;
+    count > 0 ? (count - 1) * mulliganMotion.flipStaggerMs + flipMs() : 0;
   const cards = Array.from({ length: count }, (_, index) => {
     const from = mulliganSlotPoint(index, geometry);
     const departAtMs = flipsEndMs + index * mulliganMotion.returnStaggerMs;

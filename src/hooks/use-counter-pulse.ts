@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { GameEvent, TurnState } from "@shared/game-types";
+import { motionTime } from "@/lib/animation-speed";
 
 /**
  * Transient pulse state for the defender when a counter is used (OPT-273).
@@ -81,7 +82,7 @@ export function useCounterPulse(
         next.delete(pulsedId);
         return next;
       });
-    }, COUNTER_PULSE_DURATION_MS);
+    }, motionTime(COUNTER_PULSE_DURATION_MS));
 
     return () => clearTimeout(timer);
   }, [eventLog, defenderId]);
