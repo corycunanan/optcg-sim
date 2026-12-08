@@ -184,7 +184,7 @@ describe("OPT-1077 battle preview — outcomes", () => {
     expect(preview?.outcome).toEqual({ kind: "LOSE_GAME" });
   });
 
-  it("says the defender takes 2 damage, not the game, from [Double Attack] at 1 Life (OPT-1116)", () => {
+  it("says the defender takes 1 damage, not the game, from [Double Attack] at 1 Life (OPT-1116)", () => {
     const { state, cardDb } = base();
     const oneLife = replaceCard(withLife(state, 1, 1), 0, "char-0-v1", (card) => ({
       ...card,
@@ -196,7 +196,7 @@ describe("OPT-1077 battle preview — outcomes", () => {
       cardDb,
     );
 
-    expect(preview?.outcome).toEqual({ kind: "TAKE_DAMAGE", damage: 2 });
+    expect(preview?.outcome).toEqual({ kind: "TAKE_DAMAGE", damage: 1 });
   });
 
   it("names the Character that would be K.O.'d", () => {
@@ -709,11 +709,11 @@ describe("OPT-1116 battle preview — agrees with the engine's Damage Step", () 
     return { state: ready, cardDb };
   }
 
-  it("[Double Attack] at 1 Life: the preview says 2 damage and the game goes on", () => {
+  it("[Double Attack] at 1 Life: the preview says 1 damage (the one Life card that moves) and the game goes on", () => {
     const { state, cardDb } = doubleAttackAt(1);
     const { preview, state: after, gameOver } = playThrough(state, cardDb, "char-0-v1");
 
-    expect(preview.outcome).toEqual({ kind: "TAKE_DAMAGE", damage: 2 });
+    expect(preview.outcome).toEqual({ kind: "TAKE_DAMAGE", damage: 1 });
     expect(gameOver).toBeFalsy();
     expect(after.status).toBe("IN_PROGRESS");
     expect(after.players[1].life).toHaveLength(0);

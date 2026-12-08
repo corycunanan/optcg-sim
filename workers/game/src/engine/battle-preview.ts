@@ -257,9 +257,13 @@ function outcomeFor(
     // repeats only the Life-to-hand step (7-1-4-1-1-3), so at 1 Life both
     // points are dealt and the defender ends at 0 Life without losing
     // (qa_rules.md:156, OPT-886). Only an empty Life area loses.
+    // The preview counts the Life cards that actually move, so a [Double
+    // Attack] at 1 Life reads 1 damage (Cory, 2026-12-08).
     const life = state.players[target.controller].life.length;
     const outcome: BattlePreviewOutcome =
-      life === 0 ? { kind: "LOSE_GAME" } : { kind: "TAKE_DAMAGE", damage };
+      life === 0
+        ? { kind: "LOSE_GAME" }
+        : { kind: "TAKE_DAMAGE", damage: life < damage ? 1 : damage };
     return replacement.optional ? { ...outcome, mayChange: true } : outcome;
   }
 

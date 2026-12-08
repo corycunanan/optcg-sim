@@ -1324,10 +1324,11 @@ export interface WaitingPromptView {
  * engine computes it because it accounts for replacement effects and battle
  * prohibitions, which the client cannot see.
  *
- * - TAKE_DAMAGE: the defending Leader takes `damage` points (2 with [Double Attack]).
+ * - TAKE_DAMAGE: the defending Leader loses `damage` Life cards (2 with
+ *   [Double Attack], capped at the Life they have).
  * - LOSE_GAME: the damage would be taken at 0 Life (rules 7-1-4-1-1-1, 9-2-1-1).
- *   A [Double Attack] at 1 Life is TAKE_DAMAGE 2: its second point finds 0
- *   Life but does not defeat (rule 7-1-4-1-1-3, OPT-886).
+ *   A [Double Attack] at 1 Life is TAKE_DAMAGE 1: its second point finds 0
+ *   Life but does not defeat (rule 7-1-4-1-1-3, OPT-886), and moves no card.
  * - KO: the defending Character is K.O.'d.
  * - NO_DAMAGE: the attacker's power is lower, so nothing happens.
  * - PREVENTED: a battle prohibition or a mandatory replacement stops the result.
@@ -1341,7 +1342,7 @@ export type BattlePreviewOutcomeKind =
 
 export interface BattlePreviewOutcome {
   kind: BattlePreviewOutcomeKind;
-  /** Points of damage on TAKE_DAMAGE: 1, or 2 for [Double Attack]. */
+  /** Life cards lost on TAKE_DAMAGE: 1, or 2 for [Double Attack] with 2+ Life. */
   damage?: 1 | 2;
   /** The card K.O.'d on KO. */
   koInstanceId?: string;
