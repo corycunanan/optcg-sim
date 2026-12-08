@@ -22,7 +22,9 @@ import {
   cardTransitions,
   pickIneligibleOpacity,
   pickLabelIn,
+  pickSettleDelay,
   pickStateTransition,
+  pickStateTransitionAfter,
 } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Card } from "../card";
@@ -217,6 +219,8 @@ export function PickFanCard({
   onPointerDown,
   labelFor = "all",
   labelDelay = 0,
+  lift = true,
+  settleDelay = 0,
 }: {
   slot: HiddenPickSlot;
   cardDb: CardDb;
@@ -237,8 +241,15 @@ export function PickFanCard({
   /** Seconds before the label fades in (OPT-1128): labels follow their
    *  cards in, 30ms apart. */
   labelDelay?: number;
+  /** Eligible cards rise out of the row. A fan keeps every card at the
+   *  same height (Cory, 2026-12-08); the grid still lifts. */
+  lift?: boolean;
+  /** Seconds after mount before the pick state applies: a card that
+   *  cannot be picked lands bright, then dims and desaturates. */
+  settleDelay?: number;
 }) {
   const descriptionId = useId();
+  const [settling, setSettling] = useState(settleDelay > 0);
   const zonePos = useZonePosition();
   const instanceId = slot.card.instanceId;
   // A card picked from the trash leaves from where it was shown (OPT-1097):
@@ -280,13 +291,21 @@ export function PickFanCard({
   return (
     <motion.div
       className="relative h-full w-full"
-      initial={false}
+      initial={
+        settling ? { y: 0, opacity: 1, filter: "grayscale(0)" } : false
+      }
       animate={{
-        y: eligible ? cardEligibleLift.y : 0,
+        y: lift && eligible ? cardEligibleLift.y : 0,
         opacity: ineligible ? pickIneligibleOpacity : 1,
+        filter: ineligible ? "grayscale(1)" : "grayscale(0)",
         scale: dragging || grabbed ? 1.06 : 1,
       }}
-      transition={pickStateTransition}
+      transition={
+        settling ? pickStateTransitionAfter(settleDelay) : pickStateTransition
+      }
+      onAnimationComplete={() => {
+        if (settling) setSettling(false);
+      }}
     >
       <button
         ref={registerRef}
@@ -308,7 +327,7 @@ export function PickFanCard({
         className={cn(
           "rounded-card pointer-events-auto relative block h-full w-full border-0 bg-transparent p-0 select-none focus-visible:ring-4 focus-visible:ring-gb-signal-eligible focus-visible:outline-none",
           orderStep ? "touch-none" : "touch-pan-y",
-          ineligible && "cursor-default grayscale",
+          ineligible && "cursor-default",
           eligible && "cursor-pointer",
           !orderStep && selected && "cursor-pointer",
           reorderable && (dragging ? "cursor-grabbing" : "cursor-grab"),
@@ -538,11 +557,15 @@ export function HiddenZonePickFan({
               // until its flight lands on this spot.
               const arriving = fromLook && !!arrivingIds?.has(id);
               const entryDelay = entered ? 0 : (index * cardStagger.fanMs) / 1000;
+              const landDelay = entered
+                ? 0
+                : cardTransitions.handReflow.duration + entryDelay;
               const labelDelay =
-                (entered
-                  ? 0
-                  : cardTransitions.handReflow.duration + entryDelay) +
-                motionTime(index * PICK_LABEL_STAGGER_MS) / 1000;
+                landDelay + motionTime(index * PICK_LABEL_STAGGER_MS) / 1000;
+              // A card that lands now (out of its pile, or off a look's
+              // flight) shows bright first, then settles into its state.
+              const lands = !mountedHidden && !reducedMotion && (fromLook || !entered);
+              const settleDelay = lands ? landDelay + pickSettleDelay() : 0;
               return (
                 <motion.div
                   key={id}
@@ -587,6 +610,8 @@ export function HiddenZonePickFan({
                     onKeyDown={(event) => reorder.onKeyDown(id, event)}
                     onPointerDown={(event) => reorder.onPointerDown(id, event)}
                     labelDelay={labelDelay}
+                    lift={false}
+                    settleDelay={settleDelay}
                   />
                   )}
                 </motion.div>

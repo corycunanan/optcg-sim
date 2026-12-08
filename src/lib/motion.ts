@@ -165,7 +165,12 @@ const boardBase = {
       default: { duration: 0.15, ease: "easeOut" as const },
       y: { duration: 0.16, ease: "easeOut" as const },
       opacity: { duration: 0.2, ease: "easeOut" as const },
+      filter: { duration: 0.2, ease: "easeOut" as const },
     },
+    /** How long a fan card that cannot be picked stays bright after it
+     *  lands before it dims and desaturates, so the player sees every card
+     *  first (Cory, 2026-12-08). */
+    pickSettleDelayMs: 180,
     /** Attacker ring pulse (OPT-273). Sustained loop on the highlight ring
      *  while a card is the designated attacker — opacity + scale breathe
      *  together so the ring reads as a pulse rather than a blinking stroke. */
@@ -634,6 +639,21 @@ export const cardAttackerPulse = board.card.attackerPulse;
 export const cardEligibleBreathe = board.card.eligibleBreathe;
 export const cardEligibleLift = board.card.eligibleLift;
 export const pickStateTransition = board.card.pickState;
+/** Seconds a newly landed fan card waits before its pick state (dim,
+ *  desaturate) applies. Speed-scaled. */
+export function pickSettleDelay(): number {
+  return board.card.pickSettleDelayMs / 1000;
+}
+/** `pickStateTransition` with every value held back by `delay` seconds. */
+export function pickStateTransitionAfter(delay: number) {
+  const t = board.card.pickState;
+  return {
+    default: { ...t.default, delay },
+    y: { ...t.y, delay },
+    opacity: { ...t.opacity, delay },
+    filter: { ...t.filter, delay },
+  };
+}
 /** A pick fan's eligibility label fading in as its card arrives (OPT-1128,
  *  prototype `.flabel`): 180ms ease-out. */
 export const pickLabelIn = speedScaled({
