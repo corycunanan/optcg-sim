@@ -65,7 +65,7 @@ describe("waitingModalView (Prompt Spec §10)", () => {
   });
 
   it("a hidden-zone decision shows the headline only", () => {
-    const modal = build(view({ kind: "DECISION", faceDownCount: 3 }));
+    const modal = build(view({ kind: "DECISION" }));
     expect(modal.source).toBeNull();
     expect(modal.effectText).toBeUndefined();
     expect(modal.headline).toBe(WAITING_CHOOSING);

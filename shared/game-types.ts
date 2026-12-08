@@ -1315,8 +1315,6 @@ export interface WaitingPromptView {
   source?: WaitingPromptSource;
   /** The source card's printed effect text, where it has one. */
   effectText?: string;
-  /** How many face-down cards the pick lays out, when it picks from a hidden zone. */
-  faceDownCount?: number;
 }
 
 // ─── Battle preview (OPT-1077) ────────────────────────────────────────────────
@@ -1327,7 +1325,9 @@ export interface WaitingPromptView {
  * prohibitions, which the client cannot see.
  *
  * - TAKE_DAMAGE: the defending Leader takes `damage` points (2 with [Double Attack]).
- * - LOSE_GAME: the damage would be taken with too little Life left (rule 9-1-1).
+ * - LOSE_GAME: the damage would be taken at 0 Life (rules 7-1-4-1-1-1, 9-2-1-1).
+ *   A [Double Attack] at 1 Life is TAKE_DAMAGE 2: its second point finds 0
+ *   Life but does not defeat (rule 7-1-4-1-1-3, OPT-886).
  * - KO: the defending Character is K.O.'d.
  * - NO_DAMAGE: the attacker's power is lower, so nothing happens.
  * - PREVENTED: a battle prohibition or a mandatory replacement stops the result.
@@ -1357,7 +1357,10 @@ export interface BattlePreviewOutcome {
 
 /** One change to a fighter's power in this battle (Prompt Spec §7.4 tooltip). */
 export interface BattlePowerChange {
-  /** The card the change comes from, or null for the DON!! bonus. */
+  /**
+   * The card the change comes from, or null for the DON!! bonus and for an
+   * effect whose source the receiving player cannot see (OPT-1117).
+   */
   sourceCardId: string | null;
   sourceInstanceId?: string;
   /** DON!! bonus, a Counter card, or an effect. */
@@ -1377,7 +1380,7 @@ export interface BattleCombatantPreview {
   /** Power right now, Counters included. */
   power: number;
   powerChanges: BattlePowerChange[];
-  /** Sum of the changes: `power` minus `basePower`. */
+  /** `power` minus `basePower`; the changes always add up to it ("becomes" rows count as their new power minus `basePower`). */
   powerChangeTotal: number;
 }
 
@@ -1398,7 +1401,11 @@ export interface BattlePreview {
   step?: BattleSubPhase;
   attacker: BattleCombatantPreview;
   target: BattleCombatantPreview;
-  outcome: BattlePreviewOutcome;
+  /**
+   * The battle's result, on the defender's snapshot only (OPT-1117): its
+   * replacement checks can depend on the defender's hand.
+   */
+  outcome?: BattlePreviewOutcome;
   /**
    * The defender's own Counter cards, on the defender's snapshot only and
    * only during the Counter Step: a hand is private.

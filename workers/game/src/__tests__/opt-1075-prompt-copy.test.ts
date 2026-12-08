@@ -372,7 +372,7 @@ describe("OPT-1075 prompt copy — headline", () => {
     expect(don.headline).toBe("Move up to 2 DON!! between your Leader and Characters");
   });
 
-  it('words a plain optional effect as "Use this effect?"', () => {
+  it('words a plain optional effect as "Activate this effect?"', () => {
     const { state, cardDb } = base();
     const copy = copyOf(
       state,
@@ -386,7 +386,7 @@ describe("OPT-1075 prompt copy — headline", () => {
       },
       cardDb,
     );
-    expect(copy.headline).toBe("Use this effect?");
+    expect(copy.headline).toBe("Activate this effect?");
     expect(copy.helperLine).toBeUndefined();
   });
 });
@@ -644,7 +644,7 @@ describe("OPT-1075 prompt copy — golden", () => {
           "originLabel": "Trigger effect",
         },
         "optional effect": {
-          "headline": "Use this effect?",
+          "headline": "Activate this effect?",
           "helperLine": undefined,
           "originLabel": undefined,
         },
