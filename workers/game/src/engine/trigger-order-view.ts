@@ -28,6 +28,7 @@ import type {
   PendingPromptState,
   QueuedTrigger,
 } from "../types.js";
+import { damagedPlayerOf } from "../../../../shared/game-types.js";
 import { findCardInstance } from "./state.js";
 import { withStableOrderingIds } from "./trigger-ordering.js";
 
@@ -91,8 +92,18 @@ function currentSource(state: GameState, instanceId: string): CardInstance | nul
   return findCardInstance(state, id);
 }
 
-/** A plain sentence for the event that fired the group, when it is public. */
-function eventLabelFor(
+/**
+ * A plain sentence for the event that fired the group, when it is public:
+ * the eyebrow of the "Activate an effect?" row (PROMPT-SPEC §6.5, wording
+ * from the copy doc's "Activate an effect?" table, OPT-1124). "your" is the
+ * player answering the prompt; the other player's version reads "your
+ * opponent's". Undefined for an event the table does not cover, and the
+ * client falls back to "Several effects".
+ *
+ * Hidden information: a card trashed from hand or a Life card added to hand
+ * is never named; every card that is named was public when the event fired.
+ */
+export function eventLabelFor(
   state: GameState,
   trigger: QueuedTrigger | undefined,
   respondingPlayer: 0 | 1,
@@ -102,26 +113,90 @@ function eventLabelFor(
   if (!event) return undefined;
   const name = (cardId: string | undefined): string | undefined =>
     cardId ? cardDb.get(cardId)?.name : undefined;
-  const nameOfInstance = (instanceId: string): string | undefined =>
-    name(findCardInstance(state, instanceId)?.cardId);
+  const nameOfInstance = (instanceId: string | undefined): string | undefined =>
+    instanceId ? name(findCardInstance(state, instanceId)?.cardId) : undefined;
+  const mine = event.playerIndex === undefined || event.playerIndex === respondingPlayer;
+  const your = mine ? "your" : "your opponent's";
+  const named = (cardName: string | undefined, rest: string): string | undefined =>
+    cardName ? `${cardName} ${rest}` : undefined;
+  const payload = (event.payload ?? {}) as Record<string, unknown>;
+  const text = (key: string): string | undefined =>
+    typeof payload[key] === "string" ? (payload[key] as string) : undefined;
+
   switch (event.type) {
-    case "CARD_PLAYED": {
+    case "CARD_PLAYED":
       // A played card is public (rule 3-1-2: it enters the field face up).
-      const cardName = name(event.payload?.cardId);
-      return cardName ? `${cardName} was played` : undefined;
-    }
-    case "ATTACK_DECLARED": {
-      if (event.playerIndex !== undefined && event.playerIndex !== respondingPlayer) {
-        return "Your opponent attacked";
-      }
-      const attacker = event.payload ? nameOfInstance(event.payload.attackerInstanceId) : undefined;
-      return attacker ? `${attacker} attacked` : undefined;
-    }
-    case "CARD_KO": {
+      return named(name(text("cardId")), "was played");
+    case "ATTACK_DECLARED":
+      if (!mine) return "Your opponent attacked";
+      return named(nameOfInstance(text("attackerInstanceId")), "attacked");
+    case "CARD_KO":
       // A K.O.'d card goes to the trash face up, so its name is public.
-      const cardName = name(event.payload?.cardId);
-      return cardName ? `${cardName} was K.O.'d` : undefined;
+      return named(name(text("cardId")), "was K.O.'d");
+    case "TURN_STARTED":
+      return `Start of ${your} turn`;
+    case "TURN_ENDED":
+      return `End of ${your} turn`;
+    case "DON_DETACHED":
+      // Only a return to the DON!! deck fires DON_RETURNED_TO_DON_DECK; the
+      // Refresh Phase return to the cost area carries no count.
+      return payload.to === "COST_AREA" ? undefined : `DON!! returned to ${your} DON!! deck`;
+    case "BLOCK_DECLARED":
+      return named(nameOfInstance(text("blockerInstanceId")), "blocked");
+    case "CARD_STATE_CHANGED": {
+      if (payload.newState !== "RESTED") return undefined;
+      return named(nameOfInstance(text("cardInstanceId") ?? text("targetInstanceId")), "was rested");
     }
+    case "EVENT_ACTIVATED_FROM_HAND": {
+      // An Event is revealed as it is activated.
+      const eventName = name(text("cardId")) ?? nameOfInstance(text("cardInstanceId"));
+      if (!eventName) return undefined;
+      return mine ? `You activated ${eventName}` : `Your opponent activated ${eventName}`;
+    }
+    case "DAMAGE_DEALT": {
+      const damaged = damagedPlayerOf(event as { playerIndex: 0 | 1; payload: { damagedPlayerIndex?: 0 | 1 } });
+      return damaged === respondingPlayer ? "You took damage" : "Your opponent took damage";
+    }
+    case "CARD_TRASHED": {
+      // A card trashed from hand is not named (OPT-1124 acceptance).
+      if (payload.from === "HAND") return `A card was trashed from ${your} hand`;
+      if (payload.sourceZone === "CHARACTER") return named(name(text("cardId")), "left the field");
+      return undefined;
+    }
+    case "CARD_RETURNED_TO_DECK":
+    case "CARD_ADDED_TO_LIFE":
+      // The card was public on the field; where it went may not be.
+      return payload.sourceZone === "CHARACTER"
+        ? named(name(text("cardId")), "left the field")
+        : undefined;
+    case "CARD_RETURNED_TO_HAND":
+      return payload.sourceZone === undefined || payload.sourceZone === "CHARACTER"
+        ? named(name(text("cardId")), "returned to hand")
+        : undefined;
+    case "CARD_REMOVED_FROM_LIFE":
+      return "A Life card was removed";
+    case "TRIGGER_ACTIVATED":
+      return "A [Trigger] was activated";
+    case "COMBAT_VICTORY":
+      return named(nameOfInstance(text("cardInstanceId")), "won its battle");
+    case "CHARACTER_BATTLES":
+      return named(nameOfInstance(text("cardInstanceId")), "battled");
+    case "END_OF_BATTLE":
+      return "End of battle";
+    case "DON_GIVEN_TO_CARD": {
+      const recipient = nameOfInstance(text("targetInstanceId"));
+      return recipient ? `DON!! was given to ${recipient}` : undefined;
+    }
+    case "DRAW_OUTSIDE_DRAW_PHASE": {
+      const count = typeof payload.count === "number" ? payload.count : 1;
+      const cards = count === 1 ? "a card" : `${count} cards`;
+      return mine ? `You drew ${cards}` : `Your opponent drew ${cards}`;
+    }
+    case "LIFE_COUNT_BECOMES_ZERO":
+      return mine ? "Your Life reached 0" : "Your opponent's Life reached 0";
+    case "CARD_ADDED_TO_HAND_FROM_LIFE":
+      // The Life card is not named: it went to a hand.
+      return `A Life card was added to ${your} hand`;
     default:
       return undefined;
   }

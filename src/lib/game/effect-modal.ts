@@ -158,6 +158,23 @@ export function promptCopyOf(prompt: PromptOptions): PromptCopy {
 }
 
 /**
+ * The worker's headline when it says what the pick does, not when it only
+ * repeats the printed effect text (the worker's fallback when it cannot
+ * generate one). The look-at-top keep step uses it over its own "Choose a
+ * card to keep" (OPT-1125).
+ */
+export function generatedPickHeadline(
+  prompt: Pick<PromptCopy, "headline"> & { effectDescription?: string }
+): string | undefined {
+  const sent = prompt.headline?.trim();
+  if (!sent) return undefined;
+  const printed = prompt.effectDescription?.trim().replace(/\.$/, "");
+  if (printed && sent === printed.replace(/\bKO\b/g, "K.O.")) return undefined;
+  if (sent.includes("[") || sent.includes(":")) return undefined;
+  return sent;
+}
+
+/**
  * One-line headline (§5): what the player is choosing, sentence case. The
  * worker writes it (OPT-1075); the per-type lines below cover a prompt from a
  * state saved before that. Two-button and number choices keep their own
@@ -172,6 +189,15 @@ export function effectModalHeadline(
     const kind =
       prompt.promptType === "PLAYER_CHOICE" ? classifyPlayerChoice(prompt) : null;
     if (kind !== "binary" && kind !== "number") return sent;
+    // An engine instruction ("Choose top or bottom of …") gets the worker's
+    // copy-doc wording (OPT-1125); effect text keeps the button copy's line.
+    if (
+      prompt.promptType === "PLAYER_CHOICE" &&
+      kind === "binary" &&
+      buttonChoiceCopy(prompt, kind).effectText === undefined
+    ) {
+      return sent;
+    }
   }
   switch (prompt.promptType) {
     case "OPTIONAL_EFFECT":
