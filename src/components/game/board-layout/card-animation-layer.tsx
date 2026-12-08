@@ -287,7 +287,12 @@ function TravelGhost({
   /** Viewport px per design px: distance, duration and arc use design px. */
   boardScale: number;
   /** A fixed duration and lower arc cap (DON!! tokens). */
-  profile?: { durationMs: number; arcMaxPx: number };
+  profile?: {
+    durationMs: number;
+    arcMaxPx: number;
+    /** Overrides the flight ease (give DON!!, OPT-1132). */
+    ease?: readonly [number, number, number, number];
+  };
   /** Replaces the travelling card (a DON!! token). */
   content?: React.ReactNode;
   /** Landing rotation; defaults to the played card's orientation. */
@@ -412,7 +417,7 @@ function TravelGhost({
       }
       controls = animate(progress, 1, {
         duration: durationMs / 1000,
-        ease: cardTravel.ease,
+        ease: profile?.ease ? [...profile.ease] : cardTravel.ease,
         delay: plan.departAt,
         onUpdate: apply,
         onComplete: () => {

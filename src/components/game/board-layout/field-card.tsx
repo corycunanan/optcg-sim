@@ -13,6 +13,8 @@ import {
   cardReject,
   cardRejectReduced,
   cardEligibleLift,
+  pickStateTransition,
+  pickStateTransitionReduced,
   cardWinnerPulse,
   pickIneligibleOpacity,
 } from "@/lib/motion";
@@ -458,7 +460,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
         x: winnerFeedbackActive ? cardWinnerPulse.x : 0,
         // Pick states (Prompt Spec §6.1): eligible cards lift, cards that
         // cannot be picked fade to about a third and desaturate.
-        y: targetSelection?.eligible ? cardEligibleLift.y : 0,
+        y: targetSelection?.eligible && !reducedMotion ? cardEligibleLift.y : 0,
         opacity: isDragging
           ? 0.3
           : targetSelection?.disabledReason
@@ -471,7 +473,9 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
       ? cardWinnerPulse.transition
       : shouldEnter
         ? { scale: cardEntry, opacity: { duration: 0.2, ease: "easeOut" as const } }
-        : { duration: 0.15, ease: "easeOut" as const };
+        : reducedMotion
+          ? pickStateTransitionReduced
+          : pickStateTransition;
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -814,7 +818,7 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
       animate={{
         ...ENTRY_ANIMATE,
         x: winnerFeedbackActive ? cardWinnerPulse.x : 0,
-        y: targetSelection?.eligible ? cardEligibleLift.y : 0,
+        y: targetSelection?.eligible && !reducedMotion ? cardEligibleLift.y : 0,
         opacity: targetSelection?.disabledReason ? pickIneligibleOpacity : 1,
       }}
       transition={
@@ -822,7 +826,9 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
           ? cardWinnerPulse.transition
           : shouldEnter
             ? cardEntry
-            : { duration: 0 }
+            : reducedMotion
+              ? pickStateTransitionReduced
+              : pickStateTransition
       }
       onClick={
         targetSelection && !targetSelection.disabledReason

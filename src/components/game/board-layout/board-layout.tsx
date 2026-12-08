@@ -109,6 +109,7 @@ import { HiddenZonePickFan } from "./hidden-zone-pick-fan";
 import { HiddenZonePickGrid } from "./hidden-zone-pick-grid";
 import { boardZonePrefix } from "./board-geometry";
 import { BattleStepModal } from "../effect-modal/battle-step-modal";
+import { PromptModalPresence } from "../effect-modal/prompt-modal-presence";
 import {
   battleStepView,
   isBattleStepKind,
@@ -587,6 +588,16 @@ function BoardLayoutInner({
   );
   const waitingHidden = waitingKey !== null && hiddenWaitingKey === waitingKey;
   const effectModalOpen = !!effectModalPrompt || !!waitingView;
+  // One key per prompt (OPT-1127): a new key replays the modal's enter.
+  const effectModalKey = effectModalPrompt
+    ? `prompt:${activePromptId ?? effectModalPrompt.promptType}`
+    : waitingView
+      ? `waiting:${waitingKey ?? "view"}`
+      : null;
+  const battleModalKey =
+    !effectModalPrompt && battleStep
+      ? `battle:${battleStepKey ?? battleStep.kind}`
+      : null;
   // The opponent's hand strip yields to whichever top-center modal is open.
   const topModalOpen = effectModalOpen || !!battleStep;
   const battleStepHidden =
@@ -1434,23 +1445,23 @@ function BoardLayoutInner({
       {interactiveBoardOverlaysEnabled && (
         <>
           {/* ── Effect modal (top center, Prompt Spec §2) ──────────────── */}
-          {effectModalOpen && (
+          {/* Always mounted so the modal can play its exit (OPT-1127). */}
+          <div
+            className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+            style={{ top: boardTop }}
+          >
             <div
-              className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
-              style={{ top: boardTop }}
+              className="relative shrink-0"
+              style={{ width: FIELD_W, height: 0, zoom: boardScale }}
             >
               <div
-                className="relative shrink-0"
-                style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+                className="absolute"
+                style={{
+                  top: EFFECT_MODAL_FIELD_OFFSET_Y,
+                  left: FIELD_W / 2,
+                }}
               >
-                <div
-                  className="absolute"
-                  style={{
-                    top: EFFECT_MODAL_FIELD_OFFSET_Y,
-                    left: FIELD_W / 2,
-                    transform: "translateX(-50%)",
-                  }}
-                >
+                <PromptModalPresence modalKey={effectModalKey}>
                   {effectModalPrompt ? (
                     <BoardEffectModal
                       key={activePromptId ?? effectModalPrompt.promptType}
@@ -1499,86 +1510,87 @@ function BoardLayoutInner({
                       }
                     />
                   ) : null}
-                </div>
+                </PromptModalPresence>
               </div>
             </div>
-          )}
+          </div>
 
           {/* ── Block Step / Counter Step (Prompt Spec §7) ──────────────── */}
-          {!effectModalPrompt && battleStep && (
+          <div
+            className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+            style={{ top: boardTop }}
+          >
             <div
-              className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
-              style={{ top: boardTop }}
+              className="relative shrink-0"
+              style={{ width: FIELD_W, height: 0, zoom: boardScale }}
             >
               <div
-                className="relative shrink-0"
-                style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+                className="absolute"
+                style={{
+                  top: EFFECT_MODAL_FIELD_OFFSET_Y,
+                  left: FIELD_W / 2,
+                }}
               >
-                <div
-                  className="absolute"
-                  style={{
-                    top: EFFECT_MODAL_FIELD_OFFSET_Y,
-                    left: FIELD_W / 2,
-                    transform: "translateX(-50%)",
-                  }}
-                >
-                  <BattleStepModal
-                    key={battleStepKey ?? undefined}
-                    view={battleStep}
-                    cardDb={cardDb}
-                    battleLine={battleLine}
-                    canConfirm={
-                      battleStep.kind === "COUNTER_STEP"
-                        ? counterStepActive && counterStep.canConfirm
-                        : blockStepInputEnabled && !!bs.selectedBlockerId
-                    }
-                    onConfirm={
-                      battleStep.kind === "COUNTER_STEP"
-                        ? () => {
-                            const taken = counterStep.takeAction();
-                            if (!taken) return;
-                            // No card picked: nothing to confirm on the
-                            // board, and the Event's own prompt asks.
-                            if (taken.skippedTarget) {
-                              playCounter(taken.action, { skippedTarget: true });
-                            } else {
-                              handleDropAction(taken.action);
+                <PromptModalPresence modalKey={battleModalKey}>
+                  {battleStep && (
+                    <BattleStepModal
+                      key={battleStepKey ?? undefined}
+                      view={battleStep}
+                      cardDb={cardDb}
+                      battleLine={battleLine}
+                      canConfirm={
+                        battleStep.kind === "COUNTER_STEP"
+                          ? counterStepActive && counterStep.canConfirm
+                          : blockStepInputEnabled && !!bs.selectedBlockerId
+                      }
+                      onConfirm={
+                        battleStep.kind === "COUNTER_STEP"
+                          ? () => {
+                              const taken = counterStep.takeAction();
+                              if (!taken) return;
+                              // No card picked: nothing to confirm on the
+                              // board, and the Event's own prompt asks.
+                              if (taken.skippedTarget) {
+                                playCounter(taken.action, { skippedTarget: true });
+                              } else {
+                                handleDropAction(taken.action);
+                              }
                             }
-                          }
-                        : declareSelectedBlocker
-                    }
-                    onPass={
-                      (battleStep.kind === "COUNTER_STEP"
-                        ? counterStepActive
-                        : blockStepInputEnabled)
-                        ? () => {
-                            counterStep.reset();
-                            // A Blocker staged before Pass must not carry
-                            // into the next Block Step.
-                            bs.setSelectedBlockerId(null);
-                            dispatchBoardAction({ type: "PASS" });
-                          }
-                        : undefined
-                    }
-                    reset={
-                      battleStep.kind === "COUNTER_STEP" && counterStepActive
-                        ? {
-                            onReset: counterStep.reset,
-                            disabled: !counterStep.hasStaged,
-                          }
-                        : undefined
-                    }
-                    hidden={battleStepHidden}
-                    onToggleHidden={() =>
-                      setHiddenBattleStepKey(
-                        battleStepHidden ? null : battleStepKey
-                      )
-                    }
-                  />
-                </div>
+                          : declareSelectedBlocker
+                      }
+                      onPass={
+                        (battleStep.kind === "COUNTER_STEP"
+                          ? counterStepActive
+                          : blockStepInputEnabled)
+                          ? () => {
+                              counterStep.reset();
+                              // A Blocker staged before Pass must not carry
+                              // into the next Block Step.
+                              bs.setSelectedBlockerId(null);
+                              dispatchBoardAction({ type: "PASS" });
+                            }
+                          : undefined
+                      }
+                      reset={
+                        battleStep.kind === "COUNTER_STEP" && counterStepActive
+                          ? {
+                              onReset: counterStep.reset,
+                              disabled: !counterStep.hasStaged,
+                            }
+                          : undefined
+                      }
+                      hidden={battleStepHidden}
+                      onToggleHidden={() =>
+                        setHiddenBattleStepKey(
+                          battleStepHidden ? null : battleStepKey
+                        )
+                      }
+                    />
+                  )}
+                </PromptModalPresence>
               </div>
             </div>
-          )}
+          </div>
 
           <SpotlightOverlay
             presentation={spotlight.presentation}

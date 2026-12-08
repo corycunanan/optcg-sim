@@ -7,7 +7,9 @@ import {
   type GameEvent,
   type PlayerState,
 } from "@shared/game-types";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
+import { logLineIn } from "@/lib/motion";
 import type { ChatMessage } from "@/components/social/apply-message-event";
 import { EffectSegments } from "@/components/cards/effect-text";
 import { TooltipProvider } from "@/components/ui";
@@ -447,6 +449,19 @@ export function EventLog({
   // Keyed on the newest line, not the count: once the log is at its cap a
   // new line replaces an old one and the count stays the same.
   const newestKey = entries[entries.length - 1]?.key;
+  // Lines already there on the first render (a reload, a spectator joining)
+  // appear at once; later lines fade and rise in (OPT-1132).
+  const reducedMotion = !!useReducedMotion();
+  const firstKeysRef = useRef<ReadonlySet<string> | null>(null);
+  if (firstKeysRef.current === null) {
+    firstKeysRef.current = new Set(entries.map((entry) => entry.key));
+  }
+  const lineEnter = (key: string) =>
+    firstKeysRef.current?.has(key)
+      ? false
+      : reducedMotion
+        ? logLineIn.initialReduced
+        : logLineIn.initial;
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -500,8 +515,11 @@ export function EventLog({
         <ol className="mt-auto flex flex-col gap-2">
           {entries.map((entry) =>
             entry.kind === "chat" ? (
-              <li
+              <motion.li
                 key={entry.key}
+                initial={lineEnter(entry.key)}
+                animate={logLineIn.animate}
+                transition={logLineIn.transition}
                 data-chat-line
                 className={cn(
                   "text-gb-text-bright text-base leading-6 break-words",
@@ -517,10 +535,13 @@ export function EventLog({
                   {entry.fromSelf ? "You" : "Opponent"}
                 </span>
                 {entry.body}
-              </li>
+              </motion.li>
             ) : (
-              <li
+              <motion.li
                 key={entry.key}
+                initial={lineEnter(entry.key)}
+                animate={logLineIn.animate}
+                transition={logLineIn.transition}
                 className={cn(
                   "text-base leading-6 break-words",
                   entry.line.accent ?? "text-gb-text",
@@ -528,7 +549,7 @@ export function EventLog({
                 )}
               >
                 <EventLogLine line={entry.line} cardDb={cardDb} />
-              </li>
+              </motion.li>
             ),
           )}
         </ol>
