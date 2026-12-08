@@ -168,19 +168,20 @@ describe("planFlight", () => {
 });
 
 describe("flightDurationMs", () => {
-  it("is 180ms + 0.12ms per px, clamped to 220–380ms", () => {
-    expect(flightDurationMs(0)).toBe(220);
-    expect(flightDurationMs(500)).toBeCloseTo(240, 5);
-    expect(flightDurationMs(1000)).toBeCloseTo(300, 5);
-    expect(flightDurationMs(2000)).toBe(380);
+  it("is 180ms + 0.24ms per px, clamped to 240–420ms (OPT-1130)", () => {
+    expect(flightDurationMs(0)).toBe(240);
+    expect(flightDurationMs(500)).toBeCloseTo(300, 5);
+    expect(flightDurationMs(700)).toBeCloseTo(348, 5);
+    expect(flightDurationMs(1000)).toBeCloseTo(420, 5);
+    expect(flightDurationMs(2000)).toBe(420);
   });
 });
 
 describe("arc geometry", () => {
-  it("peaks at 6% of the distance, capped at 48px", () => {
-    expect(arcHeight(400)).toBeCloseTo(24, 5);
-    expect(arcHeight(800)).toBe(48);
-    expect(arcHeight(2000)).toBe(48);
+  it("peaks at 8% of the distance, capped at 35px (OPT-1130)", () => {
+    expect(arcHeight(400)).toBeCloseTo(32, 5);
+    expect(arcHeight(800)).toBe(35);
+    expect(arcHeight(2000)).toBe(35);
   });
 
   it("always bulges toward screen-up", () => {
@@ -225,7 +226,7 @@ describe("flightPose", () => {
   it("arcs up, leans toward the travel direction and grows at the peak", () => {
     const mid = flightPose(0.5, from, to);
     expect(mid.x).toBeCloseTo(500, 9);
-    expect(mid.y).toBeCloseTo(500 - 48, 9);
+    expect(mid.y).toBeCloseTo(500 - 35, 9);
     expect(mid.rotate).toBeCloseTo(cardTravel.leanMaxDeg, 9);
     expect(mid.scale).toBeCloseTo(1 + cardTravel.peakScale, 9);
     expect(flightPose(0.5, to, from).rotate).toBeCloseTo(

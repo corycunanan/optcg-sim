@@ -20,6 +20,8 @@ import type {
   EffectRowEffect,
   EffectRowTile,
 } from "@/lib/game/trigger-order";
+import { flightPose } from "@/lib/game/card-motion";
+import { cardTravel } from "@/lib/motion";
 import { CardFront } from "../card/card-front";
 
 /** Tile size and gap in board px (1920 frame), Prompt Spec §6.5. */
@@ -31,7 +33,11 @@ const TILE_GAP = 30;
 const FLY_OUT_S = 0.38;
 const FLY_HOME_S = 0.3;
 const STAGGER_S = 0.06;
-const FLIGHT_EASE = [0.2, 0, 0, 1] as const;
+/** The tiles fly the shared card path (OPT-1131): arc, lean toward the
+ * travel direction and the small peak growth, on the flight ease. The arc
+ * cap is the prototype's: 40 board px out, 30 home. */
+const ARC_OUT_PX = 40;
+const ARC_HOME_PX = 30;
 
 export interface EffectRowProps {
   /** Null when no row is shown; tiles still out fly home. */
@@ -138,6 +144,7 @@ interface Flight {
   x: MotionValue<number>;
   y: MotionValue<number>;
   scale: MotionValue<number>;
+  rotate: MotionValue<number>;
 }
 
 /** Offset (in board px) and scale that put the tile over `rect`. The
@@ -160,14 +167,30 @@ function offsetTo(el: HTMLElement, flight: Flight, rect: DOMRect | null) {
 function flyTo(
   flight: Flight,
   to: { x: number; y: number; scale: number },
-  options: { duration: number; delay?: number }
+  options: { duration: number; delay?: number; arcMaxPx: number }
 ) {
-  const opts = { ...options, ease: FLIGHT_EASE };
-  return Promise.all([
-    animate(flight.x, to.x, opts),
-    animate(flight.y, to.y, opts),
-    animate(flight.scale, to.scale, opts),
-  ]);
+  const from = {
+    x: flight.x.get(),
+    y: flight.y.get(),
+    scale: flight.scale.get(),
+  };
+  const apply = (p: number) => {
+    // Offsets are in board px, so the arc cap reads in board px too.
+    const pose = flightPose(p, from, to, undefined, false, {
+      arcMaxPx: options.arcMaxPx,
+    });
+    flight.x.set(pose.x);
+    flight.y.set(pose.y);
+    flight.rotate.set(pose.rotate);
+    flight.scale.set((from.scale + (to.scale - from.scale) * p) * pose.scale);
+  };
+  return animate(0, 1, {
+    duration: options.duration,
+    delay: options.delay,
+    ease: cardTravel.ease,
+    onUpdate: apply,
+    onComplete: () => apply(1),
+  });
 }
 
 function EffectTile({
@@ -188,6 +211,7 @@ function EffectTile({
     x: useMotionValue(0),
     y: useMotionValue(0),
     scale: useMotionValue(1),
+    rotate: useMotionValue(0),
   };
   const flightRefValues = useRef(flight);
   const [isPresent, safeToRemove] = usePresence();
@@ -223,7 +247,7 @@ function EffectTile({
     void flyTo(
       values,
       { x: 0, y: 0, scale: 1 },
-      { duration: FLY_OUT_S, delay: index * STAGGER_S }
+      { duration: FLY_OUT_S, delay: index * STAGGER_S, arcMaxPx: ARC_OUT_PX }
     );
     // Mount only: a tile flies out once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -248,7 +272,10 @@ function EffectTile({
       finish();
       return;
     }
-    flyTo(values, to, { duration: FLY_HOME_S }).then(finish, finish);
+    flyTo(values, to, { duration: FLY_HOME_S, arcMaxPx: ARC_HOME_PX }).then(
+      finish,
+      finish
+    );
   }, [isPresent, reducedMotion, safeToRemove]);
 
   const activate = () => {
@@ -279,6 +306,7 @@ function EffectTile({
         x: flight.x,
         y: flight.y,
         scale: flight.scale,
+        rotate: flight.rotate,
       }}
       data-testid="effect-tile"
       data-tile-key={tile.key}

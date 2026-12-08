@@ -444,7 +444,8 @@ function deckLookTransitions(
 }
 
 /** DON!! token flights between the DON!! deck and the field (OPT-1057),
- *  dealt one `drawMs` stagger apart. A DON!! with a known id leaves from (or
+ *  dealt one `drawMs` stagger apart (returns to the deck stack `pileMs`
+ *  apart). A DON!! with a known id leaves from (or
  *  lands in) its own cost-area slot. */
 function makeDonMoves(
   sources: readonly { fromZoneKey: string; donInstanceId?: string }[],
@@ -462,7 +463,11 @@ function makeDonMoves(
     playerIndex,
     startedAt,
     kind: "don-move" as const,
-    delay: (i * cardStagger.drawMs) / 1000,
+    // Returns stack into the DON!! deck 70ms apart (OPT-1132, prototype).
+    delay:
+      (i *
+        (sides.destinationFaceDown ? cardStagger.pileMs : cardStagger.drawMs)) /
+      1000,
     ...(source.donInstanceId ? { donInstanceId: source.donInstanceId } : {}),
     ...sides,
   }));

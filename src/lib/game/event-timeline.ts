@@ -51,7 +51,7 @@ export const PULSE_READ_MS = 400;
  *  does not know, so the next beat may start under the wave's tail. */
 export const REFRESH_READ_MS = 400;
 
-/** The longest card flight (OPT-1054 travel spec: 220–380ms by distance). */
+/** The longest card flight (OPT-1130 travel spec: 240–420ms by distance). */
 const FLIGHT_MS = cardTravel.maxMs;
 /** The shared flip a card plays at its source before it travels. */
 const FLIP_MS = Math.round(FLIP_SECONDS * 1000);
@@ -140,7 +140,8 @@ function mayFlip(event: GameEvent): boolean {
 /**
  * Spacing between sibling cards of one beat (OPT-1054 `cardStagger`): draws
  * and DON!! tokens deal 90ms apart, moves into a stacked pile (deck, Life
- * to deck) 70ms apart, other travel (plays) 60ms apart.
+ * to deck, DON!! back to the DON!! deck) 70ms apart, other travel (plays)
+ * 60ms apart.
  */
 export function siblingStaggerMs(type: GameEventType): number {
   switch (type) {
@@ -149,8 +150,9 @@ export function siblingStaggerMs(type: GameEventType): number {
     case "CARD_ADDED_TO_HAND_FROM_LIFE":
     case "DON_GIVEN_TO_CARD":
     case "DON_PLACED_ON_FIELD":
-    case "DON_DETACHED":
       return cardStagger.drawMs;
+    // DON!! returned to the DON!! deck stack into a pile (OPT-1132).
+    case "DON_DETACHED":
     case "CARD_RETURNED_TO_DECK":
     case "LIFE_CARD_TO_DECK":
     case "DECK_TOP_LOOKED":
