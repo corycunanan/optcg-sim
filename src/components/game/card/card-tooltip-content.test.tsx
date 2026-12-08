@@ -476,7 +476,7 @@ describe("CardTooltipContent modified stats", () => {
     });
 
     expect(markup).toContain(">2,000</span>");
-    expect(markup).toContain('data-chevron-pair="up"');
+    expect(markup).toContain('data-stat-mark="up"');
   });
 
   it("does not add attached DON to canonical effective power again", () => {
@@ -496,6 +496,31 @@ describe("CardTooltipContent modified stats", () => {
     expect(markup).not.toContain(">3,000</span>");
   });
 
+  it("marks power raised by attached DON!! like the board tag (OPT-1120)", () => {
+    const markup = renderTooltip({
+      effectAvailability: {},
+      cardInstance: {
+        ...card,
+        basePower: 1000,
+        effectivePower: 2000,
+        powerDelta: 0,
+      },
+    });
+
+    expect(markup).toContain('data-stat-mark="up"');
+    expect(markup).not.toContain("data-chevron-pair");
+  });
+
+  it("shows no mark when canonical power equals the base", () => {
+    const markup = renderTooltip({
+      effectAvailability: {},
+      cardInstance: { ...card, basePower: 2000, effectivePower: 2000 },
+    });
+
+    expect(markup).not.toContain('data-stat-mark="up"');
+    expect(markup).not.toContain('data-stat-mark="down"');
+  });
+
   it("uses the client power calculation for a legacy snapshot", () => {
     const markup = renderTooltip({
       effectAvailability: {},
@@ -509,7 +534,7 @@ describe("CardTooltipContent modified stats", () => {
       ],
     });
 
-    expect(markup).toContain('data-chevron-pair="up"');
+    expect(markup).toContain('data-stat-mark="up"');
     expect(markup).toContain("text-gb-accent-green");
     expect(markup).toContain(">3,000</span>");
     expect(markup).toContain("text-gb-text-bright flex items-center");
@@ -525,9 +550,9 @@ describe("CardTooltipContent modified stats", () => {
       cardInstance: { ...card, effectiveCost: 0 },
     });
 
-    expect(increased).toContain('data-chevron-pair="up"');
+    expect(increased).toContain('data-stat-mark="up"');
     expect(increased).toContain("text-gb-accent-red");
-    expect(reduced).toContain('data-chevron-pair="down"');
+    expect(reduced).toContain('data-stat-mark="down"');
     expect(reduced).toContain("text-gb-accent-green");
   });
 });
@@ -687,11 +712,11 @@ describe("CardTooltipContent database-style layout", () => {
     );
   });
 
-  it("leads a modified value with its chevron pair", () => {
+  it("leads a modified value with its ▲ mark", () => {
     const markup = renderTooltip({
       cardInstance: { ...card, effectivePower: 2000, powerDelta: 1000 },
     });
 
-    expect(markup).toMatch(/data-chevron-pair="up"[^]*?<\/svg><span>2,000<\/span>/);
+    expect(markup).toMatch(/data-stat-mark="up"[^]*?▲<\/span><span>2,000<\/span>/);
   });
 });

@@ -1,5 +1,6 @@
 import type {
   BattleCombatantPreview,
+  CardInstance,
   BattlePowerChange,
   BattlePreview,
   BattlePreviewOutcome,
@@ -38,6 +39,34 @@ export function spokenPower(basePower: number, power: number): string {
   if (mark === "up") return `${value} power, raised`;
   if (mark === "down") return `${value} power, lowered`;
   return `${value} power`;
+}
+
+export interface BoardPowerTag {
+  mark: "up" | "down";
+  /** "▲ 6,000" */
+  text: string;
+  /** "6,000 power, raised" */
+  spoken: string;
+}
+
+/**
+ * The mark on a Leader's or Character's power on the board (§7.4, OPT-1120):
+ * the worker's effective power against the printed base, the same pair the
+ * battle line compares. Unchanged power, or a state without the worker's
+ * power fields, gets no tag.
+ */
+export function boardPowerTag(
+  card: Pick<CardInstance, "basePower" | "effectivePower">,
+): BoardPowerTag | null {
+  const { basePower, effectivePower } = card;
+  if (basePower === undefined || effectivePower === undefined) return null;
+  const mark = powerMark(basePower, effectivePower);
+  if (!mark) return null;
+  return {
+    mark,
+    text: markedPower(basePower, effectivePower),
+    spoken: spokenPower(basePower, effectivePower),
+  };
 }
 
 function signed(amount: number): string {

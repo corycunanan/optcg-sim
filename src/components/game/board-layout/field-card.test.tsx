@@ -70,6 +70,9 @@ vi.mock("../card", () => ({
       data-highlight-nonce={overlays?.highlightRingNonce}
       data-power-kind={overlays?.powerMod?.kind}
       data-power-value={overlays?.powerMod?.value}
+      data-power-tag={overlays?.powerTag?.text}
+      data-power-tag-mark={overlays?.powerTag?.mark}
+      data-power-tag-edge={overlays?.powerTag?.edge}
     />
   ),
 }));
@@ -634,5 +637,44 @@ describe("given DON!! under a card (OPT-1084)", () => {
       givenDonDraggable: true,
     });
     expect(drag.findAllByProps({ "data-given-don-draggable": "" })).toHaveLength(3);
+  });
+});
+
+describe("OpponentFieldCard power tag (OPT-1120)", () => {
+  function renderWithPower(basePower?: number, effectivePower?: number) {
+    let tree: ReactTestRenderer | null = null;
+    act(() => {
+      tree = create(
+        <OpponentFieldCard
+          card={{ ...card, basePower, effectivePower }}
+          cardDb={{}}
+          activeDragType={null}
+          attackTargetEligible={false}
+          style={{ position: "absolute", left: 0, top: 0 }}
+        />,
+      );
+    });
+    if (!tree) throw new Error("OpponentFieldCard renderer did not mount");
+    const root = (tree as ReactTestRenderer).root;
+    return {
+      card: root.findByProps({ "data-testid": "card" }),
+      label: root.findAllByType("div")[0].props["aria-label"] as string,
+    };
+  }
+
+  it("marks lowered power on the bottom edge and says it", () => {
+    const { card: rendered, label } = renderWithPower(5000, 3000);
+
+    expect(rendered.props["data-power-tag"]).toBe("▼ 3,000");
+    expect(rendered.props["data-power-tag-mark"]).toBe("down");
+    expect(rendered.props["data-power-tag-edge"]).toBe("bottom");
+    expect(label).toContain("3,000 power, lowered");
+  });
+
+  it("shows no tag for unchanged power or a state without power fields", () => {
+    expect(renderWithPower(5000, 5000).card.props["data-power-tag"]).toBeUndefined();
+    const legacy = renderWithPower();
+    expect(legacy.card.props["data-power-tag"]).toBeUndefined();
+    expect(legacy.label).not.toContain("power");
   });
 });

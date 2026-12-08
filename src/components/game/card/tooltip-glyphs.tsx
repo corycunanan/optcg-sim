@@ -25,39 +25,6 @@ const GLYPH_PROPS = {
   focusable: false,
 } as const;
 
-/**
- * Stacked chevron pair — the sanctioned directional mark. Points up for an
- * increase, mirrored down for a decrease; the arms are exact 45° cuts.
- */
-export function ChevronPair({
-  direction,
-  className,
-}: {
-  direction: "up" | "down";
-  className?: string;
-}) {
-  return (
-    <svg
-      {...GLYPH_PROPS}
-      viewBox="0 0 12 12"
-      className={cn("size-3 shrink-0", className)}
-      data-chevron-pair={direction}
-    >
-      {direction === "up" ? (
-        <>
-          <path d="M2 6 L6 2 L10 6" />
-          <path d="M2 10 L6 6 L10 10" />
-        </>
-      ) : (
-        <>
-          <path d="M2 2 L6 6 L10 2" />
-          <path d="M2 6 L6 10 L10 6" />
-        </>
-      )}
-    </svg>
-  );
-}
-
 /** Bolt — an effect this card can be activated for right now. */
 function ReadyGlyph() {
   return (
@@ -213,7 +180,7 @@ function hasModifier(
 /**
  * Derives the glyph row from state the tooltip already holds — nothing here
  * opens a new data path into the engine. Power and cost modifiers are
- * deliberately absent: the stat chevrons already carry them.
+ * deliberately absent: the stat ▲/▼ marks already carry them.
  */
 export function buildTooltipStatuses({
   card,

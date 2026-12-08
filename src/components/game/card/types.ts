@@ -73,6 +73,14 @@ export interface CardOverlays {
     value: number;
     nonce?: number;
   };
+  /** Standing ▲/▼ power on a board card (§7.4). `edge` is the card's
+   *  visible edge it straddles: top for your cards, bottom for the
+   *  opponent's, so both face the middle of the board. */
+  powerTag?: {
+    mark: "up" | "down";
+    text: string;
+    edge: "top" | "bottom";
+  };
   /** Optional label rendered on empty/face-down placeholders. */
   label?: string;
 }

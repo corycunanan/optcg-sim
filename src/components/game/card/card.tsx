@@ -23,6 +23,7 @@ import { CardActionBadge } from "./overlays/card-action-badge";
 import { CardCountBadge } from "./overlays/card-count-badge";
 import { CardDonBadge } from "./overlays/card-don-badge";
 import { CardHighlightRing } from "./overlays/card-highlight-ring";
+import { CardPowerTag } from "./overlays/card-power-tag";
 import { PerspectiveContainer } from "./perspective-container";
 import { resolveSize } from "./sizes";
 import { stateToMotionConfig } from "./state-presets";
@@ -332,6 +333,31 @@ export const Card = React.memo(function Card({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Standing power tag (OPT-1120). Outside the rotating layer so the
+          text stays upright; it straddles the card's *visible* top or bottom
+          edge, which a 90° state moves in by (H-W)/2. The static centering
+          transform sits on the inner element, off Motion's animated one. */}
+      {overlays?.powerTag && !faceDown && (
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 z-20"
+          initial={false}
+          animate={
+            overlays.powerTag.edge === "top"
+              ? { top: cardRotate === 90 ? (height - width) / 2 : 0 }
+              : { top: cardRotate === 90 ? (height + width) / 2 : height }
+          }
+          transition={motionConfig.transition}
+        >
+          <div className="-translate-x-1/2 -translate-y-1/2">
+            <CardPowerTag
+              mark={overlays.powerTag.mark}
+              text={overlays.powerTag.text}
+            />
+          </div>
+        </motion.div>
+      )}
 
       {/* Keep the static centering transform off the animated child: Motion's
           y/scale transform would otherwise replace Tailwind's translate. */}

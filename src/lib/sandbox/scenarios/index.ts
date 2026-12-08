@@ -42,6 +42,7 @@ import { refreshPhaseWaveScenario } from "./movement/refresh-phase-wave";
 import { donPhaseFromDonDeckScenario } from "./movement/don-phase-from-don-deck";
 import { donReturnToDonDeckScenario } from "./movement/don-return-to-don-deck";
 import { givenDonLayoutScenario } from "./movement/given-don-layout";
+import { boardPowerMarksScenario } from "./effects/board-power-marks";
 import { playCharacterRestedScenario } from "./playground/play-character-rested";
 import { playCharacterScenario } from "./playground/play-character";
 import { defendAttackScenario } from "./playground/defend-attack";
@@ -119,6 +120,7 @@ export const scenarios: Scenario[] = [
   actionRejectedScenario,
   activateMainMenuScenario,
   publicRevealSpotlightScenario,
+  boardPowerMarksScenario,
   waitingRevealSpotlightScenario,
   selectTargetScenario,
   lookTopFivePickScenario,
