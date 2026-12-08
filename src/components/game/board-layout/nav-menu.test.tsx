@@ -22,6 +22,22 @@ vi.mock("@/components/ui", () => {
     DropdownMenuTrigger: Wrapper,
     DropdownMenuContent: Wrapper,
     DropdownMenuItem: Button,
+    DropdownMenuLabel: Wrapper,
+    DropdownMenuSeparator: () => null,
+    DropdownMenuRadioGroup: ({
+      children,
+      value,
+    }: {
+      children: React.ReactNode;
+      value: string;
+    }) => <div data-radio-value={value}>{children}</div>,
+    DropdownMenuRadioItem: ({
+      children,
+      value,
+    }: {
+      children: React.ReactNode;
+      value: string;
+    }) => <span data-radio-item={value}>{children}</span>,
   };
 });
 
@@ -32,6 +48,22 @@ let renderer: ReactTestRenderer | null = null;
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
+});
+
+describe("NavMenu animation speed (OPT-1126)", () => {
+  it("offers the four speed steps with Normal chosen by default", () => {
+    act(() => {
+      renderer = create(<NavMenu onLeave={vi.fn()} matchClosed={false} />);
+    });
+    const items = renderer!.root
+      .findAll((node) => node.props["data-radio-item"] !== undefined)
+      .map((node) => node.props["data-radio-item"]);
+    expect(items).toEqual(["0.75", "1", "1.5", "2"]);
+    expect(
+      renderer!.root.find((node) => node.props["data-radio-value"] !== undefined)
+        .props["data-radio-value"]
+    ).toBe("1");
+  });
 });
 
 describe("NavMenu spectator-safe actions", () => {

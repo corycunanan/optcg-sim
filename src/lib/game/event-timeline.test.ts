@@ -10,7 +10,7 @@ import {
 } from "@/lib/motion";
 import {
   BEAT_GAP_MS,
-  COUNTER_REVEAL_MS,
+  counterRevealMs,
   MAX_PLAYBACK_MS,
   MIN_BEAT_GAP_MS,
   MULTI_CARD_STAGGER_MS,
@@ -417,11 +417,11 @@ describe("Counter reveal beat (OPT-1103)", () => {
   it("holds the next step for the flip, flight, hold and settle", () => {
     const events = [counter(), powered()];
     const timeline = buildEventTimeline(events);
-    expect(COUNTER_REVEAL_MS).toBe(
+    expect(counterRevealMs()).toBe(
       FLIP_MS + FLIGHT_MS + counterReveal.holdMs + counterReveal.settleMs
     );
     expect(eventOffsetMs(timeline, events[1])).toBe(
-      COUNTER_REVEAL_MS + BEAT_GAP_MS
+      counterRevealMs() + BEAT_GAP_MS
     );
   });
 

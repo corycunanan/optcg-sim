@@ -123,10 +123,11 @@ describe("Auth.js server configuration", () => {
     await expect(response.json()).resolves.toEqual(session);
   });
 
-  it("refreshes the authoritative theme in the existing JWT DB lookup", async () => {
+  it("refreshes the authoritative theme and animation speed in the existing JWT DB lookup", async () => {
     mocks.findUnique.mockResolvedValue({
       isAdmin: false,
       theme: "default",
+      animationSpeed: 1.5,
     });
     const jwtCallback = authConfig.callbacks?.jwt as unknown as (args: {
       token: Record<string, unknown>;
@@ -142,9 +143,10 @@ describe("Auth.js server configuration", () => {
 
     expect(mocks.findUnique).toHaveBeenCalledWith({
       where: { id: "user-1" },
-      select: { isAdmin: true, theme: true },
+      select: { isAdmin: true, theme: true, animationSpeed: true },
     });
     expect(token.theme).toBe("default");
     expect(session.user.theme).toBe("default");
+    expect(session.user.animationSpeed).toBe(1.5);
   });
 });

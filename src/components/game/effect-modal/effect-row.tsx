@@ -23,6 +23,7 @@ import type {
 import { flightPose } from "@/lib/game/card-motion";
 import { cardTravel } from "@/lib/motion";
 import { CardFront } from "../card/card-front";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Tile size and gap in board px (1920 frame), Prompt Spec §6.5. */
 export const EFFECT_TILE_W = 190;
@@ -91,7 +92,7 @@ export function EffectRow({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
+            transition={{ duration: motionTime(0.18), ease: "easeOut" }}
             data-testid="effect-row-scrim"
           />
         )}
@@ -247,7 +248,11 @@ function EffectTile({
     void flyTo(
       values,
       { x: 0, y: 0, scale: 1 },
-      { duration: FLY_OUT_S, delay: index * STAGGER_S, arcMaxPx: ARC_OUT_PX }
+      {
+        duration: motionTime(FLY_OUT_S),
+        delay: motionTime(index * STAGGER_S),
+        arcMaxPx: ARC_OUT_PX,
+      }
     );
     // Mount only: a tile flies out once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -272,7 +277,10 @@ function EffectTile({
       finish();
       return;
     }
-    flyTo(values, to, { duration: FLY_HOME_S, arcMaxPx: ARC_HOME_PX }).then(
+    flyTo(values, to, {
+      duration: motionTime(FLY_HOME_S),
+      arcMaxPx: ARC_HOME_PX,
+    }).then(
       finish,
       finish
     );

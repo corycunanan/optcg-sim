@@ -15,7 +15,17 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
 } from "@/components/ui";
+import { useAnimationSpeed } from "@/hooks/use-animation-speed";
+import {
+  ANIMATION_SPEEDS,
+  ANIMATION_SPEED_LABELS,
+  resolveAnimationSpeed,
+} from "@/lib/animation-speed";
 
 export function NavMenu({
   onLeave,
@@ -31,6 +41,7 @@ export function NavMenu({
   leaving?: boolean;
 }) {
   const [concedeOpen, setConcedeOpen] = useState(false);
+  const animationSpeed = useAnimationSpeed();
 
   const menu = (
     <DropdownMenu>
@@ -75,8 +86,31 @@ export function NavMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="bg-gb-surface border-gb-border-strong w-48"
+        className="bg-gb-surface border-gb-border-strong w-56"
       >
+        {/* OPT-1126: applies at once and is saved to the player's profile. */}
+        <DropdownMenuLabel className="text-gb-text-subtle">
+          Animation speed
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={String(animationSpeed.speed)}
+          onValueChange={(value) =>
+            animationSpeed.choose(resolveAnimationSpeed(Number(value)))
+          }
+        >
+          {ANIMATION_SPEEDS.map((speed) => (
+            <DropdownMenuRadioItem
+              key={speed}
+              value={String(speed)}
+              onSelect={(event) => event.preventDefault()}
+              className="text-gb-text focus:bg-gb-surface-raised"
+            >
+              {ANIMATION_SPEED_LABELS[speed]}
+              <span className="text-gb-text-subtle ml-auto">{speed}×</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={onLeave}
           disabled={leaving}

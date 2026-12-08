@@ -40,6 +40,7 @@ import { useEffectAvailability } from "@/contexts/effect-availability-context";
 import { resolveCardHighlightRingColor } from "../card/overlays/card-highlight-ring";
 import type { PowerModPulse } from "@/hooks/use-power-modified-pulse";
 import { boardPowerTag } from "@/lib/game/battle-line";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Initial transform for the summon-entry pop (OPT-274). Field card mounts
  *  with these values and animates to `{ scale: 1, opacity: 1 }` on its first
@@ -126,7 +127,7 @@ function GivenDonGroup({
       className="absolute inset-0 flex items-center justify-center"
       initial={false}
       animate={shift}
-      transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }}
+      transition={reducedMotion ? { duration: 0 } : { duration: motionTime(0.18), ease: "easeOut" }}
     >
       <GivenDonStack
         don={don}
@@ -472,7 +473,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
     : winnerFeedbackActive
       ? cardWinnerPulse.transition
       : shouldEnter
-        ? { scale: cardEntry, opacity: { duration: 0.2, ease: "easeOut" as const } }
+        ? { scale: cardEntry, opacity: { duration: motionTime(0.2), ease: "easeOut" as const } }
         : reducedMotion
           ? pickStateTransitionReduced
           : pickStateTransition;

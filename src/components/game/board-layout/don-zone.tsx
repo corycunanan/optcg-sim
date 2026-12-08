@@ -17,6 +17,7 @@ import {
   type GiveDonDrag,
 } from "./constants";
 import { donSlotZoneKey, stgDonWidth } from "./board-geometry";
+import { motionTime } from "@/lib/animation-speed";
 
 const DON_CARD_W = 50;
 const DON_CARD_H = 70;
@@ -118,7 +119,7 @@ const ENTRY_ANIMATE = { scale: 1, opacity: 1, y: 0 } as const;
 const INSTANT_OPACITY = { opacity: { duration: 0 } } as const;
 
 function entryTransition(index: number) {
-  return { ...cardEntry, delay: index * DON_ENTRY_STAGGER_SECONDS };
+  return { ...cardEntry, delay: motionTime(index * DON_ENTRY_STAGGER_SECONDS) };
 }
 
 /** Mount motion for one token. A token whose DON!! is still flying in from

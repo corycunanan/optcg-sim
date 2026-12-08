@@ -688,6 +688,10 @@ export const variants = {
 | **Board state change** | — | — | Rest, stand up and attack: 220ms tween `cubic-bezier(0.2, 0.8, 0.2, 1)`, no overshoot; hand re-fan 260ms `cubic-bezier(0.4, 0, 0.2, 1)`; arrival `cardEntry` 240ms tween (OPT-1130). Pick states: lift 160ms, dim 200ms ease-out, both sides (OPT-1129) |
 | **Pile receipt** | `pilePop` 200ms + `pileDelta` 700ms | — | One aggregated `+N` per batch |
 
+### Animation Speed (OPT-1126)
+
+Players pick a game animation speed from the game menu: Slow 0.75×, Normal 1×, Fast 1.5×, Fastest 2×. It is saved on the player's profile (`User.animationSpeed`) and applies to the next animation that starts. The game tokens in `motion.ts` (`board.*`, `promptModal`) read their durations, delays, staggers and springs through getters at that speed (`src/lib/animation-speed.ts`); playback beats and the timers that wait on animations scale with them. Hover and press feedback, drags and reduced-motion fallbacks stay at 1×. App UI tokens (`transitions`, `springs`, `variants`) are not game animations and are not scaled. A new game timing constant must either come from those tokens or pass through `motionTime()`.
+
 ### Reduced Motion
 
 All motion respects `prefers-reduced-motion: reduce`. When active:

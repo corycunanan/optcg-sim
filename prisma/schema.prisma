@@ -39,6 +39,7 @@ model User {
   password      String?   // Bcrypt hash; null for OAuth-only accounts
   isAdmin       Boolean   @default(false) @map("is_admin")
   theme         String    @default("default")
+  animationSpeed Float    @default(1) @map("animation_speed") // Game animation speed (OPT-1126): 0.75, 1, 1.5 or 2
   lastSeen      DateTime? @map("last_seen")
   activeLobbyId String?   @map("active_lobby_id")
   createdAt     DateTime  @default(now())

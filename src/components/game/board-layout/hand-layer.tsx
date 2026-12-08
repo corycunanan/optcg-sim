@@ -24,6 +24,7 @@ import { handSlotZoneKey } from "./board-geometry";
 import { FIELD_W, HAND_CARD_W, type HandCardDrag } from "./constants";
 import { useInteractionMode } from "./interaction-mode";
 import { cn } from "@/lib/utils";
+import { motionTime } from "@/lib/animation-speed";
 
 /** How long a just-seen card waits for its flight to register (OPT-1054). */
 const ARRIVAL_GRACE_MS = 120;
@@ -436,7 +437,7 @@ export const HandLayer = React.memo(function HandLayer({
         for (const id of ids) next.delete(id);
         return next;
       });
-    }, ARRIVAL_GRACE_MS);
+    }, motionTime(ARRIVAL_GRACE_MS));
     graceTimers.add(timer);
   }, [cardIds, freshlyAdded, graceTimers]);
   useEffect(
