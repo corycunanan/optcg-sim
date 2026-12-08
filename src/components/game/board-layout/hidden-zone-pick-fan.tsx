@@ -17,7 +17,6 @@ import {
   type HiddenZone,
 } from "@/lib/game/hidden-zone-pick";
 import {
-  cardEligibleLift,
   cardStagger,
   cardTransitions,
   pickIneligibleOpacity,
@@ -201,7 +200,7 @@ export function useFanReorder({
 
 /**
  * A fan card that can be picked (Prompt Spec §6.1, §6.2): eligible cards
- * lift and carry the blue ring, the selected card the green ring and check,
+ * carry the blue ring, the selected card the green ring and check,
  * cards that cannot be picked fade and desaturate. The eligibility label
  * sits under the card.
  */
@@ -219,7 +218,6 @@ export function PickFanCard({
   onPointerDown,
   labelFor = "all",
   labelDelay = 0,
-  lift = true,
   settleDelay = 0,
 }: {
   slot: HiddenPickSlot;
@@ -241,9 +239,6 @@ export function PickFanCard({
   /** Seconds before the label fades in (OPT-1128): labels follow their
    *  cards in, 30ms apart. */
   labelDelay?: number;
-  /** Eligible cards rise out of the row. A fan keeps every card at the
-   *  same height (Cory, 2026-12-08); the grid still lifts. */
-  lift?: boolean;
   /** Seconds after mount before the pick state applies: a card that
    *  cannot be picked lands bright, then dims and desaturates. */
   settleDelay?: number;
@@ -295,7 +290,9 @@ export function PickFanCard({
         settling ? { y: 0, opacity: 1, filter: "grayscale(0)" } : false
       }
       animate={{
-        y: lift && eligible ? cardEligibleLift.y : 0,
+        // Every pick card sits at one height, eligible or not (Cory,
+        // 2026-12-08): the ring and label mark the eligible ones.
+        y: 0,
         opacity: ineligible ? pickIneligibleOpacity : 1,
         filter: ineligible ? "grayscale(1)" : "grayscale(0)",
         scale: dragging || grabbed ? 1.06 : 1,
@@ -610,7 +607,6 @@ export function HiddenZonePickFan({
                     onKeyDown={(event) => reorder.onKeyDown(id, event)}
                     onPointerDown={(event) => reorder.onPointerDown(id, event)}
                     labelDelay={labelDelay}
-                    lift={false}
                     settleDelay={settleDelay}
                   />
                   )}
