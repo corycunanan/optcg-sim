@@ -9,6 +9,7 @@ import {
   gridZoneTabLabel,
   gridZoneTitle,
   hiddenZoneOf,
+  pickableFirst,
   sortGridCards,
   type HiddenZone,
 } from "@/lib/game/hidden-zone-pick";
@@ -79,14 +80,26 @@ export function HiddenZonePickGrid({
       ),
     [pick.pick.blind, pick.slots, zone]
   );
+  // Cards that cannot be picked when the grid opens sink to the bottom.
+  const [dimmedAtOpen] = useState(
+    () =>
+      new Set(
+        pick.slots
+          .filter((slot) => slot.state === "ineligible")
+          .map((slot) => slot.card.instanceId)
+      )
+  );
   const sorted = useMemo(
     () =>
-      sortGridCards(
-        inZone.map((slot) => ({ ...slot.card, slot })),
-        zone,
-        (cardId) => cardDb[cardId]
-      ).map((entry) => entry.slot),
-    [cardDb, inZone, zone]
+      pickableFirst(
+        sortGridCards(
+          inZone.map((slot) => ({ ...slot.card, slot })),
+          zone,
+          (cardId) => cardDb[cardId]
+        ).map((entry) => entry.slot),
+        (slot) => dimmedAtOpen.has(slot.card.instanceId)
+      ),
+    [cardDb, dimmedAtOpen, inZone, zone]
   );
   const typeOf = (slot: HiddenPickSlot) => cardDb[slot.card.cardId]?.type;
   const chips = gridTypeChips(sorted.map(typeOf));

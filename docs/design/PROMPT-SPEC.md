@@ -101,7 +101,8 @@ The copy tables for every prompt segment are in [Effect modal copy: every prompt
 ### 6.2 Picks from a hidden zone
 
 - **Up to 7 cards:** the look-at-top-N fan in the board center (`DeckLookFan`), each card with an eligibility label under it ("Straw Hat Crew", "Not Straw Hat Crew").
-- **More than 7 cards** (a large trash, the whole deck): a scrolling grid in the board center, 8 per row, with filter chips for card type and a count of eligible cards. A trash grid is newest first; a deck grid is sorted by card type, then cost.
+- **More than 7 cards** (a large trash, the whole deck): a scrolling grid in the board center, 8 per row, with filter chips for card type and a count of eligible cards. A trash grid is newest first; a deck grid is sorted by card type, then cost. Cards that can be picked come first and dimmed cards go to the bottom, each group in that order (Cory, 2026-12-08).
+- **Fan and grid cards** all sit at one height. Cards that can be picked carry no ring: the dim on the others marks them. A selected card shows the green ring and check (Cory, 2026-12-08). Cards that cannot be picked land bright, then dim after about 180ms.
 - Cards being looked at or revealed fly to the board center as one continuous card (OPT-1056) and fly on to where they end up after Confirm. The modal keeps the headline and buttons; it never holds the cards.
 - **Order steps** (rest of a look, Life reorder): drag to order in the fan. Helper slot reads "Drag to set the order. The left card ends up on top."
 - **The opponent's hand:** face-down cards in the fan, one per card, rows of at most 7, order shuffled by the server.
