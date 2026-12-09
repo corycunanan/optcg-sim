@@ -1232,22 +1232,6 @@ function BoardLayoutInner({
             slotOrders={lookOrders}
           />
 
-          <AnimatePresence>
-            {centerPick && !modalRouting.isPromptHidden && (
-              // The board dims behind the cards being picked from, fading
-              // in with the modal and the deal (OPT-1128).
-              <motion.div
-                key="hidden-pick-scrim"
-                aria-hidden="true"
-                data-testid="hidden-pick-scrim"
-                className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={pickScrimFade}
-              />
-            )}
-          </AnimatePresence>
           {centerPick?.pick.layout === "grid" && (
             <HiddenZonePickGrid
               key={centerPick.promptKey}
@@ -1381,9 +1365,33 @@ function BoardLayoutInner({
         </div>
       </div>
 
+      <AnimatePresence>
+        {centerPick && !modalRouting.isPromptHidden && (
+          // The whole page dims behind the cards being picked from, fading
+          // in with the modal and the deal (OPT-1128). It sits at the root,
+          // not inside the zoomed board box, so it covers the page edge to
+          // edge; the player's hand is lifted above it (Cory, 2026-12-08).
+          <motion.div
+            key="hidden-pick-scrim"
+            aria-hidden="true"
+            data-testid="hidden-pick-scrim"
+            className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={pickScrimFade}
+          />
+        )}
+      </AnimatePresence>
+
       {/* ── Player Hand Layer ──────────────────────────────────────── */}
       <div
-        className="pointer-events-none absolute inset-x-0 flex justify-center"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 flex justify-center",
+          // Above the pick scrim, so hand cards (and a selected card rising
+          // out of the hand) stay bright.
+          centerPick && "z-20",
+        )}
         style={{ top: playerHandTop }}
       >
         <div

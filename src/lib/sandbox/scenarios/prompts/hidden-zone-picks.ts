@@ -305,7 +305,7 @@ export const handOrTrashPickScenario: Scenario = {
   title: "Pick from your hand or trash",
   category: "prompts",
   description:
-    "Modelled on Koala (EB03-042) [On K.O.]: play up to 1 Character with a cost of 6 or less from your hand or trash. The hand stays in place with eligible cards ringed, the trash opens in the fan, and a pick in either zone replaces a pick in the other.",
+    "Modelled on Koala (EB03-042) [On K.O.]: play up to 1 Character with a cost of 6 or less from your hand or trash. Pickable hand cards move to the front and the rest dim, the trash opens in the fan, and a pick in either zone replaces a pick in the other.",
   inputMode: "interactive",
   cardsUsed: [
     ...new Set([
