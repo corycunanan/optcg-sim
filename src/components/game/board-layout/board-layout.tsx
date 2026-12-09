@@ -1182,6 +1182,7 @@ function BoardLayoutInner({
             onPreviewZone={modalRouting.openZonePreview}
             attackerInstanceId={attackerInstanceId}
             defenderInstanceId={defenderInstanceId}
+            defenderBlocked={bs.battle?.blockerActivated ?? false}
             counterPulseIds={counterPulseIds}
             winnerPulseIds={fieldPulseProps.winnerPulseIds}
             powerModPulses={fieldPulseProps.powerModPulses}
@@ -1362,6 +1363,7 @@ function BoardLayoutInner({
             attackerCard={attackerCard}
             blockerAlreadyDeclared={bs.battle?.blockerActivated ?? false}
             defenderInstanceId={defenderInstanceId}
+            defenderBlocked={bs.battle?.blockerActivated ?? false}
             counterPulseIds={counterPulseIds}
             winnerPulseIds={fieldPulseProps.winnerPulseIds}
             powerModPulses={fieldPulseProps.powerModPulses}

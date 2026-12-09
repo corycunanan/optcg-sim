@@ -249,11 +249,7 @@ export const DroppableStageZone = React.memo(function DroppableStageZone({
   const cardName = card ? cardDb[card.cardId]?.name ?? card.cardId : "Stage";
   const disabledReason = targetSelection?.disabledReason ?? null;
   const highlightRing = resolveCardHighlightRingColor(
-    targetSelection?.selected
-      ? "selected"
-      : targetSelection?.eligible
-        ? "eligible"
-        : undefined,
+    targetSelection?.selected ? "selected" : undefined,
     card ? hasUsableEffect(card.instanceId) : false,
   );
 

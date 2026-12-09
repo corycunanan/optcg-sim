@@ -94,9 +94,10 @@ The copy tables for every prompt segment are in [Effect modal copy: every prompt
 
 ### 6.1 Card picks on the board
 
-- **Eligible** (cards on the field): lift, blue ring and breathing halo. **Not eligible:** about 32% opacity, desaturated. **Selected:** green ring and check badge.
+- **Eligible** (cards on the field): lift, no ring (Cory, 2026-12-08: the dim on the rest marks them). **Not eligible:** about 32% opacity, desaturated. **Selected:** green ring and check badge.
+- **Battle rings:** the attacker and the battle target wear a red ring. A Blocker that takes the attack wears an orange ring instead, and the redirect sweep is orange (Cory, 2026-12-08).
 - The pick is shown by the board highlight only; the modal has no selected-card slot.
-- Hand cards are picked in the hand, not in a dialog. Eligible hand cards show the eligible ring but stay at their normal height and full brightness; a hand card rises only when it is selected. This holds for every hand pick: costs, hand-or-trash picks and Counter cards (Cory, 2026-12-06).
+- Hand cards are picked in the hand, not in a dialog. Cards that can be picked stay at their normal height and full brightness with no ring; cards that cannot are dimmed and desaturated; a hand card rises only when it is selected. While the pick is open, pickable cards move to the front of the hand and the dimmed ones follow, in this player's view only: the hand's real order is unchanged and the opponent sees no movement (Cory, 2026-12-08). This holds for every hand pick: costs and hand-or-trash picks.
 
 ### 6.2 Picks from a hidden zone
 
@@ -117,7 +118,7 @@ Visible zones are picked on the board while the hidden zone opens in the fan or 
 - **"Up to N" is one limit shared across the zones.** Picking past the limit drops the earliest pick.
 - **Unique-name picks:** a card that shares a name with a current pick dims and is labelled "Same name".
 - **An Event that opens the pick** waits in the modal's source-card slot while it resolves, then goes to the trash.
-- **Hand plus a hidden zone** (hand or trash): the hand stays where it is while the trash opens in the fan or grid with eligibility labels. Hand cards follow §6.1: eligible cards show the ring at normal height and are never dimmed, including when the fan or grid is open (Cory, 2026-12-06). Picking in one zone drops a pick in the other when the limit is 1.
+- **Hand plus a hidden zone** (hand or trash): the hand stays where it is while the trash opens in the fan or grid with eligibility labels. Hand cards follow §6.1, including when the fan or grid is open. Picking in one zone drops a pick in the other when the limit is 1.
 - **Motion:** a pick on the tab that is not showing flies from that zone's pile. Picked cards land in pick order, and a searched deck shuffles afterwards.
 
 ### 6.4 Costs
@@ -181,7 +182,7 @@ Rule 7-1-1-3 lists both step 3 and step 5 effects in the Attack Step. Step 5 fol
 
 There are **no groups**. Each Counter card is played on its own and resolves completely, including any effect it sets off, before the next one (rules 7-1-3-1, 8-6-3).
 
-- **Home state.** Eyebrow "Battle · Counter Step", headline "Play Counter cards or pass", the battle line, and Pass. Confirm sits above Pass and stays disabled until the click path has a card and a target. Usable Counter cards in the hand show the eligible ring but stay at their normal height; a card rises only when it is selected (Cory, 2026-12-06). A card the rules don't allow right now (not enough DON!!, `CANNOT_USE_COUNTER`) stays dimmed.
+- **Home state.** Eyebrow "Battle · Counter Step", headline "Play Counter cards or pass", the battle line, and Pass. Confirm sits above Pass and stays disabled until the click path has a card and a target. Usable Counter cards in the hand stay at their normal height with no ring; a card rises only when it is selected (Cory, 2026-12-06; ring removed 2026-12-08). A card the rules don't allow right now (not enough DON!!, `CANNOT_USE_COUNTER`) stays dimmed.
 - **Drag.** A Counter card is dragged onto one of the defender's own Leader or Characters (rule 7-1-3-1-1). While a card is dragged the board darkens except the cards it can be dropped on, and the attacked card is ringed brightest. The dragged card carries a tag with the power the target would have ("▲ 10,000"). Dropping on the attacked card plays the Counter at once.
 - **Another target.** Dropping on a card that is not being attacked opens an interruption dialog (§2), not a line in the top modal: "Give +2000 to Nami? She is not being attacked." with Confirm + Back. The card hovers over the target until answered (Cory, 2026-12-06; replaces the in-modal question).
 - **Counter Events.** Same drag. When the Event's text says "up to 1 of your Leader or Character cards", the card it was dropped on is that target and no second prompt appears. An Event with no target on the defender's side (it affects the opponent's cards) drops anywhere on the defender's field with no confirmation. The Event's cost and any other picks then run in the modal as normal prompts, and the modal returns to the home state when it finishes.

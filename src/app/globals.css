@@ -442,7 +442,10 @@
   --gb-accent-red: oklch(60% 0.22 25); /* errors, concede */
   --gb-accent-purple: oklch(66% 0.14 290); /* counter, battle phase */
   --gb-accent-rose: oklch(62% 0.18 15); /* life stat */
+  --gb-accent-orange: oklch(72% 0.17 50); /* Blocker that took the attack */
   --gb-signal-battle: var(--gb-accent-amber); /* active battle participants */
+  --gb-signal-attack: var(--gb-accent-red); /* attacker and battle target rings */
+  --gb-signal-blocker: var(--gb-accent-orange); /* a Blocker that became the target */
   --gb-signal-eligible: var(--gb-accent-blue); /* legal interaction target */
   --gb-signal-selected: var(--gb-accent-green); /* confirmed user selection */
   --gb-signal-hostile: var(--gb-accent-red); /* opponent / destructive target */
@@ -668,7 +671,10 @@
   --color-gb-accent-red: var(--gb-accent-red);
   --color-gb-accent-purple: var(--gb-accent-purple);
   --color-gb-accent-rose: var(--gb-accent-rose);
+  --color-gb-accent-orange: var(--gb-accent-orange);
   --color-gb-signal-battle: var(--gb-signal-battle);
+  --color-gb-signal-attack: var(--gb-signal-attack);
+  --color-gb-signal-blocker: var(--gb-signal-blocker);
   --color-gb-signal-eligible: var(--gb-signal-eligible);
   --color-gb-signal-selected: var(--gb-signal-selected);
   --color-gb-signal-hostile: var(--gb-signal-hostile);
