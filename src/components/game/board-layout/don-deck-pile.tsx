@@ -35,6 +35,7 @@ export function DonDeckPile({
   arrivingCount = 0,
   zoneKey,
   mirrored = false,
+  donBackUrl,
   style,
 }: {
   count: number;
@@ -42,6 +43,8 @@ export function DonDeckPile({
   zoneKey: string;
   /** The opponent's fan: top card on the right. */
   mirrored?: boolean;
+  /** The player's chosen DON!! back; null keeps the default DON!! back. */
+  donBackUrl?: string | null;
   style: CSSProperties;
 }) {
   const visibleCount = Math.max(0, count - arrivingCount);
@@ -78,15 +81,27 @@ export function DonDeckPile({
               size="donDeck"
               faceDown
               donBack
+              sleeveUrl={donBackUrl}
               interaction={{ tooltipDisabled: true }}
             />
           ) : (
             // Cards under the top one show only a strip: a plain DON!! back
-            // without the mark, so the fan doesn't repeat it in slivers.
+            // without the mark, so the fan doesn't repeat it in slivers. A
+            // chosen DON!! back shows its image, like the sleeved deck.
             <div
-              className="rounded-card border border-gb-accent-amber/40 bg-gb-board-dark"
+              className="overflow-hidden rounded-card border border-gb-accent-amber/40 bg-gb-board-dark"
               style={{ width: DON_DECK_CARD_W, height: DON_DECK_CARD_H }}
-            />
+            >
+              {donBackUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={donBackUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  draggable={false}
+                />
+              )}
+            </div>
           )}
         </div>
       ))}

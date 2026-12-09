@@ -332,6 +332,9 @@ function buildPlayerDeck(
     rejoinDeadlineAt: null,
     sleeveUrl: playerData.sleeveUrl ?? null,
     donArtUrl: playerData.donArtUrl ?? null,
+    // Only set when chosen, so games on the default DON!! back keep the
+    // exact player shape (and state hashes) they had before the field.
+    ...(playerData.donBackUrl ? { donBackUrl: playerData.donBackUrl } : {}),
   };
 
   return { player: partialState, deck: deckCards, executionContext };

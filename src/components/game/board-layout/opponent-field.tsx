@@ -332,6 +332,7 @@ function OpponentFieldComponent({
         arrivingCount={pileArrivingCounts?.get(zoneKey("don-deck"))}
         zoneKey={zoneKey("don-deck")}
         mirrored
+        donBackUrl={opp?.donBackUrl ?? null}
         style={{
           position: "absolute",
           left: FIELD_W - SQUARE,

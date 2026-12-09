@@ -66,6 +66,8 @@ export interface PlayerInitData<TCardData = CardData> {
   leader: DeckCardData<TCardData>;
   sleeveUrl?: string | null;
   donArtUrl?: string | null;
+  /** DON!! card back image; null/absent = the default DON!! back. */
+  donBackUrl?: string | null;
   /** Fixed card order for testing: life and hand card assignments. */
   testOrder?: { life: string[]; hand: string[] } | null;
 }

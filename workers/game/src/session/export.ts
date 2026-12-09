@@ -85,7 +85,12 @@ const PRIVATE_KEYS = new Set([
   "GAME_WORKER_SECRET",
   "cardDb",
 ]);
-const ART_KEYS = new Set(["sleeveUrl", "donArtUrl", "imageUrl"]);
+const ART_KEYS = new Set([
+  "sleeveUrl",
+  "donArtUrl",
+  "donBackUrl",
+  "imageUrl",
+]);
 const NAME_KEYS = new Set(["displayName", "spectatorName", "email"]);
 function isBlindSlot(value: unknown): boolean {
   return (

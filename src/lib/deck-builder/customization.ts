@@ -146,3 +146,10 @@ export const DON_OPTIONS: CustomizationOption[] = [
   { imageUrl: "/images/DON/DON!!%20Card%20(Yamato)%20(Gold)%20-%20Premium%20Booster%20-The%20Best-%20Vol.%202%20(PRB-02)%20.jpg" },
   { imageUrl: "/images/DON/zoro.jpg" },
 ];
+
+/**
+ * DON!! card backs. Players sleeve their DON!! deck separately from the main
+ * deck, so the choices are the same sleeve library; null keeps the plain
+ * DON!! back (dark face, gold DON!! mark).
+ */
+export const DON_BACK_OPTIONS: readonly CustomizationOption[] = SLEEVE_OPTIONS;

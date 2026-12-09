@@ -52,6 +52,8 @@ interface CardAnimationLayerProps {
   onComplete: (id: string) => void;
   sleeveUrls?: [string | null, string | null];
   donArtUrls?: [string | null, string | null];
+  /** Each player's chosen DON!! back; null keeps the default DON!! back. */
+  donBackUrls?: [string | null, string | null];
   /** The board's CSS zoom. Ghosts render outside the zoomed board (in the
    *  portal), so board-card sizes are scaled to match the cards they leave
    *  and land on. Defaults to 1. */
@@ -512,6 +514,7 @@ interface FlyingCardProps {
   onComplete: () => void;
   sleeveUrl?: string | null;
   donArtUrl?: string | null;
+  donBackUrl?: string | null;
   reducedMotion: boolean;
   boardScale: number;
   restedInstanceIds?: ReadonlySet<string>;
@@ -564,6 +567,7 @@ function FlyingCardNow({
   onComplete,
   sleeveUrl,
   donArtUrl,
+  donBackUrl,
   reducedMotion,
   boardScale,
   restedInstanceIds,
@@ -764,6 +768,7 @@ function FlyingCardNow({
             variant="don"
             state="in-flight"
             artUrl={donArtUrl || DEFAULT_DON_IMG}
+            sleeveUrl={donBackUrl}
             faceDown={plan.faceDown}
             flipFrom={
               plan.flipAt === null
@@ -990,6 +995,7 @@ export const CardAnimationLayer = React.memo(function CardAnimationLayer({
   onComplete,
   sleeveUrls,
   donArtUrls,
+  donBackUrls,
   boardScale = 1,
   restedInstanceIds,
   onLookDeparture,
@@ -1031,6 +1037,7 @@ export const CardAnimationLayer = React.memo(function CardAnimationLayer({
             onComplete={() => onComplete(t.id)}
             sleeveUrl={sleeveUrls?.[t.playerIndex] ?? null}
             donArtUrl={donArtUrls?.[t.playerIndex] ?? null}
+            donBackUrl={donBackUrls?.[t.playerIndex] ?? null}
             reducedMotion={reducedMotion ?? false}
             boardScale={boardScale}
             restedInstanceIds={restedInstanceIds}

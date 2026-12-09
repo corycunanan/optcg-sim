@@ -57,6 +57,7 @@ export interface DeckBuilderState {
   cards: Map<string, DeckCardEntry>;
   sleeveUrl: string | null;
   donArtUrl: string | null;
+  donBackUrl: string | null;
   testOrder: TestDeckOrder | null;
   isDirty: boolean;
   isSaving: boolean;
@@ -96,6 +97,7 @@ export type DeckBuilderAction =
   | { type: "RESTORE_SNAPSHOT"; state: DeckBuilderState }
   | { type: "SET_SLEEVE"; sleeveUrl: string | null }
   | { type: "SET_DON_ART"; donArtUrl: string | null }
+  | { type: "SET_DON_BACK"; donBackUrl: string | null }
   | { type: "SET_TEST_ORDER"; testOrder: TestDeckOrder | null };
 
 export function createInitialState(): DeckBuilderState {
@@ -107,6 +109,7 @@ export function createInitialState(): DeckBuilderState {
     cards: new Map(),
     sleeveUrl: null,
     donArtUrl: null,
+    donBackUrl: null,
     testOrder: null,
     isDirty: false,
     isSaving: false,
@@ -273,6 +276,7 @@ export function deckBuilderReducer(
         cards: new Map(),
         sleeveUrl: state.sleeveUrl,
         donArtUrl: state.donArtUrl,
+        donBackUrl: state.donBackUrl,
         testOrder: null,
         ...markDirty(state),
       };
@@ -347,6 +351,8 @@ export function deckBuilderReducer(
       return {
         ...action.state,
         cards: new Map(action.state.cards),
+        // Snapshots saved before DON!! backs existed have no field.
+        donBackUrl: action.state.donBackUrl ?? null,
         isDirty: true,
         isSaving: false,
         saveRevision: null,
@@ -357,6 +363,9 @@ export function deckBuilderReducer(
 
     case "SET_DON_ART":
       return { ...state, donArtUrl: action.donArtUrl, ...markDirty(state) };
+
+    case "SET_DON_BACK":
+      return { ...state, donBackUrl: action.donBackUrl, ...markDirty(state) };
 
     case "SET_TEST_ORDER":
       return { ...state, testOrder: action.testOrder, ...markDirty(state) };

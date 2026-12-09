@@ -347,6 +347,7 @@ function hydratePlayer(p: PartialPlayerState): PlayerState {
     rejoinDeadlineAt: null,
     sleeveUrl: p.sleeveUrl ?? null,
     donArtUrl: p.donArtUrl ?? null,
+    donBackUrl: p.donBackUrl ?? null,
   };
 }
 

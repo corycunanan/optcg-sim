@@ -91,6 +91,7 @@ export async function PATCH(
       leaderArtUrl,
       sleeveUrl,
       donArtUrl,
+      donBackUrl,
       testOrder,
       format,
       cards,
@@ -119,6 +120,7 @@ export async function PATCH(
     if (leaderArtUrl !== undefined) updateData.leaderArtUrl = leaderArtUrl;
     if (sleeveUrl !== undefined) updateData.sleeveUrl = sleeveUrl;
     if (donArtUrl !== undefined) updateData.donArtUrl = donArtUrl;
+    if (donBackUrl !== undefined) updateData.donBackUrl = donBackUrl;
     if (testOrder !== undefined) updateData.testOrder = testOrder;
     if (format !== undefined) updateData.format = format;
 

@@ -2,8 +2,13 @@ import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DON_OPTIONS, SLEEVE_OPTIONS } from "@/lib/deck-builder/customization";
+import {
+  DON_BACK_OPTIONS,
+  DON_OPTIONS,
+  SLEEVE_OPTIONS,
+} from "@/lib/deck-builder/customization";
 
+import { DonBackPicker } from "./don-back-picker";
 import { DonPicker } from "./don-picker";
 import { SleevePicker } from "./sleeve-picker";
 
@@ -87,6 +92,39 @@ describe("deck customization pickers", () => {
 
     act(() => defaultButton.props.onClick());
     expect(defaultButton.props["aria-pressed"]).toBe(true);
+    expect(selectedButton()).toBe(defaultButton);
+  });
+
+  it("changes the DON!! back from default to custom and back to default", () => {
+    function Harness() {
+      const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
+      return (
+        <DonBackPicker selectedUrl={selectedUrl} onSelect={setSelectedUrl} />
+      );
+    }
+
+    act(() => {
+      renderer = create(<Harness />);
+    });
+
+    const buttons = renderer!.root.findAllByType("button");
+    const defaultButton = buttons[0];
+    const customButton = buttons[1];
+
+    expect(defaultButton.props["aria-label"]).toBe(
+      "Use default DON!! card back"
+    );
+    expect(selectedButton()).toBe(defaultButton);
+
+    act(() => customButton.props.onClick());
+    expect(selectedButton()?.props["aria-label"]).toBe(
+      "Use DON!! card back option 1"
+    );
+    expect(customButton.findByType("img").props.src).toBe(
+      DON_BACK_OPTIONS[0].imageUrl
+    );
+
+    act(() => defaultButton.props.onClick());
     expect(selectedButton()).toBe(defaultButton);
   });
 
