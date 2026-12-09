@@ -46,6 +46,10 @@ export type HighlightRingColor =
   | "defender"
   // OPT-896: the battle target is also the chosen Blocker or effect target.
   | "defender-selected"
+  // A Blocker that took the attack: orange instead of the battle red
+  // (Cory, 2026-12-08), alone or with the selected ring.
+  | "blocker"
+  | "blocker-selected"
   | "counter"
   | "winner"
   | "negated"

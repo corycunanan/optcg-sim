@@ -161,9 +161,11 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   playSignalActive = true,
   canAttack,
   blockerSelectable,
+  blockStepDimmed,
   selected,
   isAttacker,
   isDefender,
+  defenderIsBlocker,
   winnerPulse,
   powerMod,
   effectsNegatedPulseNonce,
@@ -200,12 +202,17 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   playSignalActive?: boolean;
   canAttack: boolean;
   blockerSelectable?: boolean;
+  /** Block Step: this card cannot block, so it dims like a card that cannot
+   *  be picked; candidates lift (Cory, 2026-12-08: no eligible rings). */
+  blockStepDimmed?: boolean;
   selected?: boolean;
   isAttacker?: boolean;
   /** True when this card is `battle.targetInstanceId` — the current defender.
    *  Moves with the battle: leader at declare-attack, then the blocker once
    *  block is declared. Drives the amber pulse ring (OPT-274). */
   isDefender?: boolean;
+  /** With `isDefender`: the target is a Blocker that took the attack. */
+  defenderIsBlocker?: boolean;
   /** One-shot COMBAT_VICTORY feedback. Wins ring precedence while active. */
   winnerPulse?: boolean;
   /** Floating POWER_MODIFIED delta/absolute value + keyed surface flash. */
@@ -429,13 +436,15 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
             ? ("attacker" as const)
             : isDefender
               ? selectionSelected
-                ? ("defender-selected" as const)
-                : ("defender" as const)
+                ? defenderIsBlocker
+                  ? ("blocker-selected" as const)
+                  : ("defender-selected" as const)
+                : defenderIsBlocker
+                  ? ("blocker" as const)
+                  : ("defender" as const)
               : selectionSelected
                 ? ("selected" as const)
-                : selectionEligible
-                  ? ("eligible" as const)
-                  : undefined;
+                : undefined;
   const highlightRingNonce =
     activeHighlightRing === "redirected"
       ? attackRedirectedPulseNonce
@@ -461,10 +470,14 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
         x: winnerFeedbackActive ? cardWinnerPulse.x : 0,
         // Pick states (Prompt Spec §6.1): eligible cards lift, cards that
         // cannot be picked fade to about a third and desaturate.
-        y: targetSelection?.eligible && !reducedMotion ? cardEligibleLift.y : 0,
+        y:
+          (targetSelection?.eligible || (blockerSelectable && !selected)) &&
+          !reducedMotion
+            ? cardEligibleLift.y
+            : 0,
         opacity: isDragging
           ? 0.3
-          : targetSelection?.disabledReason
+          : targetSelection?.disabledReason || blockStepDimmed
             ? pickIneligibleOpacity
             : 1,
       };
@@ -684,6 +697,7 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
   attackTargetEligible,
   isAttacker,
   isDefender,
+  defenderIsBlocker,
   winnerPulse,
   powerMod,
   effectsNegatedPulseNonce,
@@ -707,6 +721,8 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
   /** See `PlayerFieldCard.isDefender` — identical semantics on the opposing
    *  side. */
   isDefender?: boolean;
+  /** With `isDefender`: the target is a Blocker that took the attack. */
+  defenderIsBlocker?: boolean;
   winnerPulse?: boolean;
   powerMod?: PowerModPulse;
   effectsNegatedPulseNonce?: string;
@@ -776,13 +792,15 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
             ? ("attacker" as const)
             : isDefender
               ? targetSelection?.selected
-                ? ("defender-selected" as const)
-                : ("defender" as const)
+                ? defenderIsBlocker
+                  ? ("blocker-selected" as const)
+                  : ("defender-selected" as const)
+                : defenderIsBlocker
+                  ? ("blocker" as const)
+                  : ("defender" as const)
               : targetSelection?.selected
                 ? ("selected" as const)
-                : targetSelection?.eligible
-                  ? ("eligible" as const)
-                  : undefined;
+                : undefined;
   const highlightRingNonce =
     highlightRing === "redirected"
       ? attackRedirectedPulseNonce

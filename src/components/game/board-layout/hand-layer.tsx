@@ -17,7 +17,10 @@ import {
   cardRejectReduced,
   handPickRise,
   handReflow,
+  pickIneligibleOpacity,
+  pickStateTransition,
 } from "@/lib/motion";
+import { pickableFirst } from "@/lib/game/hidden-zone-pick";
 import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 import { useCardRejection } from "./action-feedback";
 import { handSlotZoneKey } from "./board-geometry";
@@ -238,9 +241,9 @@ function SortableHandCard({
             variant="hand"
             state={cardState}
             overlays={
-              counterPick
-                ? { highlightRing: counterPick.selected ? "selected" : "eligible" }
-                : undefined
+              // Only the staged Counter card wears a ring (Cory, 2026-12-08):
+              // unusable cards are dimmed, so usable ones need no border.
+              counterPick?.selected ? { highlightRing: "selected" } : undefined
             }
             interaction={
               isDragging
@@ -263,9 +266,10 @@ function SortableHandCard({
 
 /**
  * A hand card while a prompt picks from the hand (Prompt Spec §6.1,
- * OPT-1044). Eligible cards keep their height and full brightness and show
- * the eligible ring; a card rises only when it is selected, with the green
- * ring and check badge. Nothing in the hand is ever dimmed during a pick.
+ * OPT-1044). Cards that can be picked keep their height and full brightness
+ * with no ring; cards that cannot are dimmed and desaturated (Cory,
+ * 2026-12-08). A card rises only when it is selected, with the green ring
+ * and check badge.
  */
 function HandPickCard({
   card,
@@ -293,6 +297,7 @@ function HandPickCard({
   const selected = !!selection?.selected;
   const pickable = !!selection && !selection.disabledReason;
   const offered = selection?.offered ?? false;
+  const dimmed = !pickable && !selected;
   const cardName = cardDb[card.cardId]?.name ?? card.cardId;
   const toggle = () => {
     if (pickable) onToggle(card.instanceId);
@@ -329,8 +334,20 @@ function HandPickCard({
           }
         }}
         initial={false}
-        animate={{ y: selected ? handPickRise.y : 0 }}
-        transition={reducedMotion ? { duration: 0 } : handPickRise.transition}
+        animate={{
+          y: selected ? handPickRise.y : 0,
+          opacity: dimmed ? pickIneligibleOpacity : 1,
+          filter: dimmed ? "grayscale(1)" : "grayscale(0)",
+        }}
+        transition={
+          reducedMotion
+            ? { duration: 0 }
+            : {
+                y: handPickRise.transition,
+                opacity: pickStateTransition.opacity,
+                filter: pickStateTransition.filter,
+              }
+        }
         className={cn(
           "rounded-card focus-visible:ring-gb-signal-eligible focus-visible:ring-4 focus-visible:outline-none",
           pickable ? "cursor-pointer" : "cursor-default",
@@ -341,13 +358,7 @@ function HandPickCard({
           data={{ card, cardDb }}
           variant="hand"
           state="active"
-          overlays={{
-            highlightRing: selected
-              ? "selected"
-              : selection?.eligible
-                ? "eligible"
-                : undefined,
-          }}
+          overlays={{ highlightRing: selected ? "selected" : undefined }}
         />
       </motion.div>
     </motion.div>
@@ -392,8 +403,43 @@ export const HandLayer = React.memo(function HandLayer({
   /** Counter Step click path: select or clear a Counter card. */
   onCounterToggle?: (instanceId: string) => void;
 }) {
-  const count = cards.length;
   const pickMode = !!targetSelectionById && !!onTargetToggle;
+  // Hand picks (Cory, 2026-12-08): cards that can be picked move to the
+  // front and the rest follow, dimmed. The split is read when the pick
+  // opens, so cards don't jump mid-pick. This reorders only this player's
+  // own view: the server hand order is unchanged and the opponent sees no
+  // movement. Redacted (opponent) hands never enter pick mode here.
+  const [pickSnapshot, setPickSnapshot] = useState<{
+    ids: ReadonlySet<string>;
+    dimmed: ReadonlySet<string>;
+  } | null>(null);
+  const snapshotStale =
+    pickMode &&
+    (pickSnapshot === null ||
+      cards.some((card) => !pickSnapshot.ids.has(card.instanceId)));
+  if (snapshotStale) {
+    setPickSnapshot({
+      ids: new Set(cards.map((card) => card.instanceId)),
+      dimmed: new Set(
+        cards
+          .filter((card) => {
+            const sel = targetSelectionById!.get(card.instanceId);
+            return !sel || !!sel.disabledReason;
+          })
+          .map((card) => card.instanceId)
+      ),
+    });
+  } else if (!pickMode && pickSnapshot !== null) {
+    setPickSnapshot(null);
+  }
+  const pickReordered =
+    pickMode && pickSnapshot !== null && pickSnapshot.dimmed.size > 0;
+  if (pickReordered) {
+    cards = pickableFirst(cards, (card) =>
+      pickSnapshot.dimmed.has(card.instanceId)
+    );
+  }
+  const count = cards.length;
   const hasVisibleCards = cards.some((card) => card.cardId !== "hidden");
   const zonePos = useZonePosition();
   const reducedMotion = useReducedMotion() ?? false;
@@ -546,7 +592,7 @@ export const HandLayer = React.memo(function HandLayer({
     openCount > 1 ? (maxWidth - totalCardsW) / (openCount - 1) : 0;
   const gap = Math.min(12, rawGap);
   // Reflow whenever a card is added, removed, or its slot opens.
-  const layoutKey = count * 1000 + heldIds.size;
+  const layoutKey = count * 1000 + heldIds.size + (pickReordered ? 500 : 0);
 
   const renderCard = (card: CardInstance, i: number) => {
     const held = heldIds.has(card.instanceId);

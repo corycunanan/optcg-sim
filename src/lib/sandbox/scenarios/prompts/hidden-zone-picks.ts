@@ -285,7 +285,9 @@ export const deckSearchGridScenario: Scenario = {
 
 // Modelled on Koala (EB03-042) [On K.O.]: up to 1 Character from the hand
 // or the trash.
-const KOALA_HAND: CardInstance[] = ["OP05-010", "OP02-060", "OP01-030"].map(
+// The ineligible card sits in the middle so the pick visibly moves the
+// pickable cards to the front of the hand.
+const KOALA_HAND: CardInstance[] = ["OP05-010", "OP01-030", "OP02-060"].map(
   (cardId, i) => makeCard({ instanceId: `p0-koala-hand-${i}`, cardId, zone: "HAND", controller: 0 }),
 );
 const KOALA_TRASH: CardInstance[] = ["OP02-087", "OP01-036", "OP09-060", "OP02-033", "OP11-003"].map(
@@ -293,7 +295,7 @@ const KOALA_TRASH: CardInstance[] = ["OP02-087", "OP01-036", "OP09-060", "OP02-0
 );
 const KOALA_VALID = [
   KOALA_HAND[0].instanceId,
-  KOALA_HAND[1].instanceId,
+  KOALA_HAND[2].instanceId,
   KOALA_TRASH[1].instanceId,
   KOALA_TRASH[3].instanceId,
 ];
@@ -303,7 +305,7 @@ export const handOrTrashPickScenario: Scenario = {
   title: "Pick from your hand or trash",
   category: "prompts",
   description:
-    "Modelled on Koala (EB03-042) [On K.O.]: play up to 1 Character with a cost of 6 or less from your hand or trash. The hand stays in place with eligible cards ringed, the trash opens in the fan, and a pick in either zone replaces a pick in the other.",
+    "Modelled on Koala (EB03-042) [On K.O.]: play up to 1 Character with a cost of 6 or less from your hand or trash. Pickable hand cards move to the front and the rest dim, the trash opens in the fan, and a pick in either zone replaces a pick in the other.",
   inputMode: "interactive",
   cardsUsed: [
     ...new Set([

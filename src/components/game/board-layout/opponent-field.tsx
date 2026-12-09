@@ -50,6 +50,8 @@ interface OpponentFieldProps {
   onPreviewZone: (preview: { type: "deck" | "trash" | "life"; owner: "me" | "opp" }) => void;
   attackerInstanceId?: string | null;
   defenderInstanceId?: string | null;
+  /** The battle target is a Blocker that took the attack (orange ring). */
+  defenderBlocked?: boolean;
   counterPulseIds?: Set<string>;
   winnerPulseIds?: Set<string>;
   powerModPulses?: ReadonlyMap<string, PowerModPulse>;
@@ -91,6 +93,7 @@ function OpponentFieldComponent({
   onPreviewZone,
   attackerInstanceId,
   defenderInstanceId,
+  defenderBlocked,
   counterPulseIds,
   winnerPulseIds,
   powerModPulses,
@@ -220,11 +223,7 @@ function OpponentFieldComponent({
               data={{ card: stage, cardDb }}
               state={stage.state === "RESTED" ? "rest" : "active"}
               overlays={{
-                highlightRing: stageSelection?.selected
-                  ? "selected"
-                  : stageSelection?.eligible
-                    ? "eligible"
-                    : undefined,
+                highlightRing: stageSelection?.selected ? "selected" : undefined,
               }}
               interaction={{
                 tooltipNotice: stageSelection?.disabledReason ?? undefined,
@@ -253,6 +252,7 @@ function OpponentFieldComponent({
           attackTargetEligible={isAttackTargetEligible("leader", opp.leader.state)}
           isAttacker={attackerInstanceId === opp.leader.instanceId}
           isDefender={defenderInstanceId === opp.leader.instanceId}
+          defenderIsBlocker={defenderBlocked}
           winnerPulse={winnerPulseIds?.has(opp.leader.instanceId)}
           powerMod={powerModPulses?.get(opp.leader.instanceId)}
           effectsNegatedPulseNonce={effectsNegatedPulses?.get(opp.leader.instanceId)}
@@ -300,6 +300,7 @@ function OpponentFieldComponent({
             attackTargetEligible={isAttackTargetEligible("character", char.state)}
             isAttacker={attackerInstanceId === char.instanceId}
             isDefender={defenderInstanceId === char.instanceId}
+            defenderIsBlocker={defenderBlocked}
             winnerPulse={winnerPulseIds?.has(char.instanceId)}
             powerMod={powerModPulses?.get(char.instanceId)}
             effectsNegatedPulseNonce={effectsNegatedPulses?.get(char.instanceId)}

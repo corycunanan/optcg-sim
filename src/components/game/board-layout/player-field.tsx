@@ -91,6 +91,8 @@ interface PlayerFieldProps {
   attackerCard?: CardInstance | null;
   blockerAlreadyDeclared?: boolean;
   defenderInstanceId?: string | null;
+  /** The battle target is a Blocker that took the attack (orange ring). */
+  defenderBlocked?: boolean;
   counterPulseIds?: Set<string>;
   winnerPulseIds?: Set<string>;
   powerModPulses?: ReadonlyMap<string, PowerModPulse>;
@@ -139,6 +141,7 @@ function PlayerFieldComponent({
   attackerCard,
   blockerAlreadyDeclared = false,
   defenderInstanceId,
+  defenderBlocked,
   counterPulseIds,
   winnerPulseIds,
   powerModPulses,
@@ -205,6 +208,15 @@ function PlayerFieldComponent({
   const leaderBlockerEligible = me?.leader
     ? isBlockerCandidate(me.leader)
     : false;
+  // While a Blocker can be chosen, cards that cannot block dim (the battle
+  // target keeps full brightness), so candidates read without a ring.
+  const blockChoiceOpen =
+    interactionMode !== "spectator" &&
+    !!inBlockStep &&
+    !blockerAlreadyDeclared &&
+    !attackerUnblockable;
+  const blockDimmed = (card: CardInstance, candidate: boolean) =>
+    blockChoiceOpen && !candidate && defenderInstanceId !== card.instanceId;
   const zoneKey = (zone: string) =>
     boardZoneKey(playerIndex, bottomPlayerIndex, zone);
   const handlePreviewLife = useCallback(
@@ -314,9 +326,11 @@ function PlayerFieldComponent({
             playSignalActive={playSignalActive}
             canAttack={canInteract && char.state === "ACTIVE"}
             blockerSelectable={isBlockerEligible}
+            blockStepDimmed={blockDimmed(char, isBlockerEligible)}
             selected={selectedBlockerId === char.instanceId}
             isAttacker={attackerInstanceId === char.instanceId}
             isDefender={defenderInstanceId === char.instanceId}
+            defenderIsBlocker={defenderBlocked}
             winnerPulse={winnerPulseIds?.has(char.instanceId)}
             powerMod={powerModPulses?.get(char.instanceId)}
             effectsNegatedPulseNonce={effectsNegatedPulses?.get(char.instanceId)}
@@ -379,9 +393,11 @@ function PlayerFieldComponent({
           activeDragType={activeDragType}
           canAttack={canInteract && me.leader.state === "ACTIVE"}
           blockerSelectable={leaderBlockerEligible}
+          blockStepDimmed={blockDimmed(me.leader, leaderBlockerEligible)}
           selected={selectedBlockerId === me.leader.instanceId}
           isAttacker={attackerInstanceId === me.leader.instanceId}
           isDefender={defenderInstanceId === me.leader.instanceId}
+          defenderIsBlocker={defenderBlocked}
           winnerPulse={winnerPulseIds?.has(me.leader.instanceId)}
           powerMod={powerModPulses?.get(me.leader.instanceId)}
           effectsNegatedPulseNonce={effectsNegatedPulses?.get(me.leader.instanceId)}

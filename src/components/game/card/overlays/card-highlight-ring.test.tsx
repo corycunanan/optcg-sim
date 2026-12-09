@@ -109,13 +109,13 @@ describe("CardHighlightRing indicator feedback", () => {
     expect(props.animate.scale).toEqual(negatedRing.scale);
   });
 
-  it("renders an amber left-to-right sweep for attack redirection", () => {
+  it("renders an orange left-to-right sweep for attack redirection", () => {
     motionState.reduced = false;
     const ring = renderRing("redirected", false);
     const props = ring?.root.findByType("div").props;
     if (!props) throw new Error("Redirected ring did not render");
 
-    expect(props.className).toContain("ring-gb-signal-battle");
+    expect(props.className).toContain("ring-gb-signal-blocker");
     expect(props.animate.clipPath).toEqual(redirectedSweep.clipPath);
   });
 
@@ -129,7 +129,7 @@ describe("CardHighlightRing indicator feedback", () => {
 
 describe("CardHighlightRing defender-selected (OPT-896)", () => {
   it.each([true, false])(
-    "draws the green selected ring inside the amber defender ring (reduced motion: %s)",
+    "draws the green selected ring inside the red defender ring (reduced motion: %s)",
     (reduced) => {
       motionState.reduced = reduced;
       const ring = renderRing("defender-selected", false);
@@ -139,7 +139,7 @@ describe("CardHighlightRing defender-selected (OPT-896)", () => {
 
       expect(classNames).toHaveLength(2);
       const defender = classNames.find((name) =>
-        name.includes("ring-gb-signal-battle")
+        name.includes("ring-gb-signal-attack")
       );
       const selected = classNames.find((name) =>
         name.includes("ring-gb-signal-selected")
@@ -150,6 +150,27 @@ describe("CardHighlightRing defender-selected (OPT-896)", () => {
       motionState.reduced = true;
     }
   );
+});
+
+describe("CardHighlightRing battle colors (Cory, 2026-12-08)", () => {
+  it.each([
+    ["attacker", "ring-gb-signal-attack"],
+    ["defender", "ring-gb-signal-attack"],
+    ["blocker", "ring-gb-signal-blocker"],
+  ] as const)("rings a %s with %s", (color, token) => {
+    motionState.reduced = true;
+    const ring = renderRing(color, false);
+    expect(String(ring!.root.findByType("div").props.className)).toContain(token);
+  });
+
+  it("draws the green selected ring inside the orange blocker ring", () => {
+    motionState.reduced = true;
+    const classNames = renderRing("blocker-selected", false)!
+      .root.findAllByType("div")
+      .map((node) => String(node.props.className));
+    expect(classNames.some((n) => n.includes("ring-gb-signal-blocker"))).toBe(true);
+    expect(classNames.some((n) => n.includes("ring-gb-signal-selected"))).toBe(true);
+  });
 });
 
 describe("pick states (OPT-1091)", () => {
