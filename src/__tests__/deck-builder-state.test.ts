@@ -177,7 +177,9 @@ describe("deckBuilderReducer deck customization", () => {
   });
 
   it("restores a snapshot saved before DON!! backs existed", () => {
-    const { donBackUrl: _omitted, ...legacy } = createInitialState();
+    const legacy: Partial<ReturnType<typeof createInitialState>> =
+      createInitialState();
+    delete legacy.donBackUrl;
     const state = deckBuilderReducer(createInitialState(), {
       type: "RESTORE_SNAPSHOT",
       state: legacy as ReturnType<typeof createInitialState>,
