@@ -290,6 +290,7 @@ function PlayerFieldComponent({
         count={me?.donDeck.length ?? 0}
         arrivingCount={pileArrivingCounts?.get(zoneKey("don-deck"))}
         zoneKey={zoneKey("don-deck")}
+        donBackUrl={me?.donBackUrl ?? null}
         style={{
           position: "absolute",
           left: 0,

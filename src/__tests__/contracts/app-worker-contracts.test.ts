@@ -85,6 +85,7 @@ describe("app ↔ worker contracts", () => {
         leader: hostLeader,
         deck: makeDeck(hostCard, {
           leaderArtUrl: "https://example.test/p1-alt.png",
+          donBackUrl: "https://example.test/don-back.png",
           testOrder: { life: ["P1-CARD", "P1-CARD", "P1-CARD", "P1-CARD", "P1-CARD"], hand: ["P1-CARD", "P1-CARD", "P1-CARD", "P1-CARD", "P1-CARD"] },
         }),
       },
@@ -105,6 +106,7 @@ describe("app ↔ worker contracts", () => {
         userId: "host-user",
         sleeveUrl: "https://example.test/sleeve.png",
         donArtUrl: "https://example.test/don.png",
+        donBackUrl: "https://example.test/don-back.png",
         leader: { cardId: "P1-LEADER", quantity: 1, cardData: { imageUrl: "https://example.test/p1-alt.png" } },
         deck: [{ cardId: "P1-CARD", quantity: 50, cardData: { id: "P1-CARD" } }],
       },
@@ -114,6 +116,8 @@ describe("app ↔ worker contracts", () => {
         deck: [{ cardId: "P2-CARD", quantity: 50 }],
       },
     });
+    // The default DON!! back travels as an absent field.
+    expect(payload.player2).not.toHaveProperty("donBackUrl");
   });
 
   it("mints app game tokens that the worker accepts and rejects invalid variants", async () => {

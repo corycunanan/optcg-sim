@@ -24,6 +24,7 @@ type PlayableDeck = {
   leaderArtUrl: string | null;
   sleeveUrl: string | null;
   donArtUrl: string | null;
+  donBackUrl: string | null;
   testOrder: unknown;
   format: string;
   cards: Array<DeckCardRow & { card: Card }>;
@@ -126,6 +127,7 @@ export async function requirePlayableDeck(
       leaderArtUrl: true,
       sleeveUrl: true,
       donArtUrl: true,
+      donBackUrl: true,
       testOrder: true,
       format: true,
       cards: {

@@ -365,6 +365,7 @@ export function useRegisterDeckNavigationGuard(
                 cards: baseline.cards,
                 sleeveUrl: baseline.sleeveUrl,
                 donArtUrl: baseline.donArtUrl,
+                donBackUrl: baseline.donBackUrl,
                 testOrder: baseline.testOrder,
                 lastSavedAt: baseline.lastSavedAt,
               },

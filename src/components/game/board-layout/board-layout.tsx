@@ -1086,6 +1086,10 @@ function BoardLayoutInner({
     ? [bottomPlayer?.donArtUrl ?? null, topPlayer?.donArtUrl ?? null]
     : [topPlayer?.donArtUrl ?? null, bottomPlayer?.donArtUrl ?? null];
 
+  const donBackUrls: [string | null, string | null] = bottomPlayerIndex === 0
+    ? [bottomPlayer?.donBackUrl ?? null, topPlayer?.donBackUrl ?? null]
+    : [topPlayer?.donBackUrl ?? null, bottomPlayer?.donBackUrl ?? null];
+
   // The turn bar in the middle strip (OPT-1070).
   const turnBarSides = turnSides({
     spectator: interactionMode === "spectator",
@@ -1716,6 +1720,7 @@ function BoardLayoutInner({
       onComplete={removeBoardAnimation}
       sleeveUrls={sleeveUrls}
       donArtUrls={donArtUrls}
+      donBackUrls={donBackUrls}
       boardScale={boardScale}
       onLookDeparture={deckLook.markDeparted}
       restedInstanceIds={restedFieldIds}

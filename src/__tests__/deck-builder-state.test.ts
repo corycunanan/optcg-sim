@@ -156,4 +156,32 @@ describe("deckBuilderReducer deck customization", () => {
     expect(state.isDirty).toBe(true);
     expect(state.editRevision).toBe(2);
   });
+
+  it("changes the DON!! back from default to custom and back to default", () => {
+    let state = createInitialState();
+    expect(state.donBackUrl).toBeNull();
+
+    state = deckBuilderReducer(state, {
+      type: "SET_DON_BACK",
+      donBackUrl: "/images/card-sleeves/Nami.jpg",
+    });
+    expect(state.donBackUrl).toBe("/images/card-sleeves/Nami.jpg");
+
+    state = deckBuilderReducer(state, {
+      type: "SET_DON_BACK",
+      donBackUrl: null,
+    });
+    expect(state.donBackUrl).toBeNull();
+    expect(state.isDirty).toBe(true);
+    expect(state.editRevision).toBe(2);
+  });
+
+  it("restores a snapshot saved before DON!! backs existed", () => {
+    const { donBackUrl: _omitted, ...legacy } = createInitialState();
+    const state = deckBuilderReducer(createInitialState(), {
+      type: "RESTORE_SNAPSHOT",
+      state: legacy as ReturnType<typeof createInitialState>,
+    });
+    expect(state.donBackUrl).toBeNull();
+  });
 });

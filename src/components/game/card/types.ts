@@ -121,6 +121,8 @@ export interface CardProps {
    * card mounts on `faceDown` and flips only when the prop changes.
    */
   flipFrom?: CardFlipFrom;
+  /** Back image. On a DON!! back it is the player's chosen DON!! back;
+   *  null there keeps the default DON!! mark. */
   sleeveUrl?: string | null;
   /** Show the DON!! back instead of the sleeve (OPT-1057). DON!! tokens
    *  (`variant: "don"`) always do; the DON!! deck pile sets it. */

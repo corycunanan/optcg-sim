@@ -47,6 +47,7 @@ export interface PartialPlayerState {
   donDeck: DonInstance[];
   sleeveUrl?: string | null;
   donArtUrl?: string | null;
+  donBackUrl?: string | null;
 }
 
 // Subset of GameState scenarios author. The provider fills the remaining

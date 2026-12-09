@@ -192,6 +192,9 @@ export interface PlayerState {
   rejoinDeadlineAt: number | null;
   sleeveUrl: string | null;
   donArtUrl: string | null;
+  /** DON!! card back image. Absent on games created before it existed and
+   *  when the deck uses the default DON!! back. */
+  donBackUrl?: string | null;
 }
 
 export interface DeckListEntry {
