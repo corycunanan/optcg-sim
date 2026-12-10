@@ -412,6 +412,7 @@ describe("usesEffectModal for trigger order (OPT-1096)", () => {
         triggerOrder: {
           entries: [
             { choiceId: "p0-leader:buff:0", cardId: "OP01-001", effectBlockId: "buff", required: true, hasCost: false, zone: "LEADER" },
+            { choiceId: "p0-char-1:ko:0", cardId: "OP01-025", effectBlockId: "ko", required: false, hasCost: false, zone: "CHARACTER" },
           ],
         },
       } as PromptOptions)
