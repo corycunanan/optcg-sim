@@ -14,7 +14,7 @@ import type { CardDb } from "@shared/game-types";
 import type { CardTransition } from "@/hooks/use-card-transitions";
 import { useZonePosition } from "@/contexts/zone-position-context";
 import {
-  FLIP_SECONDS,
+  flipSeconds,
   flightDurationMs,
   flightPose,
   onNextFrame,
@@ -52,6 +52,8 @@ interface CardAnimationLayerProps {
   onComplete: (id: string) => void;
   sleeveUrls?: [string | null, string | null];
   donArtUrls?: [string | null, string | null];
+  /** Each player's chosen DON!! back; null keeps the default DON!! back. */
+  donBackUrls?: [string | null, string | null];
   /** The board's CSS zoom. Ghosts render outside the zoomed board (in the
    *  portal), so board-card sizes are scaled to match the cards they leave
    *  and land on. Defaults to 1. */
@@ -287,7 +289,12 @@ function TravelGhost({
   /** Viewport px per design px: distance, duration and arc use design px. */
   boardScale: number;
   /** A fixed duration and lower arc cap (DON!! tokens). */
-  profile?: { durationMs: number; arcMaxPx: number };
+  profile?: {
+    durationMs: number;
+    arcMaxPx: number;
+    /** Overrides the flight ease (give DON!!, OPT-1132). */
+    ease?: readonly [number, number, number, number];
+  };
   /** Replaces the travelling card (a DON!! token). */
   content?: React.ReactNode;
   /** Landing rotation; defaults to the played card's orientation. */
@@ -400,7 +407,7 @@ function TravelGhost({
         // so the card is never seen face-up on top of the board's chrome.
         landTimer = setTimeout(
           () => setLanded(true),
-          Math.max(0, plan.departAt * 1000 + durationMs - FLIP_SECONDS * 1000),
+          Math.max(0, plan.departAt * 1000 + durationMs - flipSeconds() * 1000),
         );
       }
       if (dipPx) {
@@ -412,7 +419,7 @@ function TravelGhost({
       }
       controls = animate(progress, 1, {
         duration: durationMs / 1000,
-        ease: cardTravel.ease,
+        ease: profile?.ease ? [...profile.ease] : cardTravel.ease,
         delay: plan.departAt,
         onUpdate: apply,
         onComplete: () => {
@@ -507,6 +514,7 @@ interface FlyingCardProps {
   onComplete: () => void;
   sleeveUrl?: string | null;
   donArtUrl?: string | null;
+  donBackUrl?: string | null;
   reducedMotion: boolean;
   boardScale: number;
   restedInstanceIds?: ReadonlySet<string>;
@@ -559,6 +567,7 @@ function FlyingCardNow({
   onComplete,
   sleeveUrl,
   donArtUrl,
+  donBackUrl,
   reducedMotion,
   boardScale,
   restedInstanceIds,
@@ -759,6 +768,7 @@ function FlyingCardNow({
             variant="don"
             state="in-flight"
             artUrl={donArtUrl || DEFAULT_DON_IMG}
+            sleeveUrl={donBackUrl}
             faceDown={plan.faceDown}
             flipFrom={
               plan.flipAt === null
@@ -985,6 +995,7 @@ export const CardAnimationLayer = React.memo(function CardAnimationLayer({
   onComplete,
   sleeveUrls,
   donArtUrls,
+  donBackUrls,
   boardScale = 1,
   restedInstanceIds,
   onLookDeparture,
@@ -1026,6 +1037,7 @@ export const CardAnimationLayer = React.memo(function CardAnimationLayer({
             onComplete={() => onComplete(t.id)}
             sleeveUrl={sleeveUrls?.[t.playerIndex] ?? null}
             donArtUrl={donArtUrls?.[t.playerIndex] ?? null}
+            donBackUrl={donBackUrls?.[t.playerIndex] ?? null}
             reducedMotion={reducedMotion ?? false}
             boardScale={boardScale}
             restedInstanceIds={restedInstanceIds}

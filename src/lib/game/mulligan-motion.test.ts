@@ -79,7 +79,7 @@ describe("planMulliganDeal", () => {
 
   it("deals face-up to the slots left to right, 90ms apart", () => {
     expect(plan.cards.map((card) => Math.round(card.departAtMs))).toEqual([
-      300, 390, 480, 570, 660,
+      260, 350, 440, 530, 620,
     ]);
     for (const [index, card] of plan.cards.entries()) {
       expect(card.from).toEqual(mulliganPilePoint(geometry));

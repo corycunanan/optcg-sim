@@ -44,7 +44,7 @@ export const BLOCK_STEP_HEADLINE = "Block with a [Blocker] Character?";
 const FIXED_HEADLINES = {
   SELECT_BLOCKER: BLOCK_STEP_HEADLINE,
   REVEAL_TRIGGER: "Activate this Life card's Trigger?",
-  OPTIONAL_EFFECT: "Use this effect?",
+  OPTIONAL_EFFECT: "Activate this effect?",
   TRIGGER_ORDER: "Choose which effect to activate first",
   PLAYER_CHOICE: "Choose one of the following actions",
   COST_CHOICE: "Choose a cost to pay",
@@ -278,6 +278,72 @@ function zoneTarget(prompt: PendingPromptState): Target | undefined {
   return type ? ({ type, controller } as Target) : undefined;
 }
 
+/** Longest "you may" headline before it falls back to the fixed line. */
+const MAX_CLAUSE_HEADLINE = 100;
+
+function sentenceCase(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * "Then, you may add 1 card from the top of your Life cards to your hand."
+ * → "Add 1 card from the top of your Life cards to your hand?" The prompt's
+ * description is already the printed "you may" clause (resolver's
+ * `optionalClauseDescription`); anything that is not one clause (the whole
+ * block, a cost, the generic fallback) gets no headline.
+ */
+export function optionalClauseHeadline(description: string | undefined): string | undefined {
+  if (!description) return undefined;
+  const match = /\byou may\s+(.+)$/i.exec(description.trim());
+  if (!match) return undefined;
+  const clause = match[1].replace(/[.?!]+$/, "").trim();
+  // One clause only: no cost colon, and no second sentence ("K.O." is not one).
+  if (!clause || clause.includes(":") || /[.!?]\s/.test(clause.replace(/K\.O\./g, "KO"))) {
+    return undefined;
+  }
+  if (/^resolve this effect$/i.test(clause)) return undefined;
+  const headline = `${sentenceCase(normalizeHeadline(clause))}?`;
+  return headline.length <= MAX_CLAUSE_HEADLINE ? headline : undefined;
+}
+
+/**
+ * "If this Character would be K.O.'d, you may trash 1 card from your hand
+ * instead." → "Trash 1 card from your hand instead?"
+ */
+export function replacementHeadline(description: string | undefined): string | undefined {
+  if (!description) return undefined;
+  // Stay inside one sentence; "K.O." is not a sentence end.
+  const shielded = description.replace(/K\.O\./g, "K\u2024O\u2024");
+  const match = /\byou may\s+([^.:]+?)\s+instead\b/i.exec(shielded);
+  if (!match) return undefined;
+  const action = match[1].replace(/\u2024/g, ".").trim();
+  if (!action) return undefined;
+  const headline = `${sentenceCase(normalizeHeadline(action))} instead?`;
+  return headline.length <= MAX_CLAUSE_HEADLINE ? headline : undefined;
+}
+
+/**
+ * The engine's own instruction lines for two-button choices, in the copy
+ * doc's words. The engine keeps its `effectDescription` (the client's
+ * `classifyPlayerChoice` reads it); only the headline changes.
+ */
+const INSTRUCTION_HEADLINES: ReadonlyArray<readonly [RegExp, (match: RegExpExecArray) => string]> = [
+  [/^Choose top or bottom of your Life cards to add to your hand\.?$/i, () => "Add your top or bottom Life card to your hand"],
+  [/^Choose top or bottom of your Life cards to trash\.?$/i, () => "Trash your top or bottom Life card"],
+  [/^Choose top or bottom of your deck for the placed cards\.?$/i, () => "Place them at the top or bottom of your deck"],
+  [/^Play (.+) as Active or Rested\??$/i, (match) => `Play ${match[1]} active or rested?`],
+];
+
+export function instructionHeadline(description: string | undefined): string | undefined {
+  const text = description?.trim();
+  if (!text) return undefined;
+  for (const [pattern, headline] of INSTRUCTION_HEADLINES) {
+    const match = pattern.exec(text);
+    if (match) return headline(match);
+  }
+  return undefined;
+}
+
 function headlineFor(
   state: GameState,
   prompt: PendingPromptState,
@@ -289,7 +355,21 @@ function headlineFor(
 
   if (options.promptType === "OPTIONAL_EFFECT") {
     // OPT-1080 moves an optional effect whose first cost is a pick onto that
-    // pick, so what is left here is a plain yes/no.
+    // pick, so what is left here is a plain yes/no. A whole optional effect
+    // reads "Activate this effect?" (OPT-1122); a "you may" in the middle of
+    // an effect and an optional replacement name what they would do, since
+    // the compact modal hides the effect text (OPT-1125).
+    const frame = typeof prompt.resumeContext === "string" ? frameOf(state, prompt) : undefined;
+    const isReplacement =
+      frame !== undefined
+        ? frame.replacement !== undefined || frame.replacementBatch !== undefined
+        : prompt.resumeContext === null;
+    if (isReplacement) {
+      return replacementHeadline(options.effectDescription) ?? FIXED_HEADLINES.OPTIONAL_EFFECT;
+    }
+    if (frame?.pausedAction) {
+      return optionalClauseHeadline(options.effectDescription) ?? FIXED_HEADLINES.OPTIONAL_EFFECT;
+    }
     return FIXED_HEADLINES.OPTIONAL_EFFECT;
   }
 
@@ -298,6 +378,8 @@ function headlineFor(
     const label = options.actionLabel;
     if (label === "Choose an Effect") return FIXED_HEADLINES.TRIGGER_ORDER;
     if (label === "Pay Cost") return FIXED_HEADLINES.COST_CHOICE;
+    const instruction = instructionHeadline(options.effectDescription);
+    if (instruction) return instruction;
     return normalizeHeadline(options.effectDescription || FIXED_HEADLINES.PLAYER_CHOICE);
   }
 

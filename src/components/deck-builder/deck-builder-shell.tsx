@@ -17,11 +17,13 @@ import { DeckBuilderSearch } from "./deck-builder-search";
 import { DeckBuilderList } from "./deck-builder-list";
 import { DeckBuilderBacks } from "./deck-builder-backs";
 import { DeckBuilderDon } from "./deck-builder-don";
+import { DeckBuilderDonBacks } from "./deck-builder-don-backs";
 import { DeckBuilderHeader } from "./deck-builder-header";
 import { useRegisterDeckNavigationGuard } from "./deck-navigation-guard";
 import { DeckBuilderValidation } from "./deck-builder-validation";
 import { SleevePicker } from "./sleeve-picker";
 import { DonPicker } from "./don-picker";
+import { DonBackPicker } from "./don-back-picker";
 import { ImportModal } from "./import-modal";
 import { ExportModal } from "./export-modal";
 import { TestOrderEditor } from "./test-order-editor";
@@ -93,6 +95,7 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
             cards: cardsMap,
             sleeveUrl: data.sleeveUrl ?? null,
             donArtUrl: data.donArtUrl ?? null,
+            donBackUrl: data.donBackUrl ?? null,
             testOrder: data.testOrder,
             lastSavedAt: new Date(data.updatedAt),
           },
@@ -147,6 +150,7 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
       leaderArtUrl: leaderSelectedArtUrl ?? null,
       sleeveUrl: state.sleeveUrl ?? null,
       donArtUrl: state.donArtUrl ?? null,
+      donBackUrl: state.donBackUrl ?? null,
       testOrder: state.testOrder ?? null,
       format: state.format,
       cards: Array.from(state.cards.values()).map((c) => ({
@@ -275,6 +279,16 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
               />
             </div>
           )}
+          {activeTab === "don-backs" && (
+            <div className="flex-1 overflow-y-auto">
+              <DonBackPicker
+                selectedUrl={state.donBackUrl}
+                onSelect={(url) =>
+                  dispatch({ type: "SET_DON_BACK", donBackUrl: url })
+                }
+              />
+            </div>
+          )}
         </div>
 
         {/* Right: Deck editor with tabs */}
@@ -290,6 +304,7 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
                 <TabsTrigger value="cards">Cards</TabsTrigger>
                 <TabsTrigger value="backs">Backs</TabsTrigger>
                 <TabsTrigger value="don">DON</TabsTrigger>
+                <TabsTrigger value="don-backs">DON Backs</TabsTrigger>
                 <TabsTrigger value="test-order">Test Order</TabsTrigger>
               </TabsList>
               <div className="flex items-center gap-2">
@@ -355,6 +370,11 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
             {/* DON tab */}
             <TabsContent value="don" className="flex min-h-0 flex-1">
               <DeckBuilderDon donArtUrl={state.donArtUrl} />
+            </TabsContent>
+
+            {/* DON!! backs tab */}
+            <TabsContent value="don-backs" className="flex min-h-0 flex-1">
+              <DeckBuilderDonBacks donBackUrl={state.donBackUrl} />
             </TabsContent>
 
             {/* Test Order tab */}

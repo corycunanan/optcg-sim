@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BattlePreview, CardDb } from "@shared/game-types";
 import {
   battleLineModel,
+  boardPowerTag,
   counterDragTag,
   markedPower,
   outcomeBadge,
@@ -74,6 +75,11 @@ describe("power modifiers tooltip rows (§7.4)", () => {
     expect(
       powerChangeRow({ sourceCardId: "OP03-001", kind: "EFFECT", amount: 0, sets: true }),
     ).toEqual({ source: "OP03-001", value: "becomes 0" });
+    // OPT-1117: an effect whose source the viewer cannot see arrives unnamed.
+    expect(powerChangeRow({ sourceCardId: null, kind: "EFFECT", amount: 1000 })).toEqual({
+      source: "Effect",
+      value: "+1,000",
+    });
     expect(powerChangeTotal(3000)).toBe("Total: +3,000");
     expect(powerChangeTotal(-2000)).toBe("Total: -2,000");
   });
@@ -112,6 +118,8 @@ describe("battleLineModel", () => {
   it("shows no badge to the attacker or a spectator", () => {
     expect(battleLineModel(preview(), 0, cardDb).outcome).toBeNull();
     expect(battleLineModel(preview(), null, cardDb).outcome).toBeNull();
+    // The attacker's snapshot carries no outcome at all (OPT-1117).
+    expect(battleLineModel(preview({ outcome: undefined }), 0, cardDb).outcome).toBeNull();
   });
 });
 
@@ -159,5 +167,26 @@ describe("plainBattleLine (no worker preview)", () => {
     expect(line.attacker.total).toBeNull();
     expect(line.target.changes).toBeNull();
     expect(line.outcome).toBeNull();
+  });
+});
+
+describe("boardPowerTag (OPT-1120)", () => {
+  it("marks raised and lowered power with the spoken form", () => {
+    expect(boardPowerTag({ basePower: 5000, effectivePower: 6000 })).toEqual({
+      mark: "up",
+      text: "▲ 6,000",
+      spoken: "6,000 power, raised",
+    });
+    expect(boardPowerTag({ basePower: 5000, effectivePower: 3000 })).toEqual({
+      mark: "down",
+      text: "▼ 3,000",
+      spoken: "3,000 power, lowered",
+    });
+  });
+
+  it("shows nothing for unchanged power or missing worker fields", () => {
+    expect(boardPowerTag({ basePower: 5000, effectivePower: 5000 })).toBeNull();
+    expect(boardPowerTag({ effectivePower: 5000 })).toBeNull();
+    expect(boardPowerTag({})).toBeNull();
   });
 });

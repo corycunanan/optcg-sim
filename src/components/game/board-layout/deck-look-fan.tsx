@@ -14,6 +14,7 @@ import { cardTransitions } from "@/lib/motion";
 import { Card } from "../card";
 import { CARD_SIZES } from "../card/sizes";
 import { FIELD_W } from "./constants";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Fan cards use the modal size token (about 1.5× a board card). */
 const FAN_CARD = CARD_SIZES.modal;
@@ -21,10 +22,10 @@ const FAN_CARD = CARD_SIZES.modal;
  *  face-up cards sit side by side (a hidden-zone pick holds up to 7). */
 const FAN_MAX_W = FIELD_W;
 /** The fan closing up behind a pick (`LOOK_REFLOW_MS` long). */
-const FAN_REFLOW = {
-  duration: LOOK_REFLOW_MS / 1000,
+const fanReflow = () => ({
+  duration: motionTime(LOOK_REFLOW_MS) / 1000,
   ease: [0.2, 0, 0, 1] as const,
-};
+});
 /** How far a revealed pick rises out of the fan, in design px. */
 const REVEAL_LIFT_PX = 16;
 /** Steps of a revealed pick: at rest, then risen and face-up. It stays
@@ -92,7 +93,7 @@ function FanSlot({
       initial={false}
       // A revealed pick rises with its box, so its flight starts where it is.
       animate={{ x: pose.x, y: pose.y - (revealing ? REVEAL_LIFT_PX : 0) }}
-      transition={revealing ? cardTransitions.handReflow : FAN_REFLOW}
+      transition={revealing ? cardTransitions.handReflow : fanReflow()}
     >
       <motion.div
         className="h-full w-full"

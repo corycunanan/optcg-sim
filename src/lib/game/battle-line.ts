@@ -1,5 +1,6 @@
 import type {
   BattleCombatantPreview,
+  CardInstance,
   BattlePowerChange,
   BattlePreview,
   BattlePreviewOutcome,
@@ -40,6 +41,34 @@ export function spokenPower(basePower: number, power: number): string {
   return `${value} power`;
 }
 
+export interface BoardPowerTag {
+  mark: "up" | "down";
+  /** "▲ 6,000" */
+  text: string;
+  /** "6,000 power, raised" */
+  spoken: string;
+}
+
+/**
+ * The mark on a Leader's or Character's power on the board (§7.4, OPT-1120):
+ * the worker's effective power against the printed base, the same pair the
+ * battle line compares. Unchanged power, or a state without the worker's
+ * power fields, gets no tag.
+ */
+export function boardPowerTag(
+  card: Pick<CardInstance, "basePower" | "effectivePower">,
+): BoardPowerTag | null {
+  const { basePower, effectivePower } = card;
+  if (basePower === undefined || effectivePower === undefined) return null;
+  const mark = powerMark(basePower, effectivePower);
+  if (!mark) return null;
+  return {
+    mark,
+    text: markedPower(basePower, effectivePower),
+    spoken: spokenPower(basePower, effectivePower),
+  };
+}
+
 function signed(amount: number): string {
   const value = formatBattlePower(Math.abs(amount));
   return amount < 0 ? `-${value}` : `+${value}`;
@@ -52,11 +81,13 @@ export interface PowerChangeRow {
 
 /**
  * One row per change, by source card ID: "OP01-006: +2000" (§7.4). The DON!!
- * bonus has no source card, so it reads "DON!!". A "becomes" effect shows
- * the power it sets.
+ * bonus has no source card, so it reads "DON!!". An effect whose source the
+ * viewer cannot see (the worker leaves it unnamed, OPT-1117) reads "Effect".
+ * A "becomes" effect shows the power it sets.
  */
 export function powerChangeRow(change: BattlePowerChange): PowerChangeRow {
-  const source = change.sourceCardId ?? "DON!!";
+  const source =
+    change.sourceCardId ?? (change.kind === "DON" ? "DON!!" : "Effect");
   const value = change.sets
     ? `becomes ${formatBattlePower(change.amount)}`
     : signed(change.amount);
@@ -142,7 +173,9 @@ export function battleLineModel(
   cardDb: CardDb,
 ): BattleLineModel {
   const defender = preview.target.controller;
-  const koId = preview.outcome.koInstanceId;
+  // The worker sends the outcome to the defender only (OPT-1117).
+  const outcome = viewer !== null && viewer === defender ? preview.outcome : undefined;
+  const koId = outcome?.koInstanceId;
   const koName =
     koId === preview.attacker.instanceId
       ? cardName(preview.attacker.cardId, cardDb)
@@ -150,10 +183,7 @@ export function battleLineModel(
   return {
     attacker: fighter(preview.attacker, cardDb),
     target: fighter(preview.target, cardDb),
-    outcome:
-      viewer !== null && viewer === defender
-        ? outcomeBadge(preview.outcome, koName)
-        : null,
+    outcome: outcome ? outcomeBadge(outcome, koName) : null,
   };
 }
 

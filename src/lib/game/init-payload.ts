@@ -16,6 +16,7 @@ type DeckForGameInit = {
   leaderArtUrl: string | null;
   sleeveUrl: string | null;
   donArtUrl: string | null;
+  donBackUrl?: string | null;
   testOrder: unknown;
   cards: DeckCardWithCard[];
 };
@@ -64,6 +65,8 @@ function buildPlayerInit(
     userId,
     sleeveUrl: deck.sleeveUrl ?? null,
     donArtUrl: deck.donArtUrl ?? null,
+    // Sent only when chosen; the worker keeps the default DON!! back absent.
+    ...(deck.donBackUrl ? { donBackUrl: deck.donBackUrl } : {}),
     testOrder: asTestOrder(deck.testOrder) ?? null,
     leader: {
       cardId: leader.id,

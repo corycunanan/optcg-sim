@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameEvent } from "@shared/game-types";
 import { buildEventTimeline, eventOffsetMs } from "@/lib/game/event-timeline";
+import { motionTime } from "@/lib/animation-speed";
 
 type TransientEventKey = string | number;
 
@@ -79,7 +80,7 @@ export function useTransientEventPulse<Key extends TransientEventKey>(
           next.delete(key);
           return next;
         });
-      }, durationMs);
+      }, motionTime(durationMs));
 
       timersRef.current.set(key, timer);
     };

@@ -189,7 +189,7 @@ export function faceDownRotateY(faceDown: boolean | undefined): number {
 
 /**
  * Transition used by the shared face-up ↔ face-down flip (OPT-276, OPT-1054).
- * The flip has its own 300ms ease-in-out tween (`cardFlip`) so it doesn't
+ * The flip has its own 260ms ease-in-out tween (`cardFlip`) so it doesn't
  * inherit the ambient state transition — a rested card flipping face-up
  * shouldn't borrow `cardRest` timing. Reduced motion collapses the rotation
  * to an instant swap, satisfying the `prefers-reduced-motion` requirement.

@@ -15,6 +15,8 @@
 // keyframe arrays. Assertions in this token-only module preserve those
 // library contracts; no external or runtime data enters here.
 
+import { speedScaled } from "@/lib/animation-speed";
+
 // ─── UI Transitions ──────────────────────────────────────────────────
 
 const transitions = {
@@ -58,9 +60,36 @@ const variants = {
   },
 } as const;
 
+// ─── Prompt Modal ────────────────────────────────────────────────────
+
+/** Top-center prompt modal enter/exit (OPT-1127), from the approved prompt
+ *  prototype's `.modal` CSS: opacity over 200ms ease-out, y from -14px over
+ *  240ms on the flight ease. Exit is the same in reverse. Reduced motion is
+ *  a plain 150ms fade. */
+const promptModalBase = {
+  standard: {
+    initial: { opacity: 0, y: -14 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: 0, y: -14 },
+    transition: {
+      opacity: { duration: 0.2, ease: "easeOut" as const },
+      y: {
+        duration: 0.24,
+        ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number],
+      },
+    },
+  },
+  reduced: {
+    initial: { opacity: 0, y: 0 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: 0, y: 0 },
+    transition: { duration: 0.1, ease: "easeOut" as const },
+  },
+} as const;
+
 // ─── Game Board ──────────────────────────────────────────────────────
 
-const board = {
+const boardBase = {
   card: {
     /** Field card hover: a plain scale-up. Short easeOut tween with no
      *  spring overshoot and no wiggle (the bounce + tilt-wiggle was removed
@@ -84,12 +113,12 @@ const board = {
       transition: { duration: 0.12, ease: "easeOut" as const },
     },
     /** The shared card flip (OPT-1054): every event that turns a card over
-     *  uses this one 300ms ease-in-out tween on `rotateY`. The pose that rides
+     *  uses this one 260ms ease-in-out tween (OPT-1130: the prototype's flip) on `rotateY`. The pose that rides
      *  on it (lift, grow, tilt, edge shade, gloss) is `flipPose`. Reduced
      *  motion fallback is an instant face swap — see `flipTransition` in
      *  state-presets. */
     flip: {
-      duration: 0.3,
+      duration: 0.26,
       ease: [0.45, 0, 0.55, 1] as [number, number, number, number],
     },
     /** Pose of a card while it flips (OPT-1054), scaled by how edge-on the
@@ -116,13 +145,32 @@ const board = {
         repeatType: "loop" as const,
       },
     },
-    /** A hand card rises only once it is selected in a pick (OPT-1044). */
+    /** A hand card rises only once it is selected in a pick (OPT-1044):
+     *  30px over 240ms, the prototype's values (OPT-1132). */
     handPickRise: {
-      y: -24,
-      transition: { duration: 0.16, ease: "easeOut" as const },
+      y: -30,
+      transition: {
+        duration: 0.24,
+        ease: [0.4, 0, 0.2, 1] as [number, number, number, number],
+      },
     },
     /** Eligible field cards lift toward the player while a pick is open. */
     eligibleLift: { y: -6 },
+    /** How field cards on both sides ease into and out of pick states
+     *  (OPT-1129, prototype timing): the eligible lift takes 160ms and the
+     *  ineligible dim 200ms, both ease-out. `default` covers the other
+     *  wrapper values (scale, x). Reduced motion drops the lift and swaps
+     *  the dim at once — see `pickStateTransition`. */
+    pickState: {
+      default: { duration: 0.15, ease: "easeOut" as const },
+      y: { duration: 0.16, ease: "easeOut" as const },
+      opacity: { duration: 0.2, ease: "easeOut" as const },
+      filter: { duration: 0.2, ease: "easeOut" as const },
+    },
+    /** How long a fan card that cannot be picked stays bright after it
+     *  lands before it dims and desaturates, so the player sees every card
+     *  first (Cory, 2026-12-08). */
+    pickSettleDelayMs: 180,
     /** Attacker ring pulse (OPT-273). Sustained loop on the highlight ring
      *  while a card is the designated attacker — opacity + scale breathe
      *  together so the ring reads as a pulse rather than a blinking stroke. */
@@ -312,15 +360,37 @@ const board = {
       transition: { duration: 0.1, ease: "easeOut" as const },
     },
     /** Summon entry (OPT-274). Pop-in after a card lands in its destination
-     *  zone — scale up from 0.9 and fade from 0 with a short bouncy spring.
+     *  zone — scale up from 0.9 and fade from 0 on a 240ms tween with no overshoot
+     *  (OPT-1130; was a bouncy spring).
      *  Composes with whatever ambient state (active/rest/attacking) the
      *  destination renders in; the consumer wraps its outer motion.div with
      *  `initial={{ scale: 0.9, opacity: 0 }}`. Reduced-motion consumers omit
      *  the `initial` so the card just appears. */
     entry: {
-      type: "spring" as const,
-      stiffness: 360,
-      damping: 18,
+      duration: 0.24,
+      ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number],
+    },
+    /** A new event log line (OPT-1132, prototype `logIn`): fades in and
+     *  rises 6px over 260ms. Reduced motion keeps only a 100ms fade. */
+    logLineIn: {
+      initial: { opacity: 0, y: 6 },
+      initialReduced: { opacity: 0 },
+      animate: { opacity: 1, y: 0 },
+      transition: { duration: 0.26, ease: "easeOut" as const },
+      transitionReduced: { duration: 0.1, ease: "easeOut" as const },
+    },
+    /** A new effect diamond (OPT-1132, prototype `diaIn`): pops in from
+     *  0.2× over 360ms with a slight overshoot. Reduced motion keeps only a
+     *  100ms fade. */
+    effectDiamondIn: {
+      initial: { opacity: 0, scale: 0.2 },
+      initialReduced: { opacity: 0 },
+      animate: { opacity: 1, scale: 1 },
+      transition: {
+        duration: 0.36,
+        ease: [0.2, 1.4, 0.4, 1] as [number, number, number, number],
+      },
+      transitionReduced: { duration: 0.1, ease: "easeOut" as const },
     },
     /** Hand card hover: lift + scale on the same short easeOut tween as
      *  the field hover. No spring overshoot, no wiggle. */
@@ -338,32 +408,40 @@ const board = {
      *  (both a `sin(πp)` bump on the eased progress). Duration scales with
      *  distance: `baseMs + msPerPx × distance`, clamped to
      *  [`minMs`, `maxMs`]. The ease decelerates into the landing with no
-     *  overshoot. Distances are design px (1920-wide canvas). The arrival pop
+     *  overshoot. Distances are design px (1920-wide canvas). Values match the
+     *  approved prompt prototype (OPT-1130). The arrival pop
      *  lives on the destination card (`cardEntry` spring on mount). */
     travel: {
       ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number],
       baseMs: 180,
-      msPerPx: 0.12,
-      minMs: 220,
-      maxMs: 380,
-      arcRatio: 0.06,
-      arcMaxPx: 48,
+      msPerPx: 0.24,
+      minMs: 240,
+      maxMs: 420,
+      arcRatio: 0.08,
+      arcMaxPx: 35,
       leanMaxDeg: 5,
-      peakScale: 0.035,
+      peakScale: 0.04,
     },
     /** Hand cards sliding to their new places when the hand gains or loses
      *  a card (OPT-274; shared by every hand branch since OPT-1054). Arriving
      *  cards re-read their placeholder slot every frame, so they land flush
-     *  while the hand settles. */
-    handReflow: { type: "spring" as const, stiffness: 320, damping: 28 },
+     *  while the hand settles. A 260ms tween since OPT-1130 (was a spring). */
+    handReflow: {
+      duration: 0.26,
+      ease: [0.4, 0, 0.2, 1] as [number, number, number, number],
+    },
     /** Start-time offsets between siblings of one batch (OPT-1054). Draws
      *  (and DON!! tokens) deal `drawMs` apart; moves into a stacked pile
-     *  (deck, trash, Life) `pileMs` apart; any other travel keeps the
-     *  original `defaultMs` (OPT-274). */
+     *  (deck, trash, Life) `pileMs` apart; cards dealt into a prompt fan
+     *  `fanMs` apart; any other travel keeps the original `defaultMs`
+     *  (OPT-274). */
     stagger: {
       drawMs: 90,
       pileMs: 70,
       defaultMs: 60,
+      /** Cards dealt into a prompt fan (look at the top N, OPT-1128), as in
+       *  the prompt prototype's `openFan`. */
+      fanMs: 45,
     },
     /** Card entering a zone (scale in) */
     zoneEnter: { type: "spring" as const, stiffness: 300, damping: 25 },
@@ -377,7 +455,14 @@ const board = {
     /** Giving a DON!! to a card (Prompt Spec §8, OPT-1069): one flight of
      *  about 350ms, no overshoot, straight into its own place in the card's
      *  given stack. It replaces the sink, shift and slide-out sequence. */
-    donGive: { durationMs: 350, arcMaxPx: 24 },
+    donGive: {
+      durationMs: 350,
+      arcMaxPx: 24,
+      /** The prototype's calm ease (OPT-1132), not the front-loaded
+       *  flight ease. Several given DON!! start `cardStagger.drawMs` (90ms)
+       *  apart. */
+      ease: [0.25, 0.1, 0.25, 1] as [number, number, number, number],
+    },
     /** Refresh Phase return (OPT-1058): attached DON!! slide out from under
      *  their cards to the cost area, `staggerMs` apart, and land rested. No
      *  lean, so the token's turn to rested reads cleanly. */
@@ -474,10 +559,17 @@ const board = {
     },
   },
   stateChange: {
-    /** Resting (attack/block/cost): decisive, snappy */
-    rest: { type: "spring" as const, stiffness: 300, damping: 25 },
-    /** Activating (refresh): slight bounce, feels refreshing */
-    activate: { type: "spring" as const, stiffness: 300, damping: 18 },
+    /** Resting (attack/block/cost): a decisive 220ms tween (OPT-1130). */
+    rest: {
+      duration: 0.22,
+      ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number],
+    },
+    /** Activating (attack, stand up): the same 220ms tween as rest, with no
+     *  overshoot past 90° (OPT-1130; was a bouncy spring). */
+    activate: {
+      duration: 0.22,
+      ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number],
+    },
     /** Refresh Phase stand-up (OPT-1058): rested cards and DON!! stand up
      *  left to right, `staggerMs` apart, each a `duration` rotate with no
      *  bounce. The whole wave fits in `maxSpreadMs` of stagger, so a full
@@ -507,10 +599,28 @@ const board = {
   },
 } as const;
 
+// ─── Animation speed (OPT-1126) ──────────────────────────────────────
+
+/** Game tokens read their times at the player's animation speed
+ *  (`src/lib/animation-speed.ts`): every duration, delay and stagger is a
+ *  getter, so a token read when an animation starts uses the speed set at
+ *  that moment. Hover and press feedback stay at 1×. App-wide UI tokens
+ *  above (`transitions`, `springs`, `variants`) are not game animations and
+ *  stay at 1×. */
+const FEEDBACK_KEYS: ReadonlySet<string> = new Set([
+  "hover",
+  "tap",
+  "tapReduced",
+  "handHover",
+]);
+const promptModal = speedScaled(promptModalBase);
+const board = speedScaled(boardBase, FEEDBACK_KEYS);
+
 // ─── Combined Export ─────────────────────────────────────────────────
 
 export const motionPresets = {
   transitions,
+  promptModal,
   springs,
   variants,
   board,
@@ -519,6 +629,7 @@ export const motionPresets = {
 // ─── Convenience re-exports for board components ─────────────────────
 // These keep import sites concise while the namespace exists for discovery.
 
+export const promptModalMotion = promptModal;
 export const cardHover = board.card.hover;
 export const cardTap = board.card.tap;
 export const cardTapReduced = board.card.tapReduced;
@@ -527,6 +638,36 @@ export const cardFlipPose = board.card.flipPose;
 export const cardAttackerPulse = board.card.attackerPulse;
 export const cardEligibleBreathe = board.card.eligibleBreathe;
 export const cardEligibleLift = board.card.eligibleLift;
+export const pickStateTransition = board.card.pickState;
+/** Seconds a newly landed fan card waits before its pick state (dim,
+ *  desaturate) applies. Speed-scaled. */
+export function pickSettleDelay(): number {
+  return board.card.pickSettleDelayMs / 1000;
+}
+/** `pickStateTransition` with every value held back by `delay` seconds. */
+export function pickStateTransitionAfter(delay: number) {
+  const t = board.card.pickState;
+  return {
+    default: { ...t.default, delay },
+    y: { ...t.y, delay },
+    opacity: { ...t.opacity, delay },
+    filter: { ...t.filter, delay },
+  };
+}
+/** A pick fan's eligibility label fading in as its card arrives (OPT-1128,
+ *  prototype `.flabel`): 180ms ease-out. */
+export const pickLabelIn = speedScaled({
+  duration: 0.18,
+  ease: "easeOut" as const,
+});
+/** The board scrim behind a hidden-zone pick fading in and out (OPT-1128,
+ *  prototype `.scrim`): 180ms ease-out. */
+export const pickScrimFade = speedScaled({
+  duration: 0.18,
+  ease: "easeOut" as const,
+});
+/** Reduced motion: pick states change at once (OPT-1129). */
+export const pickStateTransitionReduced = { duration: 0 } as const;
 export const handPickRise = board.card.handPickRise;
 /** Opacity of a card that cannot be picked while a pick is open (§6.1). */
 export const pickIneligibleOpacity = 0.32;
@@ -549,6 +690,8 @@ export const cardFizzle = board.card.fizzle;
 export const cardFizzleReduced = board.card.fizzleReduced;
 export const cardEntry = board.card.entry;
 export const handCardHover = board.card.handHover;
+export const logLineIn = board.card.logLineIn;
+export const effectDiamondIn = board.card.effectDiamondIn;
 export const cardTransitions = board.flight;
 export const cardTravel = board.flight.travel;
 export const cardStagger = board.flight.stagger;

@@ -27,10 +27,12 @@ import type { HighlightRingColor } from "../types";
  * Ring → visual treatment map:
  *   selected → green static ring with a check badge (blocker chosen,
  *              target-picker selection; Prompt Spec §6.1)
- *   eligible → blue static ring with a breathing halo (eligible but not yet
- *              chosen; the halo drops under reduced motion)
- *   attacker → amber pulse (OPT-273 attacker glow, sustained loop)
- *   defender → amber pulse (OPT-274 defender glow — same treatment as
+ *   eligible → blue static ring with a breathing halo. No longer used for
+ *              picks (Cory, 2026-12-08: dimming marks the rest); kept for
+ *              DON!! picks and the order step's keyboard grab
+ *   attacker → red pulse (OPT-273 attacker glow, sustained loop; red since
+ *              Cory, 2026-12-08)
+ *   defender → red pulse (OPT-274 defender glow — same treatment as
  *              attacker so both participants in the active battle read as
  *              linked; kept as a separate color so future divergence
  *              doesn't require retrofitting consumers)
@@ -38,10 +40,13 @@ import type { HighlightRingColor } from "../types";
  *              defender pulse one step outside it (OPT-896): the battle
  *              target that is also the chosen Blocker or effect target keeps
  *              both cues, and the green ring holds under reduced motion
+ *   blocker  → orange pulse: a Blocker that took the attack (Cory,
+ *              2026-12-08); blocker-selected adds the green ring inside
  *   counter  → amber flash (OPT-273 counter pulse, one-shot fade)
  *   winner   → green pulse (OPT-283 combat victory, one-shot; the field-card
  *              wrapper owns the card recoil so the art and ring move together)
- *   redirected → amber left-to-right sweep (OPT-284, one-shot)
+ *   redirected → orange left-to-right sweep (OPT-284, one-shot): the
+ *              Blocker taking the attack
  *   negated  → desaturated gray contraction (OPT-284, one-shot)
  *   usable-effect → gold static (ambient server-computed effect availability)
  *   invalid  → no ring (opacity dim lives in the state preset instead)
@@ -94,8 +99,8 @@ export function CardHighlightRing({
         aria-hidden
         className={cn(
           "pointer-events-none absolute inset-0 z-10 rounded-card",
-          "ring-4 ring-gb-signal-battle",
-          "shadow-[0_0_18px_var(--gb-signal-battle)]",
+          "ring-4 ring-gb-signal-blocker",
+          "shadow-[0_0_18px_var(--gb-signal-blocker)]",
           className,
         )}
         initial={{ opacity: 0, scale: 1, clipPath: "inset(0 100% 0 0)" }}
@@ -131,23 +136,28 @@ export function CardHighlightRing({
     );
   }
 
-  if (color === "defender-selected") {
+  if (color === "defender-selected" || color === "blocker-selected") {
     return (
       <>
-        <CardHighlightRing color="defender" className={cn("-inset-1", className)} />
+        <CardHighlightRing
+          color={color === "blocker-selected" ? "blocker" : "defender"}
+          className={cn("-inset-1", className)}
+        />
         <CardHighlightRing color="selected" className={className} />
       </>
     );
   }
 
-  if (color === "attacker" || color === "defender") {
+  if (color === "attacker" || color === "defender" || color === "blocker") {
     return (
       <motion.div
         aria-hidden
+        data-battle-ring={color}
         className={cn(
           "pointer-events-none absolute inset-0 z-10 rounded-card",
-          "ring-4 ring-gb-signal-battle",
-          "shadow-[0_0_14px_var(--gb-signal-battle)]",
+          color === "blocker"
+            ? "ring-4 ring-gb-signal-blocker shadow-[0_0_14px_var(--gb-signal-blocker)]"
+            : "ring-4 ring-gb-signal-attack shadow-[0_0_14px_var(--gb-signal-attack)]",
           className,
         )}
         initial={{ opacity: reducedMotion ? 1 : 0.6, scale: 1 }}

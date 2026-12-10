@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ChoiceOption } from "@/lib/game/choice-options";
 import { usePressAndHold } from "@/hooks/use-press-and-hold";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Option card size and gap in board px (1920 frame), from the consolidated
  * mock: 220 × 280 cards, 250 px apart. */
@@ -57,7 +58,7 @@ export function OptionCards({
         className="bg-gb-board-dark/60 pointer-events-auto absolute inset-0 z-40"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.18, ease: "easeOut" }}
+        transition={{ duration: motionTime(0.18), ease: "easeOut" }}
         data-testid="option-cards-scrim"
       />
       <div
@@ -123,9 +124,9 @@ function OptionCard({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 0.2,
+        duration: motionTime(0.2),
         ease: "easeOut",
-        delay: index * OPTION_STAGGER_S,
+        delay: motionTime(index * OPTION_STAGGER_S),
       }}
     >
       <button

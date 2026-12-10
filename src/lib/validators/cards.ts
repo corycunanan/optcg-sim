@@ -157,6 +157,7 @@ export const DeckDetailResponseSchema = z.object({
       leaderArtUrl: z.string().nullable(),
       sleeveUrl: z.string().nullable(),
       donArtUrl: z.string().nullable(),
+      donBackUrl: z.string().nullable().optional(),
       testOrder: z
         .object({
           life: z.array(z.string()),

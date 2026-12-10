@@ -1,4 +1,5 @@
 import type { PromptOptions } from "@shared/game-types";
+import { isGiveDonDragPrompt } from "./give-don-drag";
 
 /**
  * One set of button words and one commit rule for every prompt
@@ -230,8 +231,14 @@ export function promptAnnouncement(
 const PROMPTS_ANSWERED_BY_DRAG: ReadonlySet<PromptOptions["promptType"]> =
   new Set<PromptOptions["promptType"]>(["REDISTRIBUTE_DON"]);
 
+/** REDISTRIBUTE_DON, and a give-DON!! recipient pick of one DON!! to one
+ * card (OPT-1121). Their own gates decide which drags they offer. */
 export function isPromptAnsweredByDrag(
   prompt: PromptOptions | null | undefined
 ): boolean {
-  return !!prompt && PROMPTS_ANSWERED_BY_DRAG.has(prompt.promptType);
+  return (
+    !!prompt &&
+    (PROMPTS_ANSWERED_BY_DRAG.has(prompt.promptType) ||
+      isGiveDonDragPrompt(prompt))
+  );
 }

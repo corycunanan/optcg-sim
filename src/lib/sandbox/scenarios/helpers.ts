@@ -82,6 +82,7 @@ export interface PlayerSlotInput {
   donDeck?: DonInstance[];
   sleeveUrl?: string | null;
   donArtUrl?: string | null;
+  donBackUrl?: string | null;
 }
 
 export function playerSlot(input: PlayerSlotInput): PartialPlayerState {
@@ -98,5 +99,6 @@ export function playerSlot(input: PlayerSlotInput): PartialPlayerState {
     donDeck: input.donDeck ?? [],
     sleeveUrl: input.sleeveUrl ?? null,
     donArtUrl: input.donArtUrl ?? null,
+    donBackUrl: input.donBackUrl ?? null,
   };
 }

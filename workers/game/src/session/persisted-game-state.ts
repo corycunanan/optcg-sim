@@ -72,6 +72,7 @@ const PlayerState = z.strictObject({
   rejoinDeadlineAt: FiniteNumber.nullable(),
   sleeveUrl: NullableString,
   donArtUrl: NullableString,
+  donBackUrl: NullableString.optional(),
 });
 
 const BattleContext = z.strictObject({

@@ -22,7 +22,9 @@ import type {
 } from "@shared/game-types";
 import { TooltipContent, TooltipProvider, TooltipRoot, TooltipTrigger } from "@/components/ui";
 import { usePressAndHold } from "@/hooks/use-press-and-hold";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
+import { effectDiamondIn } from "@/lib/motion";
 
 /** Distance between diamond centres in a row (board px). */
 export const DIAMOND_STEP = 72;
@@ -271,8 +273,21 @@ function EffectDiamond({
   const hold = usePressAndHold(openFromHold);
   const debuff = effect.polarity === "DEBUFF";
   const tag = debuff ? "Debuff" : "Buff";
+  const reducedMotion = !!useReducedMotion();
   return (
-    <li className="absolute size-16" style={diamondPosition(index)}>
+    <motion.li
+      className="absolute size-16"
+      style={diamondPosition(index)}
+      initial={
+        reducedMotion ? effectDiamondIn.initialReduced : effectDiamondIn.initial
+      }
+      animate={effectDiamondIn.animate}
+      transition={
+        reducedMotion
+          ? effectDiamondIn.transitionReduced
+          : effectDiamondIn.transition
+      }
+    >
       <TooltipRoot delayDuration={150} open={open} onOpenChange={setOpen}>
         <TooltipTrigger asChild {...hold}>
           <button
@@ -306,7 +321,7 @@ function EffectDiamond({
           <EffectTooltipBody effect={effect} viewer={viewer} player={player} cardDb={cardDb} />
         </TooltipContent>
       </TooltipRoot>
-    </li>
+    </motion.li>
   );
 }
 

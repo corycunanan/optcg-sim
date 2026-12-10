@@ -19,7 +19,9 @@ export function CardBack({
   sleeveUrl?: string | null;
   label?: string;
   /** The DON!! back (OPT-1057): a plain dark face with an amber DON!! mark,
-   *  so the DON!! deck never reads as a sleeved pile like the deck or Life. */
+   *  so the DON!! deck never reads as a sleeved pile like the deck or Life.
+   *  With `sleeveUrl` set it shows that image instead: the player's chosen
+   *  DON!! back from deck customization. */
   donBack?: boolean;
   className?: string;
 }) {
@@ -33,9 +35,19 @@ export function CardBack({
           className,
         )}
       >
-        <span className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-base text-gb-accent-amber/70 select-none">
-          DON!!
-        </span>
+        {sleeveUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={sleeveUrl}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            draggable={false}
+          />
+        ) : (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-base text-gb-accent-amber/70 select-none">
+            DON!!
+          </span>
+        )}
       </div>
     );
   }

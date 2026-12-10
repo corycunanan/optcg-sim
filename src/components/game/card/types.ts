@@ -46,6 +46,10 @@ export type HighlightRingColor =
   | "defender"
   // OPT-896: the battle target is also the chosen Blocker or effect target.
   | "defender-selected"
+  // A Blocker that took the attack: orange instead of the battle red
+  // (Cory, 2026-12-08), alone or with the selected ring.
+  | "blocker"
+  | "blocker-selected"
   | "counter"
   | "winner"
   | "negated"
@@ -72,6 +76,14 @@ export interface CardOverlays {
     kind: "delta" | "absolute";
     value: number;
     nonce?: number;
+  };
+  /** Standing ▲/▼ power on a board card (§7.4). `edge` is the card's
+   *  visible edge it straddles: top for your cards, bottom for the
+   *  opponent's, so both face the middle of the board. */
+  powerTag?: {
+    mark: "up" | "down";
+    text: string;
+    edge: "top" | "bottom";
   };
   /** Optional label rendered on empty/face-down placeholders. */
   label?: string;
@@ -109,6 +121,8 @@ export interface CardProps {
    * card mounts on `faceDown` and flips only when the prop changes.
    */
   flipFrom?: CardFlipFrom;
+  /** Back image. On a DON!! back it is the player's chosen DON!! back;
+   *  null there keeps the default DON!! mark. */
   sleeveUrl?: string | null;
   /** Show the DON!! back instead of the sleeve (OPT-1057). DON!! tokens
    *  (`variant: "don"`) always do; the DON!! deck pile sets it. */

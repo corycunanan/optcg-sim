@@ -6,8 +6,10 @@ import type {
   PromptOptions,
 } from "@shared/game-types";
 import {
+  distinctPickHeadline,
   aggregateTotalText,
   effectModalHeadline,
+  generatedPickHeadline,
   effectModalOrigin,
   effectModalSource,
   isOpponentCard,
@@ -204,6 +206,57 @@ describe("effectModalHeadline", () => {
   });
 });
 
+describe("copy-doc headlines (OPT-1125)", () => {
+  const binary = (effectDescription: string, headline?: string) =>
+    ({
+      promptType: "PLAYER_CHOICE",
+      effectDescription,
+      choices: [
+        { id: "top", label: "Top" },
+        { id: "bottom", label: "Bottom" },
+      ],
+      ...(headline ? { headline } : {}),
+    }) as unknown as PromptOptions;
+
+  it("uses the worker's headline for an engine instruction choice", () => {
+    expect(
+      effectModalHeadline(
+        binary(
+          "Choose top or bottom of your Life cards to trash",
+          "Trash your top or bottom Life card"
+        )
+      )
+    ).toBe("Trash your top or bottom Life card");
+  });
+
+  it("keeps the button copy's line when the choice carries effect text", () => {
+    expect(
+      effectModalHeadline(
+        binary(
+          "[On Play] Place this card at the top or bottom of your deck.",
+          "[On Play] Place this card at the top or bottom of your deck"
+        )
+      )
+    ).toBe("Choose the top or bottom");
+  });
+
+  it("takes a generated keep-step headline, not the printed effect text", () => {
+    expect(
+      generatedPickHeadline({
+        headline: "Add up to 1 {Straw Hat Crew} card to your hand",
+        effectDescription: "[On Play] Look at 5 cards from the top of your deck.",
+      })
+    ).toBe("Add up to 1 {Straw Hat Crew} card to your hand");
+    expect(
+      generatedPickHeadline({
+        headline: "[On Play] Look at 5 cards from the top of your deck",
+        effectDescription: "[On Play] Look at 5 cards from the top of your deck.",
+      })
+    ).toBeUndefined();
+    expect(generatedPickHeadline({ effectDescription: "x" })).toBeUndefined();
+  });
+});
+
 describe("effectModalOrigin with the worker's label (OPT-1075)", () => {
   const sent = (originLabel: string) =>
     optional({
@@ -363,5 +416,33 @@ describe("usesEffectModal for trigger order (OPT-1096)", () => {
         },
       } as PromptOptions)
     ).toBe(true);
+  });
+});
+
+describe("distinctPickHeadline (OPT-1122)", () => {
+  it("drops the count the helper line already gives", () => {
+    expect(
+      distinctPickHeadline(
+        "Select up to 3",
+        "Select up to 3 from your Characters",
+        3
+      )
+    ).toBe("Select cards");
+    expect(
+      distinctPickHeadline("Select 1", "Select 1 from your hand", 1)
+    ).toBe("Select a card");
+  });
+
+  it("keeps a headline the helper line does not repeat", () => {
+    expect(
+      distinctPickHeadline(
+        "K.O. up to 1 of your opponent's Characters",
+        "Select up to 1 from your opponent's Characters",
+        1
+      )
+    ).toBe("K.O. up to 1 of your opponent's Characters");
+    expect(distinctPickHeadline("Select up to 3", undefined, 3)).toBe(
+      "Select up to 3"
+    );
   });
 });

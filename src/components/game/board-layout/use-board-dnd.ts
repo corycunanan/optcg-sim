@@ -41,6 +41,7 @@ function isDragPayload(value: unknown): value is DragPayload {
     case "attacker":
       return isRecord(value.card);
     case "active-don":
+    case "give-don":
       return isRecord(value.don);
     case "redistribute-don":
       return (
@@ -75,6 +76,8 @@ export function describeBoardDrag(
       return "active DON";
     case "redistribute-don":
       return "attached DON";
+    case "give-don":
+      return dragData.don.state === "RESTED" ? "rested DON to give" : "active DON to give";
   }
 }
 
@@ -197,7 +200,10 @@ export function useBoardDnd(
    *  modes (OPT-290) pass this so that a stray drag can't fire an action.
    *  The drag start still tracks `activeDrag` so DragOverlay rendering stays
    *  consistent — only the resolution is suppressed. */
-  disabled = false
+  disabled = false,
+  /** A cost-area DON!! dropped on a recipient answers a give pick
+   *  (OPT-1121). */
+  onGiveDonDrop?: (toCardId: string) => void
 ) {
   const [activeDrag, setActiveDrag] = useState<DragPayload | null>(null);
 
@@ -301,6 +307,12 @@ export function useBoardDnd(
         dragData.don.instanceId,
         dropData.targetInstanceId
       );
+    } else if (
+      dragData.type === "give-don" &&
+      dropData.type === "don-target" &&
+      typeof dropData.targetInstanceId === "string"
+    ) {
+      onGiveDonDrop?.(dropData.targetInstanceId);
     } else if (
       dragData.type === "attacker" &&
       dropData.type === "attack-target" &&

@@ -12,6 +12,7 @@ import type { CardData, CardInstance, GameState } from "../types.js";
 import type { RuntimeActiveEffect, RuntimeProhibition } from "../engine/effect-types.js";
 import { buildBattlePreview } from "../engine/battle-preview.js";
 import { visibleStateForPlayer } from "../session/visibility.js";
+import { runPipeline } from "../engine/pipeline.js";
 import { CARDS, createBattleReadyState, createTestCardDb } from "./factories.js";
 
 function openBattle(
@@ -142,7 +143,7 @@ describe("OPT-1077 battle preview — outcomes", () => {
     const attacking = strongAttacker(state);
     const preview = buildBattlePreview(
       openBattle(attacking, character(attacking, 0, "v1"), attacking.players[1].leader),
-      0,
+      1,
       cardDb,
     );
 
@@ -164,7 +165,7 @@ describe("OPT-1077 battle preview — outcomes", () => {
         character(withDoubleAttack, 0, "v1"),
         withDoubleAttack.players[1].leader,
       ),
-      0,
+      1,
       cardDb,
     );
 
@@ -176,14 +177,14 @@ describe("OPT-1077 battle preview — outcomes", () => {
     const noLife = strongAttacker(withLife(state, 1, 0));
     const preview = buildBattlePreview(
       openBattle(noLife, character(noLife, 0, "v1"), noLife.players[1].leader),
-      0,
+      1,
       cardDb,
     );
 
     expect(preview?.outcome).toEqual({ kind: "LOSE_GAME" });
   });
 
-  it("says the defender loses the game when [Double Attack] outruns their Life", () => {
+  it("says the defender takes 1 damage, not the game, from [Double Attack] at 1 Life (OPT-1116)", () => {
     const { state, cardDb } = base();
     const oneLife = replaceCard(withLife(state, 1, 1), 0, "char-0-v1", (card) => ({
       ...card,
@@ -191,11 +192,11 @@ describe("OPT-1077 battle preview — outcomes", () => {
     }));
     const preview = buildBattlePreview(
       openBattle(oneLife, character(oneLife, 0, "v1"), oneLife.players[1].leader),
-      0,
+      1,
       cardDb,
     );
 
-    expect(preview?.outcome).toEqual({ kind: "LOSE_GAME" });
+    expect(preview?.outcome).toEqual({ kind: "TAKE_DAMAGE", damage: 1 });
   });
 
   it("names the Character that would be K.O.'d", () => {
@@ -207,7 +208,7 @@ describe("OPT-1077 battle preview — outcomes", () => {
     const target = character(attacker, 1, "v1");
     const preview = buildBattlePreview(
       openBattle(attacker, character(attacker, 0, "v1"), target),
-      0,
+      1,
       cardDb,
     );
 
@@ -222,7 +223,7 @@ describe("OPT-1077 battle preview — outcomes", () => {
     }));
     const preview = buildBattlePreview(
       openBattle(weaker, character(weaker, 0, "v1"), character(weaker, 1, "v1")),
-      0,
+      1,
       cardDb,
     );
 
@@ -235,9 +236,9 @@ describe("OPT-1077 battle preview — outcomes", () => {
     const target = character(state, 1, "v1");
     expect(CARDS.VANILLA.power).toBe(CARDS.VANILLA.power);
 
-    const preview = buildBattlePreview(openBattle(state, attacker, target), 0, cardDb);
+    const preview = buildBattlePreview(openBattle(state, attacker, target), 1, cardDb);
     expect(preview?.attacker.power).toBe(preview?.target.power);
-    expect(preview?.outcome.kind).toBe("KO");
+    expect(preview?.outcome?.kind).toBe("KO");
   });
 });
 
@@ -267,7 +268,7 @@ describe("OPT-1077 battle preview — prohibitions and replacements", () => {
         character(attacker, 0, "v1"),
         target,
       ),
-      0,
+      1,
       cardDb,
     );
 
@@ -312,7 +313,7 @@ describe("OPT-1077 battle preview — prohibitions and replacements", () => {
         character(attacker, 0, "v1"),
         target,
       ),
-      0,
+      1,
       cardDb,
     );
 
@@ -352,7 +353,7 @@ describe("OPT-1077 battle preview — prohibitions and replacements", () => {
         character(attacking, 0, "v1"),
         attacking.players[1].leader,
       ),
-      0,
+      1,
       cardDb,
     );
 
@@ -637,7 +638,7 @@ describe("OPT-1077 battle preview — Counter options and transport", () => {
     expect(buildBattlePreview(left, 0, cardDb)).toBeNull();
   });
 
-  it("rides on both seats' snapshots while a battle is open", () => {
+  it("rides on both seats' snapshots while a battle is open, with the outcome on the defender's only", () => {
     const { state, cardDb } = base();
     const attacking = strongAttacker(state);
     const battleState = openBattle(
@@ -648,8 +649,145 @@ describe("OPT-1077 battle preview — Counter options and transport", () => {
 
     for (const seat of [0, 1] as const) {
       const view = visibleStateForPlayer(battleState, cardDb, seat);
-      expect(view.battlePreview?.outcome).toEqual({ kind: "TAKE_DAMAGE", damage: 1 });
       expect(view.battlePreview?.step).toBe("COUNTER_STEP");
+    }
+    // OPT-1117: the outcome's replacement checks can turn on the defender's
+    // hand, so the attacker gets the powers and not the result.
+    expect(visibleStateForPlayer(battleState, cardDb, 1).battlePreview?.outcome).toEqual({
+      kind: "TAKE_DAMAGE",
+      damage: 1,
+    });
+    expect(visibleStateForPlayer(battleState, cardDb, 0).battlePreview).not.toHaveProperty(
+      "outcome",
+    );
+  });
+});
+
+/** Rows add up to the total, a "becomes" row counting as its new power minus the printed one. */
+function rowsSum(combatant: { basePower: number; powerChanges: { amount: number; sets?: boolean }[] }) {
+  return combatant.powerChanges.reduce(
+    (sum, change) => sum + (change.sets ? change.amount - combatant.basePower : change.amount),
+    0,
+  );
+}
+
+describe("OPT-1116 battle preview — agrees with the engine's Damage Step", () => {
+  /**
+   * Declare `attackerId` on player 1's Leader, read the defender's preview at
+   * the Counter Step, then let the battle resolve through the real pipeline.
+   */
+  function playThrough(state: GameState, cardDb: Map<string, CardData>, attackerId: string) {
+    let result = runPipeline(
+      state,
+      {
+        type: "DECLARE_ATTACK",
+        attackerInstanceId: attackerId,
+        targetInstanceId: state.players[1].leader.instanceId,
+      },
+      cardDb,
+      0,
+    );
+    expect(result.valid).toBe(true);
+    let preview: ReturnType<typeof buildBattlePreview> = null;
+    for (let guard = 0; guard < 6 && result.state.turn.battle && !result.gameOver; guard++) {
+      if (result.state.turn.battleSubPhase === "COUNTER_STEP") {
+        preview = buildBattlePreview(result.state, 1, cardDb);
+      }
+      result = runPipeline(result.state, { type: "PASS" }, cardDb, 0);
+      expect(result.valid).toBe(true);
+    }
+    expect(preview).not.toBeNull();
+    return { preview: preview!, state: result.state, gameOver: result.gameOver };
+  }
+
+  function doubleAttackAt(life: number) {
+    const { state, cardDb } = base();
+    const ready = replaceCard(withLife(state, 1, life), 0, "char-0-v1", (card) => ({
+      ...card,
+      cardId: CARDS.DOUBLE_ATK.id,
+    }));
+    return { state: ready, cardDb };
+  }
+
+  it("[Double Attack] at 1 Life: the preview says 1 damage (the one Life card that moves) and the game goes on", () => {
+    const { state, cardDb } = doubleAttackAt(1);
+    const { preview, state: after, gameOver } = playThrough(state, cardDb, "char-0-v1");
+
+    expect(preview.outcome).toEqual({ kind: "TAKE_DAMAGE", damage: 1 });
+    expect(gameOver).toBeFalsy();
+    expect(after.status).toBe("IN_PROGRESS");
+    expect(after.players[1].life).toHaveLength(0);
+  });
+
+  it("[Double Attack] at 0 Life: the preview says the defender loses, and they do", () => {
+    const { state, cardDb } = doubleAttackAt(0);
+    const { preview, state: after } = playThrough(state, cardDb, "char-0-v1");
+
+    expect(preview.outcome).toEqual({ kind: "LOSE_GAME" });
+    expect(after.status).toBe("FINISHED");
+    expect(after.winner).toBe(0);
+  });
+});
+
+describe("OPT-1117 battle preview — hidden sources and totals", () => {
+  it("names an effect's source in the defender's hand to the defender only", () => {
+    const { state, cardDb } = base();
+    const hidden = handCard(CARDS.VANILLA.id, 1, "source");
+    const withSource = withHand(state, 1, [hidden]);
+    const target = character(withSource, 1, "v1");
+    const buffed = powerEffect(withSource, hidden.instanceId, [target.instanceId], 1000);
+    const battleState = openBattle(buffed, character(buffed, 0, "v1"), target);
+
+    const attackerRows = buildBattlePreview(battleState, 0, cardDb)!.target.powerChanges;
+    const defenderRows = buildBattlePreview(battleState, 1, cardDb)!.target.powerChanges;
+
+    expect(attackerRows).toEqual([{ sourceCardId: null, kind: "EFFECT", amount: 1000 }]);
+    expect(defenderRows).toEqual([
+      {
+        sourceCardId: CARDS.VANILLA.id,
+        sourceInstanceId: hidden.instanceId,
+        kind: "EFFECT",
+        amount: 1000,
+      },
+    ]);
+    const attackerView = visibleStateForPlayer(battleState, cardDb, 0);
+    expect(JSON.stringify(attackerView.battlePreview)).not.toContain(hidden.instanceId);
+  });
+
+  it("names a source in a deck to neither player", () => {
+    const { state, cardDb } = base();
+    const deckCard = state.players[1].deck[0];
+    const target = character(state, 1, "v1");
+    const buffed = powerEffect(state, deckCard.instanceId, [target.instanceId], 1000);
+    const battleState = openBattle(buffed, character(buffed, 0, "v1"), target);
+
+    for (const seat of [0, 1] as const) {
+      expect(buildBattlePreview(battleState, seat, cardDb)!.target.powerChanges).toEqual([
+        { sourceCardId: null, kind: "EFFECT", amount: 1000 },
+      ]);
+    }
+  });
+
+  it("lists rows that add up to the total shown", () => {
+    const { state, cardDb } = base();
+    const attacker = replaceCard(state, 0, "char-0-v1", (card) => ({
+      ...card,
+      attachedDon: [{ instanceId: "don-p0-0", state: "ACTIVE", attachedTo: card.instanceId }],
+    }));
+    const buffed = powerEffect(
+      powerEffect(attacker, attacker.players[0].leader.instanceId, ["char-0-v1"], 2000),
+      attacker.players[1].leader.instanceId,
+      ["char-1-v1"],
+      -1000,
+    );
+    const battleState = openBattle(buffed, character(buffed, 0, "v1"), character(buffed, 1, "v1"));
+
+    for (const seat of [0, 1] as const) {
+      const preview = buildBattlePreview(battleState, seat, cardDb)!;
+      for (const combatant of [preview.attacker, preview.target]) {
+        expect(rowsSum(combatant)).toBe(combatant.powerChangeTotal);
+        expect(combatant.powerChangeTotal).toBe(combatant.power - combatant.basePower);
+      }
     }
   });
 });

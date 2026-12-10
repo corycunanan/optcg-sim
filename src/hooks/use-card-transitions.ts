@@ -14,7 +14,7 @@ import {
 } from "@/lib/game/spotlight";
 import { boardZonePrefix } from "@/components/game/board-layout/board-geometry";
 import {
-  FLIP_SECONDS,
+  flipSeconds,
   assignPileFlips,
   zoneFaceDown,
   type FlightFlip,
@@ -23,16 +23,16 @@ import { cardStagger, cardTravel, counterReveal } from "@/lib/motion";
 import { isPickCardZoneKey } from "@/lib/game/hidden-zone-pick";
 import {
   EMPTY_DECK_LOOK_INDEX,
-  lookReturnLeadMs,
   lookSlotZoneKey,
   type DeckLookIndex,
 } from "@/lib/game/deck-look";
 import {
-  SPOTLIGHT_DWELL_MS,
+  spotlightDwellMs,
   buildEventTimeline,
   eventOffsetMs,
   isNamedDeckTrash,
 } from "@/lib/game/event-timeline";
+import { motionTime } from "@/lib/animation-speed";
 
 export interface CardTransition {
   id: string;
@@ -95,6 +95,9 @@ export interface CardTransition {
   /** For `flip: "under"`, seconds after mount when the top card's flip ends
    *  and this card swaps to its destination side. */
   pileFlipAt?: number;
+  /** Turns over during its flight, not before it (a look fan's card,
+   *  OPT-1128). See `planFlight`. */
+  flipInFlight?: boolean;
   /** Stay invisible until `delay` (OPT-1056). A card leaving the look fan
    *  shows its fan slot until then, and may not have arrived there yet. */
   hiddenUntilDelay?: boolean;
@@ -126,19 +129,20 @@ export function receivedHandsByPlayerIndex(
  *  up front, so this must cover a whole update's playback (OPT-1040). */
 const MAX_CONCURRENT = 24;
 // Safety net past a transition's own start delay (OPT-1040): the flip that
-// precedes a turned-over flight (300ms) plus the longest flight (380ms)
+// precedes a turned-over flight (260ms) plus the longest flight (420ms)
 // before the flight completes, with margin (OPT-1054). `onComplete` is the
 // normal cleanup path.
 const AUTO_EXPIRE_MS = 1500;
 /** A Counter reveal holds and settles on the trash after its flight
  *  (OPT-1103): its safety net is that much longer. */
-const COUNTER_REVEAL_EXTRA_MS = counterReveal.holdMs + counterReveal.settleMs;
+const counterRevealExtraMs = () =>
+  counterReveal.holdMs + counterReveal.settleMs;
 
 /** How long one Counter reveal takes from its start, in ms. */
 export function counterRevealLengthMs(reducedMotion: boolean): number {
   const settle = counterReveal.holdMs + counterReveal.settleMs;
   if (reducedMotion) return settle;
-  return Math.round(FLIP_SECONDS * 1000) + cardTravel.maxMs + settle;
+  return Math.round(flipSeconds() * 1000) + cardTravel.maxMs + settle;
 }
 
 /** A Counter dropped on a card starts its reveal from that card (OPT-1103).
@@ -375,11 +379,13 @@ function deckLookTransitions(
       toZoneKey: lookSlotZoneKey(prefix, look, index),
       playerIndex: event.playerIndex,
       startedAt,
-      delay: (index * cardStagger.pileMs) / 1000,
-      // Every card lands face-down; the looking player's row turns face-up
-      // once it is all in place (`useDeckLook`).
+      // One beat with the prompt (OPT-1128): the cards deal `fanMs` apart
+      // straight to their places, and the looking player's cards turn
+      // face-up on the way. Everyone else's fan stays face-down.
+      delay: (index * cardStagger.fanMs) / 1000,
       sourceFaceDown: true,
-      destinationFaceDown: true,
+      destinationFaceDown: look.faceDown,
+      flipInFlight: true,
     }));
   }
 
@@ -388,8 +394,8 @@ function deckLookTransitions(
   const { look, slots } = source;
 
   if (event.type === "CARDS_PLACED_IN_DECK") {
-    // The fan closes up behind the pick and turns face-down first.
-    const leadMs = lookReturnLeadMs(look.faceDown, FLIP_SECONDS * 1000);
+    // The rest leave on their own beat, once the fan has closed up behind
+    // the pick, and turn face-down on their way back (OPT-1128).
     return slots.map((slot, index) => ({
       id: nextId(),
       cardId: look.cardIds[slot] ?? null,
@@ -398,9 +404,10 @@ function deckLookTransitions(
       toZoneKey: deckKey,
       playerIndex: event.playerIndex,
       startedAt,
-      delay: (leadMs + index * cardStagger.pileMs) / 1000,
-      sourceFaceDown: true,
+      delay: (index * cardStagger.pileMs) / 1000,
+      sourceFaceDown: look.faceDown,
       destinationFaceDown: true,
+      flipInFlight: true,
       hiddenUntilDelay: true,
     }));
   }
@@ -444,7 +451,8 @@ function deckLookTransitions(
 }
 
 /** DON!! token flights between the DON!! deck and the field (OPT-1057),
- *  dealt one `drawMs` stagger apart. A DON!! with a known id leaves from (or
+ *  dealt one `drawMs` stagger apart (returns to the deck stack `pileMs`
+ *  apart). A DON!! with a known id leaves from (or
  *  lands in) its own cost-area slot. */
 function makeDonMoves(
   sources: readonly { fromZoneKey: string; donInstanceId?: string }[],
@@ -462,7 +470,11 @@ function makeDonMoves(
     playerIndex,
     startedAt,
     kind: "don-move" as const,
-    delay: (i * cardStagger.drawMs) / 1000,
+    // Returns stack into the DON!! deck 70ms apart (OPT-1132, prototype).
+    delay:
+      (i *
+        (sides.destinationFaceDown ? cardStagger.pileMs : cardStagger.drawMs)) /
+      1000,
     ...(source.donInstanceId ? { donInstanceId: source.donInstanceId } : {}),
     ...sides,
   }));
@@ -1071,7 +1083,7 @@ export function useCardTransitions(
         newSpotlight
           ? {
               id: newSpotlight.id,
-              releaseOffsetMs: spotlightOffsetMs + SPOTLIGHT_DWELL_MS,
+              releaseOffsetMs: spotlightOffsetMs + spotlightDwellMs(),
             }
           : null
       ).slice(-MAX_CONCURRENT)
@@ -1120,12 +1132,12 @@ export function useCardTransitions(
           (t) =>
             t.waitForSpotlightId !== undefined ||
             now - t.startedAt <
-              AUTO_EXPIRE_MS +
+              motionTime(AUTO_EXPIRE_MS) +
                 (t.delay ?? 0) * 1000 +
-                (t.counterReveal ? COUNTER_REVEAL_EXTRA_MS : 0)
+                (t.counterReveal ? counterRevealExtraMs() : 0)
         )
       );
-    }, AUTO_EXPIRE_MS);
+    }, motionTime(AUTO_EXPIRE_MS));
 
     return () => clearTimeout(timer);
   }, [transitions]);

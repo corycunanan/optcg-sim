@@ -26,7 +26,7 @@ function edgeOn(rotateY: number): number {
  * shared card flip (OPT-276, reworked by OPT-1054). `preserve-3d` on this
  * layer lets the front + back children sit on opposite sides of the flip.
  *
- * The flip is one 300ms ease-in-out tween on `rotateY` (`cardFlip`). Every
+ * The flip is one 260ms ease-in-out tween on `rotateY` (`cardFlip`). Every
  * other part of the flip pose is derived from that single angle, so it can
  * never drift out of step and an interrupted flip reverses without a jump:
  * as the card turns edge-on (`|sin(rotateY)|`, peaking at the midpoint) it

@@ -15,6 +15,7 @@ import {
   hiddenPickHelperLine,
   matchPickLook,
   moveInOrder,
+  pickableFirst,
   sortGridCards,
   togglePick,
 } from "./hidden-zone-pick";
@@ -266,5 +267,18 @@ describe("grid (OPT-1097)", () => {
   it("titles the grid by zone and owner", () => {
     expect(gridZoneTitle("trash", "self")).toBe("Your trash");
     expect(gridZoneTitle("trash", "opponent")).toBe("Your opponent's trash");
+  });
+});
+
+describe("pickableFirst", () => {
+  it("moves dimmed cards to the bottom and keeps each group's order", () => {
+    const cards = ["a", "B", "c", "D", "e"];
+    expect(pickableFirst(cards, (id) => id === id.toUpperCase())).toEqual([
+      "a",
+      "c",
+      "e",
+      "B",
+      "D",
+    ]);
   });
 });

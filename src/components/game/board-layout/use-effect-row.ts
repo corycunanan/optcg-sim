@@ -38,6 +38,12 @@ interface Consent {
   choiceId: string;
   cardId: string;
   instanceId?: string;
+  /** Picked an optional effect: the worker repeats "Activate this effect?"
+   * as its next prompt, unless the effect opens on its cost pick. */
+  expectsAsk: boolean;
+  /** The repeat ask this hook answered. Set once: every later yes/no from
+   * the card is a real question for the player (OPT-1119). */
+  answeredKey: string | null;
 }
 
 /**
@@ -45,10 +51,15 @@ interface Consent {
  * effect with a cost, the pinned tooltip, and the hand-off while a picked
  * effect resolves.
  *
- * The worker still asks "Activate this effect?" after an optional effect with
- * no cost is picked from the row (OPT-1080 only folds that ask into a cost
- * pick, which the player still answers). The row pick is the player's consent, so that follow-up is answered here, once,
- * when it names the same card, and its modal is never shown (`suppressPrompt`).
+ * The worker still asks "Activate this effect?" after an optional effect is
+ * picked from the row, unless the effect opens on its cost pick (OPT-1080).
+ * The row pick is the player's consent, so that repeat is answered here and
+ * its modal is never shown (`suppressPrompt`). Only the repeat: it must be
+ * the very next prompt, a yes/no naming the same card, after an optional
+ * pick. A required effect has no repeat, and any prompt after the first
+ * (a "you may" inside the effect, a cost pick) is the player's to answer
+ * (OPT-1119). The client cannot tell the repeat from an action-level
+ * "you may" by its shape, so position is the rule.
  * While the picked effect resolves, the last row stays up without the picked
  * effect so the other tiles do not fly home and back.
  */
@@ -85,9 +96,12 @@ export function useEffectRow({
   const [heldRow, setHeldRow] = useState<EffectRow | null>(null);
   const answeredRef = useRef<string | null>(null);
 
-  // A follow-up "Activate this effect?" for the card just picked from the row.
-  const followUp =
+  // The repeat "Activate this effect?" for the optional effect just picked.
+  const repeatAsk =
     !!consent &&
+    consent.expectsAsk &&
+    consent.answeredKey === null &&
+    promptKey !== null &&
     prompt?.promptType === "OPTIONAL_EFFECT" &&
     promptKey !== consent.fromKey &&
     (() => {
@@ -98,12 +112,20 @@ export function useEffectRow({
       }
       return source.cardId === consent.cardId;
     })();
+  // Claim the repeat during render, so no later prompt can be taken for it.
+  if (repeatAsk && consent) {
+    setConsent({ ...consent, answeredKey: promptKey });
+  }
+  // Hidden while it is asked and until the worker moves on from it.
+  const claimed =
+    !!consent && consent.answeredKey !== null && promptKey === consent.answeredKey;
+  const followUp = repeatAsk || claimed;
 
   useEffect(() => {
-    if (!followUp || answeredRef.current === promptKey) return;
+    if (!claimed || answeredRef.current === promptKey) return;
     answeredRef.current = promptKey;
     onAction({ type: "PLAYER_CHOICE", choiceId: "activate" });
-  }, [followUp, promptKey, onAction]);
+  }, [claimed, promptKey, onAction]);
 
   // The hand-off ends at the next prompt that is not the follow-up: the row
   // again (live), another prompt (its own pick takes the board), or nothing
@@ -130,6 +152,8 @@ export function useEffectRow({
           choiceId: effect.choiceId,
           cardId: tile.cardId,
           instanceId: tile.instanceId,
+          expectsAsk: !effect.required,
+          answeredKey: null,
         });
         setHeldRow(withoutEffect(row, effect.choiceId));
       }

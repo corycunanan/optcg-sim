@@ -193,7 +193,8 @@ function parsePlayerInitData(raw: unknown): PlayerInitData {
     !Array.isArray(player.deck) ||
     player.deck.length === 0 ||
     !isStringOrNullish(player.sleeveUrl) ||
-    !isStringOrNullish(player.donArtUrl)
+    !isStringOrNullish(player.donArtUrl) ||
+    !isStringOrNullish(player.donBackUrl)
   ) {
     throw new Error("PlayerInitData fields are invalid");
   }
@@ -217,6 +218,7 @@ function parsePlayerInitData(raw: unknown): PlayerInitData {
     leader: parseDeckCardData(player.leader),
     sleeveUrl: player.sleeveUrl,
     donArtUrl: player.donArtUrl,
+    ...(player.donBackUrl != null ? { donBackUrl: player.donBackUrl } : {}),
     testOrder: testOrder ?? null,
   };
   assertValidTestOrder(parsed);

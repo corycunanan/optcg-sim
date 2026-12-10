@@ -6,6 +6,7 @@ import type { CardDb, CardInstance } from "@shared/game-types";
 import { Card } from "../card";
 import { GameButton } from "../game-button";
 import { HAND_CARD_W } from "./constants";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Board px in the 1920 frame (Prompt Spec §2; consolidated mock). */
 export const INTERRUPTION_DIALOG_W = 440;
@@ -95,7 +96,7 @@ export function InterruptionDialog({
       onKeyDown={trapTab}
       initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.16, ease: "easeOut" }}
+      transition={{ duration: motionTime(0.16), ease: "easeOut" }}
       className="border-gb-border-strong border-t-gb-accent-amber bg-gb-surface pointer-events-auto grid gap-3 rounded-md border border-t-4 p-4 shadow-lg"
       style={{ width: INTERRUPTION_DIALOG_W }}
     >
@@ -186,7 +187,7 @@ export function HeldDropCard({
       <motion.div
         initial={reducedMotion ? false : { rotate: 0 }}
         animate={{ rotate: reducedMotion ? 0 : -3 }}
-        transition={{ duration: 0.16, ease: "easeOut" }}
+        transition={{ duration: motionTime(0.16), ease: "easeOut" }}
       >
         <div
           style={{

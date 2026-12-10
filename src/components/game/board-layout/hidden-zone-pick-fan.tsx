@@ -16,12 +16,21 @@ import {
   pickCardZoneKey,
   type HiddenZone,
 } from "@/lib/game/hidden-zone-pick";
-import { cardEligibleLift, cardTransitions, pickIneligibleOpacity } from "@/lib/motion";
+import {
+  cardStagger,
+  cardTransitions,
+  pickIneligibleOpacity,
+  pickLabelIn,
+  pickSettleDelay,
+  pickStateTransition,
+  pickStateTransitionAfter,
+} from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Card } from "../card";
 import { CARD_SIZES } from "../card/sizes";
 import { FIELD_W } from "./constants";
 import type { HiddenPickSlot, HiddenZonePickState } from "./use-hidden-zone-pick";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Fan cards use the modal size token (about 1.5× a board card). */
 export const PICK_FAN_CARD = CARD_SIZES.modal;
@@ -32,6 +41,8 @@ export const PICK_FAN_MAX_W = FIELD_W;
 const KEPT_LIFT_PX = 28;
 /** Gap between rows of a blind fan, in design px. */
 const ROW_GAP_PX = 24;
+/** Labels fade in this far apart as their cards arrive (OPT-1128). */
+const PICK_LABEL_STAGGER_MS = 30;
 /** A pointer must travel this far (design px) before a press becomes a drag. */
 const DRAG_THRESHOLD_PX = 6;
 
@@ -188,8 +199,8 @@ export function useFanReorder({
 /* ── One card of a pick ─────────────────────────────────────────── */
 
 /**
- * A fan card that can be picked (Prompt Spec §6.1, §6.2): eligible cards
- * lift and carry the blue ring, the selected card the green ring and check,
+ * A fan card that can be picked (Prompt Spec §6.1, §6.2): the selected
+ * card carries the green ring and check, eligible cards no ring,
  * cards that cannot be picked fade and desaturate. The eligibility label
  * sits under the card.
  */
@@ -206,6 +217,8 @@ export function PickFanCard({
   onKeyDown,
   onPointerDown,
   labelFor = "all",
+  labelDelay = 0,
+  settleDelay = 0,
 }: {
   slot: HiddenPickSlot;
   cardDb: CardDb;
@@ -223,8 +236,15 @@ export function PickFanCard({
   /** Which cards show their label: every card (fan), or only those that
    *  cannot be picked (grid, Prompt Spec §6.2). */
   labelFor?: "all" | "ineligible";
+  /** Seconds before the label fades in (OPT-1128): labels follow their
+   *  cards in, 30ms apart. */
+  labelDelay?: number;
+  /** Seconds after mount before the pick state applies: a card that
+   *  cannot be picked lands bright, then dims and desaturates. */
+  settleDelay?: number;
 }) {
   const descriptionId = useId();
+  const [settling, setSettling] = useState(settleDelay > 0);
   const zonePos = useZonePosition();
   const instanceId = slot.card.instanceId;
   // A card picked from the trash leaves from where it was shown (OPT-1097):
@@ -266,13 +286,23 @@ export function PickFanCard({
   return (
     <motion.div
       className="relative h-full w-full"
-      initial={false}
+      initial={
+        settling ? { y: 0, opacity: 1, filter: "grayscale(0)" } : false
+      }
       animate={{
-        y: eligible ? cardEligibleLift.y : 0,
+        // Every pick card sits at one height, eligible or not (Cory,
+        // 2026-12-08): the ring and label mark the eligible ones.
+        y: 0,
         opacity: ineligible ? pickIneligibleOpacity : 1,
+        filter: ineligible ? "grayscale(1)" : "grayscale(0)",
         scale: dragging || grabbed ? 1.06 : 1,
       }}
-      transition={{ duration: 0.15, ease: "easeOut" }}
+      transition={
+        settling ? pickStateTransitionAfter(settleDelay) : pickStateTransition
+      }
+      onAnimationComplete={() => {
+        if (settling) setSettling(false);
+      }}
     >
       <button
         ref={registerRef}
@@ -294,7 +324,7 @@ export function PickFanCard({
         className={cn(
           "rounded-card pointer-events-auto relative block h-full w-full border-0 bg-transparent p-0 select-none focus-visible:ring-4 focus-visible:ring-gb-signal-eligible focus-visible:outline-none",
           orderStep ? "touch-none" : "touch-pan-y",
-          ineligible && "cursor-default grayscale",
+          ineligible && "cursor-default",
           eligible && "cursor-pointer",
           !orderStep && selected && "cursor-pointer",
           reorderable && (dragging ? "cursor-grabbing" : "cursor-grab"),
@@ -307,9 +337,12 @@ export function PickFanCard({
           sleeveUrl={sleeveUrl}
           interaction={{ tooltipDisabled: !faceUp || dragging }}
           overlays={{
+            // Only a selected card wears a ring (Cory, 2026-12-08): the dim
+            // on cards that cannot be picked marks the pickable ones. A card
+            // picked up by keyboard in the order step keeps its ring.
             highlightRing: selected
               ? "selected"
-              : eligible || (reorderable && grabbed)
+              : reorderable && grabbed
                 ? "eligible"
                 : undefined,
           }}
@@ -324,16 +357,19 @@ export function PickFanCard({
       {slot.label &&
         !orderStep &&
         (labelFor === "all" || state === "ineligible") && (
-        <span
+        <motion.span
           aria-hidden="true"
           data-testid="hidden-pick-label"
           className={cn(
             "absolute top-full left-1/2 mt-3 -translate-x-1/2 text-base whitespace-nowrap",
             state === "ineligible" ? "text-gb-text-dim" : "text-gb-text-bright",
           )}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ ...pickLabelIn, delay: labelDelay }}
         >
           {slot.label}
-        </span>
+        </motion.span>
       )}
     </motion.div>
   );
@@ -394,6 +430,7 @@ export function HiddenZonePickFan({
   /** Board side ("p" bottom, "o" top) of the zone the cards come from. */
   pilePrefix,
   fromLook = false,
+  arrivingIds,
   hidden,
   reducedMotion,
 }: {
@@ -403,8 +440,12 @@ export function HiddenZonePickFan({
   top: number;
   sleeveUrl?: string | null;
   pilePrefix: "p" | "o";
-  /** The cards already rest in a look's fan at these poses: no entrance. */
+  /** The cards come from a look's fan at these poses: no entrance of
+   *  their own. They fly in through the flight layer (OPT-1128). */
   fromLook?: boolean;
+  /** With `fromLook`: cards still flying into their places. Each one shows,
+   *  and its label fades in, as its flight lands. */
+  arrivingIds?: ReadonlySet<string>;
   hidden: boolean;
   reducedMotion: boolean;
 }) {
@@ -457,6 +498,18 @@ export function HiddenZonePickFan({
   const byId = new Map(pick.slots.map((slot) => [slot.card.instanceId, slot]));
   const faceDown = pick.pick.blind;
   const poses = pickFanPoses(ids.length, faceDown);
+  // Out of the pile on first open, `fanMs` apart (OPT-1128). The stagger
+  // applies to the entrance only, so later moves (the order step) don't wait.
+  const staggered = !fromLook && !reducedMotion && !mountedHidden;
+  const [entered, setEntered] = useState(!staggered);
+  const entranceMs =
+    cardTransitions.handReflow.duration * 1000 +
+    Math.max(0, ids.length - 1) * cardStagger.fanMs;
+  useLayoutEffect(() => {
+    if (entered) return;
+    const timer = setTimeout(() => setEntered(true), entranceMs);
+    return () => clearTimeout(timer);
+  }, [entered, entranceMs]);
 
   return (
     <div
@@ -500,10 +553,24 @@ export function HiddenZonePickFan({
                   : fromLook
                     ? false
                     : { x: entry.x, y: entry.y, opacity: 0, rotate: 0 };
+              // A card still flying in from the look's fan stays hidden
+              // until its flight lands on this spot.
+              const arriving = fromLook && !!arrivingIds?.has(id);
+              const entryDelay = entered ? 0 : (index * cardStagger.fanMs) / 1000;
+              const landDelay = entered
+                ? 0
+                : cardTransitions.handReflow.duration + entryDelay;
+              const labelDelay =
+                landDelay + motionTime(index * PICK_LABEL_STAGGER_MS) / 1000;
+              // A card that lands now (out of its pile, or off a look's
+              // flight) shows bright first, then settles into its state.
+              const lands = !mountedHidden && !reducedMotion && (fromLook || !entered);
+              const settleDelay = lands ? landDelay + pickSettleDelay() : 0;
               return (
                 <motion.div
                   key={id}
-                  className="absolute"
+                  className={cn("absolute", arriving && "invisible")}
+                  data-arriving={arriving ? "true" : undefined}
                   style={{
                     width: PICK_FAN_CARD.width,
                     height: PICK_FAN_CARD.height,
@@ -522,9 +589,10 @@ export function HiddenZonePickFan({
                   transition={
                     dragging
                       ? { duration: 0 }
-                      : { ...cardTransitions.handReflow, delay: 0 }
+                      : { ...cardTransitions.handReflow, delay: entryDelay }
                   }
                 >
+                  {!arriving && (
                   <PickFanCard
                     slot={slot}
                     cardDb={cardDb}
@@ -541,7 +609,10 @@ export function HiddenZonePickFan({
                     onToggle={() => pick.toggle(id)}
                     onKeyDown={(event) => reorder.onKeyDown(id, event)}
                     onPointerDown={(event) => reorder.onPointerDown(id, event)}
+                    labelDelay={labelDelay}
+                    settleDelay={settleDelay}
                   />
+                  )}
                 </motion.div>
               );
             })}

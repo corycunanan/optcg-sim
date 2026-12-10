@@ -17,6 +17,10 @@ import {
   logAuthConfigurationDegraded,
 } from "@/lib/auth-configuration";
 import { resolveThemeName, type ThemeName } from "@/lib/theme";
+import {
+  resolveAnimationSpeed,
+  type AnimationSpeed,
+} from "@/lib/animation-speed";
 import bcrypt from "bcryptjs";
 
 export { hasAuthSecret } from "@/lib/auth-configuration";
@@ -67,6 +71,7 @@ export const authConfig = {
         token.username = user.username ?? null;
         token.isAdmin = user.isAdmin ?? false;
         token.theme = resolveThemeName(user.theme);
+        token.animationSpeed = resolveAnimationSpeed(user.animationSpeed);
         return token;
       }
       // Refresh user settings from DB on token rotation so cross-device
@@ -75,10 +80,11 @@ export const authConfig = {
       if (token.sub) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.sub },
-          select: { isAdmin: true, theme: true },
+          select: { isAdmin: true, theme: true, animationSpeed: true },
         });
         token.isAdmin = dbUser?.isAdmin ?? false;
         token.theme = resolveThemeName(dbUser?.theme);
+        token.animationSpeed = resolveAnimationSpeed(dbUser?.animationSpeed);
       }
       return token;
     },
@@ -88,6 +94,7 @@ export const authConfig = {
         typeof token.username === "string" ? token.username : null;
       session.user.isAdmin = Boolean(token.isAdmin);
       session.user.theme = resolveThemeName(token.theme);
+      session.user.animationSpeed = resolveAnimationSpeed(token.animationSpeed);
       return session;
     },
   },
@@ -148,6 +155,7 @@ declare module "next-auth" {
     username?: string | null;
     isAdmin?: boolean;
     theme?: string | null;
+    animationSpeed?: number | null;
   }
 
   interface Session {
@@ -159,6 +167,7 @@ declare module "next-auth" {
       username?: string | null;
       isAdmin: boolean;
       theme: ThemeName;
+      animationSpeed: AnimationSpeed;
     };
   }
 }

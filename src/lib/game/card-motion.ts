@@ -18,10 +18,15 @@
  */
 
 import { cardFlip, cardTravel } from "@/lib/motion";
+import { motionTime } from "@/lib/animation-speed";
 
-/** Seconds the shared flip takes. Flights that turn a card over first hold
- *  their departure for this long. */
+/** Seconds the shared flip takes at 1× animation speed. */
 export const FLIP_SECONDS = cardFlip.duration;
+/** Seconds the shared flip takes at the player's animation speed (OPT-1126).
+ *  Flights that turn a card over first hold their departure for this long. */
+export function flipSeconds(): number {
+  return cardFlip.duration;
+}
 
 // ─── Zone sides ──────────────────────────────────────────────────────
 
@@ -92,6 +97,10 @@ export interface FlipCandidate {
   destinationFaceDown?: boolean;
   flip?: FlightFlip;
   pileFlipAt?: number;
+  /** A multi-card prompt move (a fan or grid, OPT-1128): every card turns
+   *  over during its flight instead of before it, and none waits under a
+   *  pile top. */
+  flipInFlight?: boolean;
 }
 
 /** DON!! moving between the DON!! deck and the field (OPT-1057). DON!! have
@@ -140,6 +149,7 @@ export function assignPileFlips<T extends FlipCandidate>(
   const piles = new Map<string, { topDelay: number; lastDelay: number }>();
   return batch.map((transition) => {
     if (!needsFlip(transition)) return transition;
+    if (transition.flipInFlight) return { ...transition, flip: "turn" };
     const fromPile =
       isFaceDownPile(transition.fromZoneKey) &&
       transition.sourceFaceDown === true;
@@ -149,7 +159,7 @@ export function assignPileFlips<T extends FlipCandidate>(
     const pile = piles.get(transition.fromZoneKey);
     // Siblings of one beat deal a stagger apart; a card further out belongs
     // to a later beat (OPT-1040) and is that beat's own top card.
-    if (!pile || delay - pile.lastDelay > PILE_SIBLING_WINDOW_SECONDS) {
+    if (!pile || delay - pile.lastDelay > motionTime(PILE_SIBLING_WINDOW_SECONDS)) {
       piles.set(transition.fromZoneKey, { topDelay: delay, lastDelay: delay });
       return { ...transition, flip: "turn" };
     }
@@ -157,7 +167,7 @@ export function assignPileFlips<T extends FlipCandidate>(
     return {
       ...transition,
       flip: "under",
-      pileFlipAt: pile.topDelay + FLIP_SECONDS,
+      pileFlipAt: pile.topDelay + flipSeconds(),
     };
   });
 }
@@ -180,7 +190,10 @@ export interface FlightPlan {
 
 /** Resolve one travel transition into its flip-then-fly timeline. A card
  *  that turns over (or sits under one that does) departs only after the
- *  flip, so it never changes side mid-air. */
+ *  flip, so it never changes side mid-air. A prompt fan's card
+ *  (`flipInFlight`, OPT-1128) departs at once and turns over on the way
+ *  (Cory 2026-12-08: fans and grids flip in flight; single board cards still
+ *  flip first). */
 export function planFlight(transition: FlipCandidate): FlightPlan {
   const delay = transition.delay ?? 0;
   const hidden =
@@ -198,13 +211,22 @@ export function planFlight(transition: FlipCandidate): FlightPlan {
       departAt: delay,
     };
   }
+  if (transition.flipInFlight && transition.flip === "turn") {
+    return {
+      initialFaceDown: !destinationFaceDown,
+      faceDown: destinationFaceDown,
+      flipAt: delay,
+      flipInstant: false,
+      departAt: delay,
+    };
+  }
   const under = transition.flip === "under";
   return {
     initialFaceDown: !destinationFaceDown,
     faceDown: destinationFaceDown,
-    flipAt: under ? (transition.pileFlipAt ?? delay + FLIP_SECONDS) : delay,
+    flipAt: under ? (transition.pileFlipAt ?? delay + flipSeconds()) : delay,
     flipInstant: under,
-    departAt: delay + FLIP_SECONDS,
+    departAt: delay + flipSeconds(),
   };
 }
 

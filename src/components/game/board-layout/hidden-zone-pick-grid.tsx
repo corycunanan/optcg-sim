@@ -9,6 +9,7 @@ import {
   gridZoneTabLabel,
   gridZoneTitle,
   hiddenZoneOf,
+  pickableFirst,
   sortGridCards,
   type HiddenZone,
 } from "@/lib/game/hidden-zone-pick";
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { CARD_SIZES } from "../card/sizes";
 import { PickFanCard } from "./hidden-zone-pick-fan";
 import type { HiddenPickSlot, HiddenZonePickState } from "./use-hidden-zone-pick";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Grid cells use the board card size token. */
 const GRID_CARD = CARD_SIZES.field;
@@ -78,14 +80,26 @@ export function HiddenZonePickGrid({
       ),
     [pick.pick.blind, pick.slots, zone]
   );
+  // Cards that cannot be picked when the grid opens sink to the bottom.
+  const [dimmedAtOpen] = useState(
+    () =>
+      new Set(
+        pick.slots
+          .filter((slot) => slot.state === "ineligible")
+          .map((slot) => slot.card.instanceId)
+      )
+  );
   const sorted = useMemo(
     () =>
-      sortGridCards(
-        inZone.map((slot) => ({ ...slot.card, slot })),
-        zone,
-        (cardId) => cardDb[cardId]
-      ).map((entry) => entry.slot),
-    [cardDb, inZone, zone]
+      pickableFirst(
+        sortGridCards(
+          inZone.map((slot) => ({ ...slot.card, slot })),
+          zone,
+          (cardId) => cardDb[cardId]
+        ).map((entry) => entry.slot),
+        (slot) => dimmedAtOpen.has(slot.card.instanceId)
+      ),
+    [cardDb, dimmedAtOpen, inZone, zone]
   );
   const typeOf = (slot: HiddenPickSlot) => cardDb[slot.card.cardId]?.type;
   const chips = gridTypeChips(sorted.map(typeOf));
@@ -233,7 +247,7 @@ export function HiddenZonePickGrid({
                       initial={{ opacity: 0, scale: 0.5 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.5 }}
-                      transition={{ duration: 0.26, ease: [0.2, 0, 0, 1] }}
+                      transition={{ duration: motionTime(0.26), ease: [0.2, 0, 0, 1] }}
                       style={{ width: GRID_CARD.width, height: GRID_CARD.height + LABEL_ROOM }}
                     >
                       <div style={{ width: GRID_CARD.width, height: GRID_CARD.height }}>

@@ -6,7 +6,8 @@ import {
   counterReveal,
   deckRiffle,
 } from "@/lib/motion";
-import { FLIP_SECONDS } from "@/lib/game/card-motion";
+import { flipSeconds } from "@/lib/game/card-motion";
+import { motionTime } from "@/lib/animation-speed";
 import {
   counterEventInstanceIds,
   eventToSpotlight,
@@ -51,16 +52,23 @@ export const PULSE_READ_MS = 400;
  *  does not know, so the next beat may start under the wave's tail. */
 export const REFRESH_READ_MS = 400;
 
-/** The longest card flight (OPT-1054 travel spec: 220–380ms by distance). */
-const FLIGHT_MS = cardTravel.maxMs;
+// Lengths below read at the player's animation speed (OPT-1126): tokens
+// through their getters, the 1× constants above through `motionTime`.
+/** The longest card flight (OPT-1130 travel spec: 240–420ms by distance). */
+const flightMs = () => cardTravel.maxMs;
 /** The shared flip a card plays at its source before it travels. */
-const FLIP_MS = Math.round(FLIP_SECONDS * 1000);
-const FIZZLE_MS = Math.round(cardFizzle.transition.duration * 1000);
+const flipMs = () => Math.round(flipSeconds() * 1000);
+const fizzleMs = () => Math.round(cardFizzle.transition.duration * 1000);
 /** A Counter reveal (OPT-1103): flip, flight, hold on the trash, settle.
  *  The viewer's own Counter does not flip; the beat keeps the longer
  *  opponent's length so both players see the same pacing. */
-export const COUNTER_REVEAL_MS =
-  FLIP_MS + FLIGHT_MS + counterReveal.holdMs + counterReveal.settleMs;
+export function counterRevealMs(): number {
+  return flipMs() + flightMs() + counterReveal.holdMs + counterReveal.settleMs;
+}
+/** `SPOTLIGHT_DWELL_MS` at the current animation speed. */
+export function spotlightDwellMs(): number {
+  return motionTime(SPOTLIGHT_DWELL_MS);
+}
 
 /** Events that move a card between zones along a flight path. Siblings in the
  *  same beat fan out by `siblingStaggerMs`. */
@@ -118,16 +126,13 @@ export function isDonDeckMove(event: GameEvent): boolean {
 
 function mayFlip(event: GameEvent): boolean {
   if (isNamedDeckTrash(event) || isDonDeckMove(event)) return true;
-  // OPT-1056: the looking player sees the fan face-up, everyone else
-  // face-down, so the top card turns on the deck, rest cards turn before
-  // they go back, and trashed cards turn for the viewer who saw their backs.
-  if (
-    event.type === "DECK_TOP_LOOKED" ||
-    event.type === "CARDS_PLACED_IN_DECK" ||
-    isLookTrash(event)
-  ) {
-    return true;
+  // OPT-1128: the look fan's cards turn over during their flights, in and
+  // out, so their beats hold no flip. A trashed card still turns for the
+  // viewer who saw its back (OPT-1056).
+  if (event.type === "DECK_TOP_LOOKED" || event.type === "CARDS_PLACED_IN_DECK") {
+    return false;
   }
+  if (isLookTrash(event)) return true;
   if (!FLIPPING_TRAVEL_EVENTS.has(event.type)) return false;
   // Life to hand flips only when the event names the Life side (OPT-1059).
   if (event.type === "CARD_ADDED_TO_HAND_FROM_LIFE" && !event.payload.sourceFace) {
@@ -140,7 +145,8 @@ function mayFlip(event: GameEvent): boolean {
 /**
  * Spacing between sibling cards of one beat (OPT-1054 `cardStagger`): draws
  * and DON!! tokens deal 90ms apart, moves into a stacked pile (deck, Life
- * to deck) 70ms apart, other travel (plays) 60ms apart.
+ * to deck, DON!! back to the DON!! deck) 70ms apart, other travel (plays)
+ * 60ms apart.
  */
 export function siblingStaggerMs(type: GameEventType): number {
   switch (type) {
@@ -149,15 +155,18 @@ export function siblingStaggerMs(type: GameEventType): number {
     case "CARD_ADDED_TO_HAND_FROM_LIFE":
     case "DON_GIVEN_TO_CARD":
     case "DON_PLACED_ON_FIELD":
-    case "DON_DETACHED":
       return cardStagger.drawMs;
+    // DON!! returned to the DON!! deck stack into a pile (OPT-1132).
+    case "DON_DETACHED":
     case "CARD_RETURNED_TO_DECK":
     case "LIFE_CARD_TO_DECK":
-    case "DECK_TOP_LOOKED":
     case "CARDS_PLACED_IN_DECK":
     case "CARD_ADDED_TO_LIFE":
     case "CARD_TRASHED":
       return cardStagger.pileMs;
+    // Cards dealt into the look fan with the prompt (OPT-1128).
+    case "DECK_TOP_LOOKED":
+      return cardStagger.fanMs;
     default:
       return cardStagger.defaultMs;
   }
@@ -277,19 +286,19 @@ function countedFanOut(event: GameEvent): number {
 function leadMsFor(kind: BeatKind): number {
   switch (kind) {
     case "reveal":
-      return COUNTER_REVEAL_MS;
+      return counterRevealMs();
     case "spotlight":
-      return SPOTLIGHT_DWELL_MS;
+      return spotlightDwellMs();
     case "travel":
-      return FLIGHT_MS;
+      return flightMs();
     case "transform":
-      return FIZZLE_MS;
+      return fizzleMs();
     case "pulse":
-      return PULSE_READ_MS;
+      return motionTime(PULSE_READ_MS);
     case "shuffle":
       return deckRiffle.totalMs;
     case "refresh":
-      return REFRESH_READ_MS;
+      return motionTime(REFRESH_READ_MS);
   }
 }
 
@@ -314,16 +323,18 @@ export interface EventTimeline {
   durationMs: number;
   /** Number of sequenced steps. */
   beatCount: number;
-  /** The update opens a look fan (OPT-1056): its selection prompt waits for
-   *  the cards to land in the fan, even when that is the only step. */
-  holdsPrompt: boolean;
+  /** How long prompts and board input wait, in ms from arrival. Usually
+   *  `durationMs`; an update that opens a look fan releases its selection
+   *  prompt as the look's beat starts, so the modal, the scrim and the deal
+   *  play as one beat (OPT-1128). */
+  holdMs: number;
 }
 
 const EMPTY_TIMELINE: EventTimeline = {
   offsets: new Map(),
   durationMs: 0,
   beatCount: 0,
-  holdsPrompt: false,
+  holdMs: 0,
 };
 
 export interface BuildEventTimelineOptions {
@@ -348,7 +359,7 @@ export function buildEventTimeline(
       offsets: new Map(events.map((event) => [event.timestamp, 0])),
       durationMs: 0,
       beatCount: 0,
-      holdsPrompt: false,
+      holdMs: 0,
     };
   }
 
@@ -388,7 +399,7 @@ export function buildEventTimeline(
     const staggerMs = siblingStaggerMs(event.type);
     // A card that flips first holds its departure for the flip; siblings
     // under a flipping pile top wait for it too (OPT-1054).
-    const flipMs = kind === "travel" && mayFlip(event) ? FLIP_MS : 0;
+    const flipHoldMs = kind === "travel" && mayFlip(event) ? flipMs() : 0;
 
     if (joinsCurrent) {
       const innerOffsetMs = kind === "travel" ? current.nextTravelOffsetMs : 0;
@@ -397,7 +408,7 @@ export function buildEventTimeline(
         current.nextTravelOffsetMs = innerOffsetMs + fanOut * staggerMs;
         current.leadMs = Math.max(
           current.leadMs,
-          innerOffsetMs + (fanOut - 1) * staggerMs + flipMs + FLIGHT_MS
+          innerOffsetMs + (fanOut - 1) * staggerMs + flipHoldMs + flightMs()
         );
       }
       continue;
@@ -407,7 +418,7 @@ export function buildEventTimeline(
       kind,
       type: event.type,
       playerIndex: event.playerIndex,
-      leadMs: leadMsFor(kind) + flipMs + (fanOut - 1) * staggerMs,
+      leadMs: leadMsFor(kind) + flipHoldMs + (fanOut - 1) * staggerMs,
       members: [{ timestamp: event.timestamp, innerOffsetMs: 0 }],
       nextTravelOffsetMs: fanOut * staggerMs,
     });
@@ -415,11 +426,13 @@ export function buildEventTimeline(
 
   const totalLead = beats.reduce((sum, beat) => sum + beat.leadMs, 0);
   const gapCount = Math.max(0, beats.length - 1);
-  let gapMs = BEAT_GAP_MS;
-  if (gapCount > 0 && totalLead + gapCount * BEAT_GAP_MS > MAX_PLAYBACK_MS) {
+  const beatGapMs = motionTime(BEAT_GAP_MS);
+  const maxPlaybackMs = motionTime(MAX_PLAYBACK_MS);
+  let gapMs = beatGapMs;
+  if (gapCount > 0 && totalLead + gapCount * beatGapMs > maxPlaybackMs) {
     gapMs = Math.max(
-      MIN_BEAT_GAP_MS,
-      Math.floor((MAX_PLAYBACK_MS - totalLead) / gapCount)
+      motionTime(MIN_BEAT_GAP_MS),
+      Math.floor((maxPlaybackMs - totalLead) / gapCount)
     );
   }
 
@@ -428,9 +441,13 @@ export function buildEventTimeline(
 
   let start = 0;
   let durationMs = 0;
+  let lookStartMs: number | null = null;
   for (const beat of beats) {
     for (const member of beat.members) {
       offsets.set(member.timestamp, start + member.innerOffsetMs);
+    }
+    if (beat.type === "DECK_TOP_LOOKED" && lookStartMs === null) {
+      lookStartMs = start;
     }
     durationMs = start + beat.leadMs;
     start = durationMs + gapMs;
@@ -440,7 +457,7 @@ export function buildEventTimeline(
     offsets,
     durationMs,
     beatCount: beats.length,
-    holdsPrompt: events.some((event) => event.type === "DECK_TOP_LOOKED"),
+    holdMs: lookStartMs ?? (beats.length < 2 ? 0 : durationMs),
   };
 }
 

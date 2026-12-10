@@ -22,7 +22,9 @@ vi.mock("motion/react", () => ({
       children,
       animate,
       ...props
-    }: React.HTMLAttributes<HTMLDivElement> & { animate?: { y?: number } }) => {
+    }: React.HTMLAttributes<HTMLDivElement> & {
+      animate?: { y?: number; opacity?: number };
+    }) => {
       const domProps = { ...props } as Record<string, unknown>;
       for (const key of [
         "initial",
@@ -33,7 +35,7 @@ vi.mock("motion/react", () => ({
         delete domProps[key];
       }
       return (
-        <div {...domProps} data-y={animate?.y}>
+        <div {...domProps} data-y={animate?.y} data-opacity={animate?.opacity}>
           {children}
         </div>
       );
@@ -122,15 +124,16 @@ describe("HandLayer pick mode (OPT-1044)", () => {
     ["c", state({ offered: false, disabledReason: "Not a valid target" })],
   ]);
 
-  it("rings eligible cards at normal height and raises only the selected card", () => {
+  it("shows no ring on pickable cards and raises only the selected card", () => {
     const r = renderHand(byId);
     const a = pickNode(r, "a");
     const b = pickNode(r, "b");
     expect(a.props["data-hand-pick"]).toBe("eligible");
     expect(a.props["data-y"]).toBe(0);
+    expect(a.props["data-opacity"]).toBe(1);
     expect(
       r.root.findByProps({ "data-testid": "card-a" }).props["data-ring"]
-    ).toBe("eligible");
+    ).toBe("none");
     expect(b.props["data-hand-pick"]).toBe("selected");
     expect(b.props["data-y"]).toBeLessThan(0);
     expect(
@@ -138,13 +141,34 @@ describe("HandLayer pick mode (OPT-1044)", () => {
     ).toBe("selected");
   });
 
-  it("never dims a hand card, offered or not", () => {
+  it("dims a card that cannot be picked", () => {
     const r = renderHand(byId);
-    const json = JSON.stringify(r.toJSON());
-    expect(json).not.toContain("opacity");
+    const c = r.root.find(
+      (node) => node.type === "div" && node.props["data-hand-pick"] === "none"
+    );
+    expect(c.props["data-opacity"]).toBeLessThan(1);
     expect(
       r.root.findByProps({ "data-testid": "card-c" }).props["data-ring"]
     ).toBe("none");
+  });
+
+  it("moves pickable cards to the front while the pick is open", () => {
+    const order = (r: ReactTestRenderer) =>
+      r.root
+        .findAll(
+          (node) =>
+            node.type === "div" &&
+            String(node.props["data-testid"] ?? "").startsWith("card-")
+        )
+        .map((node) => node.props["data-testid"]);
+    const r = renderHand(
+      new Map([
+        ["a", state({ offered: false, disabledReason: "Not a valid target" })],
+        ["b", state({ eligible: true })],
+        ["c", state({ eligible: true })],
+      ])
+    );
+    expect(order(r)).toEqual(["card-b", "card-c", "card-a"]);
   });
 
   it("toggles an offered card by click and keyboard", () => {

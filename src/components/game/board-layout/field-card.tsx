@@ -13,6 +13,8 @@ import {
   cardReject,
   cardRejectReduced,
   cardEligibleLift,
+  pickStateTransition,
+  pickStateTransitionReduced,
   cardWinnerPulse,
   pickIneligibleOpacity,
 } from "@/lib/motion";
@@ -37,6 +39,8 @@ import type { TargetCardSelectionState } from "@/lib/game/target-selection";
 import { useEffectAvailability } from "@/contexts/effect-availability-context";
 import { resolveCardHighlightRingColor } from "../card/overlays/card-highlight-ring";
 import type { PowerModPulse } from "@/hooks/use-power-modified-pulse";
+import { boardPowerTag } from "@/lib/game/battle-line";
+import { motionTime } from "@/lib/animation-speed";
 
 /** Initial transform for the summon-entry pop (OPT-274). Field card mounts
  *  with these values and animates to `{ scale: 1, opacity: 1 }` on its first
@@ -123,7 +127,7 @@ function GivenDonGroup({
       className="absolute inset-0 flex items-center justify-center"
       initial={false}
       animate={shift}
-      transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: "easeOut" }}
+      transition={reducedMotion ? { duration: 0 } : { duration: motionTime(0.18), ease: "easeOut" }}
     >
       <GivenDonStack
         don={don}
@@ -157,9 +161,11 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   playSignalActive = true,
   canAttack,
   blockerSelectable,
+  blockStepDimmed,
   selected,
   isAttacker,
   isDefender,
+  defenderIsBlocker,
   winnerPulse,
   powerMod,
   effectsNegatedPulseNonce,
@@ -196,12 +202,17 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   playSignalActive?: boolean;
   canAttack: boolean;
   blockerSelectable?: boolean;
+  /** Block Step: this card cannot block, so it dims like a card that cannot
+   *  be picked; candidates lift (Cory, 2026-12-08: no eligible rings). */
+  blockStepDimmed?: boolean;
   selected?: boolean;
   isAttacker?: boolean;
   /** True when this card is `battle.targetInstanceId` — the current defender.
    *  Moves with the battle: leader at declare-attack, then the blocker once
    *  block is declared. Drives the amber pulse ring (OPT-274). */
   isDefender?: boolean;
+  /** With `isDefender`: the target is a Blocker that took the attack. */
+  defenderIsBlocker?: boolean;
   /** One-shot COMBAT_VICTORY feedback. Wins ring precedence while active. */
   winnerPulse?: boolean;
   /** Floating POWER_MODIFIED delta/absolute value + keyed surface flash. */
@@ -289,10 +300,12 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   });
 
   // A cost-area DON!! may be given to any of the player's cards; a held
-  // given DON!! lights only the recipients its move allows (OPT-1107).
+  // given DON!! lights only the recipients its move allows (OPT-1107), and a
+  // DON!! held for a give pick only that pick's recipients (OPT-1121).
   const acceptsDon =
     activeDragType === "active-don" ||
-    (activeDragType === "redistribute-don" && !!donDropTarget);
+    ((activeDragType === "redistribute-don" || activeDragType === "give-don") &&
+      !!donDropTarget);
 
   const acceptsCounter = !!counterTarget && activeDragType === "hand-card";
   const acceptsEvent = !!eventDropTarget && activeDragType === "hand-card";
@@ -399,6 +412,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
     !readOnlyViewer && (!!blockerSelectable || !!targetSelection);
   const disabledReason = targetSelection?.disabledReason ?? null;
   const cardName = cardDb[card.cardId]?.name ?? card.cardId;
+  const powerTag = boardPowerTag(card);
   // In a DON!! prompt that offers this card's given DON!! (and not the card
   // itself), clicking the card picks one of them (Prompt Spec §8).
   const donPickControl =
@@ -422,13 +436,15 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
             ? ("attacker" as const)
             : isDefender
               ? selectionSelected
-                ? ("defender-selected" as const)
-                : ("defender" as const)
+                ? defenderIsBlocker
+                  ? ("blocker-selected" as const)
+                  : ("defender-selected" as const)
+                : defenderIsBlocker
+                  ? ("blocker" as const)
+                  : ("defender" as const)
               : selectionSelected
                 ? ("selected" as const)
-                : selectionEligible
-                  ? ("eligible" as const)
-                  : undefined;
+                : undefined;
   const highlightRingNonce =
     activeHighlightRing === "redirected"
       ? attackRedirectedPulseNonce
@@ -454,10 +470,14 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
         x: winnerFeedbackActive ? cardWinnerPulse.x : 0,
         // Pick states (Prompt Spec §6.1): eligible cards lift, cards that
         // cannot be picked fade to about a third and desaturate.
-        y: targetSelection?.eligible ? cardEligibleLift.y : 0,
+        y:
+          (targetSelection?.eligible || (blockerSelectable && !selected)) &&
+          !reducedMotion
+            ? cardEligibleLift.y
+            : 0,
         opacity: isDragging
           ? 0.3
-          : targetSelection?.disabledReason
+          : targetSelection?.disabledReason || blockStepDimmed
             ? pickIneligibleOpacity
             : 1,
       };
@@ -466,8 +486,10 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
     : winnerFeedbackActive
       ? cardWinnerPulse.transition
       : shouldEnter
-        ? { scale: cardEntry, opacity: { duration: 0.2, ease: "easeOut" as const } }
-        : { duration: 0.15, ease: "easeOut" as const };
+        ? { scale: cardEntry, opacity: { duration: motionTime(0.2), ease: "easeOut" as const } }
+        : reducedMotion
+          ? pickStateTransitionReduced
+          : pickStateTransition;
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -520,6 +542,7 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
   const ariaLabel = [
     cardName,
     card.state === "RESTED" ? "rested" : "active",
+    powerTag?.spoken ?? null,
     donCount > 0 ? `${donCount} DON attached` : null,
     selectionControl && selectionSelected
       ? "selected"
@@ -631,6 +654,9 @@ export const PlayerFieldCard = React.memo(function PlayerFieldCard({
                 highlightRingNonce,
                 powerMod,
                 effectAction,
+                powerTag: powerTag
+                  ? { mark: powerTag.mark, text: powerTag.text, edge: "top" }
+                  : undefined,
               }}
               interaction={{
                 tooltipNotice: targetSelection?.disabledReason ?? undefined,
@@ -671,6 +697,7 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
   attackTargetEligible,
   isAttacker,
   isDefender,
+  defenderIsBlocker,
   winnerPulse,
   powerMod,
   effectsNegatedPulseNonce,
@@ -694,6 +721,8 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
   /** See `PlayerFieldCard.isDefender` — identical semantics on the opposing
    *  side. */
   isDefender?: boolean;
+  /** With `isDefender`: the target is a Blocker that took the attack. */
+  defenderIsBlocker?: boolean;
   winnerPulse?: boolean;
   powerMod?: PowerModPulse;
   effectsNegatedPulseNonce?: string;
@@ -763,13 +792,15 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
             ? ("attacker" as const)
             : isDefender
               ? targetSelection?.selected
-                ? ("defender-selected" as const)
-                : ("defender" as const)
+                ? defenderIsBlocker
+                  ? ("blocker-selected" as const)
+                  : ("defender-selected" as const)
+                : defenderIsBlocker
+                  ? ("blocker" as const)
+                  : ("defender" as const)
               : targetSelection?.selected
                 ? ("selected" as const)
-                : targetSelection?.eligible
-                  ? ("eligible" as const)
-                  : undefined;
+                : undefined;
   const highlightRingNonce =
     highlightRing === "redirected"
       ? attackRedirectedPulseNonce
@@ -781,6 +812,7 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
   const winnerFeedbackActive = !!winnerPulse && !reducedMotion;
   const donCount = card.attachedDon.length + (donCountAdjust ?? 0);
   const cardName = cardDb[card.cardId]?.name ?? card.cardId;
+  const powerTag = boardPowerTag(card);
   const disabledReason = targetSelection?.disabledReason ?? null;
   const selectionControl = !!targetSelection;
 
@@ -805,7 +837,7 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
       animate={{
         ...ENTRY_ANIMATE,
         x: winnerFeedbackActive ? cardWinnerPulse.x : 0,
-        y: targetSelection?.eligible ? cardEligibleLift.y : 0,
+        y: targetSelection?.eligible && !reducedMotion ? cardEligibleLift.y : 0,
         opacity: targetSelection?.disabledReason ? pickIneligibleOpacity : 1,
       }}
       transition={
@@ -813,7 +845,9 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
           ? cardWinnerPulse.transition
           : shouldEnter
             ? cardEntry
-            : { duration: 0 }
+            : reducedMotion
+              ? pickStateTransitionReduced
+              : pickStateTransition
       }
       onClick={
         targetSelection && !targetSelection.disabledReason
@@ -826,6 +860,7 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
       aria-label={[
         cardName,
         card.state === "RESTED" ? "rested" : "active",
+        powerTag?.spoken ?? null,
         donCount > 0 ? `${donCount} DON attached` : null,
         targetSelection?.selected
           ? "selected"
@@ -870,6 +905,9 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
             highlightRing,
             highlightRingNonce,
             powerMod,
+            powerTag: powerTag
+              ? { mark: powerTag.mark, text: powerTag.text, edge: "bottom" }
+              : undefined,
           }}
           interaction={{
             tooltipNotice: targetSelection?.disabledReason ?? undefined,

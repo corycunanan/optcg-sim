@@ -15,6 +15,8 @@ interface UseBoardDragStateOptions {
     toCardId: string
   ) => void;
   onHandReorder: (activeInstanceId: string, overInstanceId: string) => void;
+  /** Answers a give-DON!! recipient pick on drop (OPT-1121). */
+  onGiveDonDrop?: (toCardId: string) => void;
   disabled: boolean;
   boardScale: number;
   outerScale: number;
@@ -35,6 +37,7 @@ export function useBoardDragState({
   onAction,
   onRedistributeDrop,
   onHandReorder,
+  onGiveDonDrop,
   disabled,
   boardScale,
   outerScale,
@@ -45,7 +48,8 @@ export function useBoardDragState({
     onAction,
     onRedistributeDrop,
     onHandReorder,
-    disabled
+    disabled,
+    onGiveDonDrop
   );
   const reducedMotion = useReducedMotion();
   const tilt = useDragTilt({ disabled: !!reducedMotion });
