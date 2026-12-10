@@ -248,6 +248,8 @@ The server sends the waiting player only what this table allows.
 
 The waiting modal has a red top border. Selections, drags and staged picks are never shown live; moves play when they resolve.
 
+Spectators see both hands, so a hand pick may list its cards for them, faces hidden. A pick from a deck or Life reaches a spectator with no cards and no counts, for the same reason as the waiting player (OPT-1123).
+
 ## 11. Out of scope
 
 - A turn or prompt timer.

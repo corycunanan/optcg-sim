@@ -110,7 +110,7 @@ function stateWithEveryViewerDivergence(state: GameState): GameState {
   const privatePromptCards: CardInstance[] = [0, 1].map((index) => ({
     instanceId: `private-prompt-instance-${index}`,
     cardId: `PRIVATE-PROMPT-CARD-${index}`,
-    zone: "LIFE",
+    zone: "HAND",
     state: "ACTIVE",
     attachedDon: [],
     turnPlayed: null,

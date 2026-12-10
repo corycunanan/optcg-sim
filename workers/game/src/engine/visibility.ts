@@ -287,6 +287,54 @@ function promptPolicy(options: PromptOptions): PromptVisibilityPolicy | null {
   return PROMPT_VISIBILITY[promptType as PromptType];
 }
 
+/**
+ * Zones whose contents a spectator cannot see (OPT-1123). Spectators see both
+ * hands, but not a deck, and a prompt's card does not say whether a Life card
+ * is face up, so every Life card counts as hidden.
+ */
+const OBSERVER_HIDDEN_ZONES: ReadonlySet<string> = new Set(["DECK", "LIFE"]);
+
+function isHiddenFromObserver(card: CardInstance): boolean {
+  return OBSERVER_HIDDEN_ZONES.has(card.zone);
+}
+
+/**
+ * A spectator's view of a pick from a deck or Life (OPT-1123). A prompt's card
+ * list holds only the eligible cards, and its counts and helper line are
+ * clamped to them, so any of these would tell the spectator how many cards
+ * matched the search. Like the waiting player (OPT-1117), the spectator gets
+ * the pick's copy without the cards: no per-card list and no counts. The
+ * spectator client never renders the prompt; it reads only who is answering.
+ */
+function observerHiddenZonePick(
+  options: Extract<PromptOptions, { promptType: "SELECT_TARGET" }>,
+): PromptOptions {
+  const {
+    helperLine: _helperLine,
+    instruction: _instruction,
+    dualTargets,
+    ...rest
+  } = options;
+  return {
+    ...rest,
+    cards: [],
+    validTargets: [],
+    countMin: 0,
+    countMax: 0,
+    ...(dualTargets
+      ? {
+          dualTargets: {
+            slots: dualTargets.slots.map(() => ({
+              validIds: [],
+              countMin: 0,
+              countMax: 0,
+            })),
+          },
+        }
+      : {}),
+  };
+}
+
 function filterPromptOptionsForRecipient(
   options: PromptOptions,
   recipient: PromptRecipient,
@@ -317,6 +365,9 @@ function filterPromptOptionsForRecipient(
           ...(options.validTargets !== undefined ? { validTargets: [] } : {}),
         };
       case "SELECT_TARGET":
+        if (options.cards.some(isHiddenFromObserver)) {
+          return observerHiddenZonePick(options);
+        }
         return {
           ...options,
           cards: options.cards.map(redactCardIdentity),
@@ -336,7 +387,11 @@ function filterPromptOptionsForRecipient(
         return {
           ...options,
           ...(options.cards
-            ? { cards: options.cards.map(redactCardIdentity) }
+            ? {
+                cards: options.cards
+                  .filter((card) => !isHiddenFromObserver(card))
+                  .map(redactCardIdentity),
+              }
             : {}),
         };
       case "SELECT_BLOCKER":

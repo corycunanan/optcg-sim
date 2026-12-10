@@ -33,6 +33,14 @@ const redactedPromptCard: CardInstance = {
   attachedDon: [],
 };
 
+// A hand card: spectators see both hands, so a hand pick keeps its card list
+// (faces redacted). Deck and Life picks lose theirs (OPT-1123, below).
+const handPromptCard: CardInstance = { ...promptCard, zone: "HAND" };
+const redactedHandPromptCard: CardInstance = {
+  ...redactedPromptCard,
+  zone: "HAND",
+};
+
 const faceBearingPrompts: Array<{
   promptType: string;
   effectDescription: string;
@@ -80,7 +88,7 @@ const faceBearingPrompts: Array<{
     effectDescription: "Choose a target.",
     options: {
       promptType: "SELECT_TARGET",
-      cards: [promptCard],
+      cards: [handPromptCard],
       validTargets: [promptCard.instanceId],
       effectDescription: "Choose a target.",
       countMin: 1,
@@ -96,7 +104,7 @@ const faceBearingPrompts: Array<{
     },
     expectedOptions: {
       promptType: "SELECT_TARGET",
-      cards: [redactedPromptCard],
+      cards: [redactedHandPromptCard],
       validTargets: [],
       effectDescription: "Choose a target.",
       countMin: 1,
@@ -113,12 +121,12 @@ const faceBearingPrompts: Array<{
     options: {
       promptType: "OPTIONAL_EFFECT",
       effectDescription: "Use this effect?",
-      cards: [promptCard],
+      cards: [handPromptCard],
     },
     expectedOptions: {
       promptType: "OPTIONAL_EFFECT",
       effectDescription: "Use this effect?",
-      cards: [redactedPromptCard],
+      cards: [redactedHandPromptCard],
     },
   },
 ];
@@ -295,5 +303,129 @@ describe("OPT-577 spectator prompt visibility", () => {
     const spectatorStrings = collectStringLeaves(spectator);
     expect(spectatorStrings).not.toContain(promptCard.cardId);
     expect(spectatorStrings).not.toContain(promptCard.instanceId);
+  });
+});
+
+describe("OPT-1123 spectator deck and Life pick counts", () => {
+  function deckCard(index: number): CardInstance {
+    return {
+      ...promptCard,
+      instanceId: `deck-match-${index}`,
+      cardId: `DECK-MATCH-${index}`,
+      zone: "DECK",
+    };
+  }
+
+  it.each([1, 3])(
+    "sends a deck search with %i matches as the same card-less pick",
+    (matches) => {
+      const cards = Array.from({ length: matches }, (_, i) => deckCard(i));
+      const options: PromptOptions = {
+        promptType: "SELECT_TARGET",
+        cards,
+        validTargets: cards.map((card) => card.instanceId),
+        effectDescription: "Search your deck.",
+        headline: "Add a card to your hand",
+        helperLine: `Select ${matches} from the top ${matches} of your deck`,
+        instruction: `Choose ${matches} cards from your deck`,
+        countMin: matches,
+        countMax: matches,
+        ctaLabel: "Add to hand",
+        dualTargets: {
+          slots: [{
+            validIds: cards.map((card) => card.instanceId),
+            countMin: matches,
+            countMax: matches,
+          }],
+        },
+      };
+      const { state, cardDb } = setupGame();
+      const spectator = visibleStateForSpectator(
+        withPrompt(state, options),
+        cardDb,
+      );
+
+      expect(spectator.pendingPrompt?.options).toEqual({
+        promptType: "SELECT_TARGET",
+        cards: [],
+        validTargets: [],
+        effectDescription: "Search your deck.",
+        headline: "Add a card to your hand",
+        countMin: 0,
+        countMax: 0,
+        ctaLabel: "Add to hand",
+        dualTargets: { slots: [{ validIds: [], countMin: 0, countMax: 0 }] },
+      });
+      const strings = collectStringLeaves(spectator.pendingPrompt);
+      for (const card of cards) {
+        expect(strings).not.toContain(card.cardId);
+        expect(strings).not.toContain(card.instanceId);
+      }
+    },
+  );
+
+  it("drops a Life pick's cards and counts", () => {
+    const lifeCard: CardInstance = { ...promptCard, zone: "LIFE" };
+    const options: PromptOptions = {
+      promptType: "SELECT_TARGET",
+      cards: [lifeCard],
+      validTargets: [lifeCard.instanceId],
+      effectDescription: "Trash a Life card.",
+      countMin: 1,
+      countMax: 1,
+      ctaLabel: "Trash",
+    };
+    const { state, cardDb } = setupGame();
+    const spectator = visibleStateForSpectator(
+      withPrompt(state, options),
+      cardDb,
+    );
+
+    expect(spectator.pendingPrompt?.options).toMatchObject({
+      cards: [],
+      validTargets: [],
+      countMin: 0,
+      countMax: 0,
+    });
+  });
+
+  it("keeps the responder's own deck pick whole", () => {
+    const cards = [deckCard(0), deckCard(1)];
+    const options: PromptOptions = {
+      promptType: "SELECT_TARGET",
+      cards,
+      validTargets: cards.map((card) => card.instanceId),
+      effectDescription: "Search your deck.",
+      countMin: 2,
+      countMax: 2,
+      ctaLabel: "Add to hand",
+    };
+    const { state, cardDb } = setupGame();
+    const responder = visibleStateForPlayer(
+      withPrompt(state, options),
+      cardDb,
+      0,
+    );
+
+    expect(responder.pendingPrompt?.options).toEqual(options);
+  });
+
+  it("drops deck and Life cards from an optional effect's card list", () => {
+    const options: PromptOptions = {
+      promptType: "OPTIONAL_EFFECT",
+      effectDescription: "Use this effect?",
+      cards: [deckCard(0), deckCard(1), handPromptCard],
+    };
+    const { state, cardDb } = setupGame();
+    const spectator = visibleStateForSpectator(
+      withPrompt(state, options),
+      cardDb,
+    );
+
+    expect(spectator.pendingPrompt?.options).toEqual({
+      promptType: "OPTIONAL_EFFECT",
+      effectDescription: "Use this effect?",
+      cards: [redactedHandPromptCard],
+    });
   });
 });
