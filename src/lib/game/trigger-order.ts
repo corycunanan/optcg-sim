@@ -1,52 +1,21 @@
 import type {
   CardDb,
-  PlayerChoicePrompt,
   PromptOptions,
+  TriggerOrderEntry,
+  TriggerOrderView,
+  TriggerOrderZone,
 } from "@shared/game-types";
 import { parseEffectBlocks, segmentEffectText } from "./effect-clauses";
 import { classifyPlayerChoice } from "./player-choice";
 
+export type { TriggerOrderEntry, TriggerOrderView, TriggerOrderZone };
+
 /**
  * "Activate an effect?" (docs/design/PROMPT-SPEC.md §6.5): two or more
  * effects fired by one event, shown as one tile per source card in the board
- * center.
- *
- * The per-effect details come from the worker's `triggerOrder` field
- * (OPT-1108, Track 3). Until that lands in `shared/game-types.ts` the shape
- * is copied here; replace these local types with the shared ones then.
+ * center. The per-effect details come from the worker's `triggerOrder` field
+ * (OPT-1108).
  */
-export type TriggerOrderZone =
-  | "LEADER"
-  | "CHARACTER"
-  | "STAGE"
-  | "TRASH"
-  | "HAND"
-  | "DECK"
-  | "LIFE"
-  | "REMOVED";
-
-export interface TriggerOrderEntry {
-  /** Matches `choices[].id`. */
-  choiceId: string;
-  cardId: string;
-  /** Present only while the source is still on the field. */
-  instanceId?: string;
-  effectBlockId: string;
-  effectIndex?: number;
-  required: boolean;
-  hasCost: boolean;
-  zone: TriggerOrderZone;
-}
-
-export interface TriggerOrderView {
-  /** "[Name] was played", "Your opponent attacked". */
-  eventLabel?: string;
-  entries: TriggerOrderEntry[];
-}
-
-type TriggerOrderPrompt = PlayerChoicePrompt & {
-  triggerOrder?: TriggerOrderView;
-};
 
 /** The trigger-order details, when the worker sent them. */
 export function triggerOrderOf(
@@ -54,10 +23,21 @@ export function triggerOrderOf(
 ): TriggerOrderView | null {
   if (!prompt || prompt.promptType !== "PLAYER_CHOICE") return null;
   if (classifyPlayerChoice(prompt) !== "trigger-order") return null;
-  const view = (prompt as TriggerOrderPrompt).triggerOrder;
-  return view && Array.isArray(view.entries) && view.entries.length > 0
-    ? view
-    : null;
+  const view = prompt.triggerOrder;
+  if (!view || !Array.isArray(view.entries) || view.entries.length === 0) {
+    return null;
+  }
+  // The worker leaves out an entry whose source is a hidden card of the
+  // other player. A row without that choice would hide it, so such a prompt
+  // keeps the list dialog.
+  const described = new Set(view.entries.map((entry) => entry.choiceId));
+  const undescribed = prompt.choices.some(
+    (choice) =>
+      choice.id !== DECLINE_ALL_CHOICE_ID &&
+      !choice.disabled &&
+      !described.has(choice.id)
+  );
+  return undescribed ? null : view;
 }
 
 /** The choice id that declines every effect that is left. */
@@ -132,7 +112,7 @@ function labelText(label: string | undefined, name: string | undefined) {
 
 /** The tiles of an "Activate an effect?" row, in the worker's order. */
 export function buildEffectRow(
-  prompt: Pick<PlayerChoicePrompt, "choices">,
+  prompt: { choices: { id: string; label: string; disabled?: boolean }[] },
   view: TriggerOrderView,
   cardDb: CardDb
 ): EffectRow {
