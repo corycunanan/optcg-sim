@@ -83,8 +83,6 @@ function renderGate({
           reason: "Conceded",
         }}
         myIndex={0}
-        myHand={[]}
-        cardDb={{}}
         activePrompt={activePrompt}
         onAction={vi.fn()}
         onBackToLobbies={onBackToLobbies}
@@ -221,8 +219,6 @@ describe("GameOverlayGate spectator policy", () => {
             reason: "",
           }}
           myIndex={null}
-          myHand={[]}
-          cardDb={{}}
           activePrompt={null}
           onAction={vi.fn()}
           onBackToLobbies={vi.fn()}
@@ -284,7 +280,7 @@ describe("GameOverlayGate spectator policy", () => {
     expect(output).not.toContain("Keep hand");
   });
 
-  it("renders the interactive pregame overlay for a player", () => {
+  it("leaves a player's mulligan to the board", () => {
     const rendered = renderGate({
       viewerRole: "player",
       pregame: pregame({ phase: "MULLIGAN_DECISIONS" }),
@@ -296,10 +292,9 @@ describe("GameOverlayGate spectator policy", () => {
       },
       promptRespondingPlayer: 0,
     });
-    const root = rendered.root;
 
-    expect(root.findAllByProps({ role: "dialog" })).toHaveLength(1);
-    expect(JSON.stringify(rendered.toJSON())).toContain("Keep hand");
+    // The opening hand shows in the board-center fan (2026-12-11).
+    expect(rendered.toJSON()).toBeNull();
   });
 
   it("yields to a player's interactive start-of-game prompt", () => {

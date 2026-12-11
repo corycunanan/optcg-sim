@@ -29,6 +29,7 @@ import { PlaybackControlBar } from "./playback-control-bar";
 import { SandboxMuteProvider } from "./use-sandbox-mute";
 import { SandboxShell } from "./sandbox-shell";
 import { sandboxBoardPrompt } from "./sandbox-board-prompt";
+import { useSandboxMulligan } from "./use-sandbox-mulligan";
 import type {
   BoardState,
   BoardDispatch,
@@ -107,8 +108,15 @@ function ScriptedScenarioBody({ scenario }: { scenario: Scenario }) {
     [session.navigation],
   );
 
-  const state: BoardState = {
+  const mulligan = useSandboxMulligan({
+    scenario,
     me: session.game.me,
+    promptActive: runner.activePrompt !== null,
+    onAction: session.game.sendAction,
+  });
+
+  const state: BoardState = {
+    me: mulligan.me,
     opp: session.game.opp,
     myIndex: session.game.myIndex,
     bottomPlayerIndex: session.game.myIndex,
@@ -123,6 +131,7 @@ function ScriptedScenarioBody({ scenario }: { scenario: Scenario }) {
     boardEffects: session.game.gameState.boardEffects,
     battlePreview,
     ...sandboxBoardPrompt(session.game),
+    pregame: mulligan.pregame,
     matchClosed: session.game.matchClosed,
     canUndo: session.game.canUndo,
     actionRejection: scenario.actionRejection ?? null,
@@ -140,7 +149,7 @@ function ScriptedScenarioBody({ scenario }: { scenario: Scenario }) {
   };
 
   const dispatch: BoardDispatch = {
-    onAction: session.game.sendAction,
+    onAction: mulligan.onAction,
     onLeave,
   };
 

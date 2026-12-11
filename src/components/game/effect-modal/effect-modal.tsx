@@ -70,7 +70,9 @@ export interface EffectModalProps {
   body?: React.ReactNode;
   /** "Look at board": the modal shrinks to its headline (Prompt Spec §2). */
   hidden: boolean;
-  onToggleHidden: () => void;
+  /** Omitted only where the modal has no "Look at board" button: the
+   * opening-hand mulligan (Cory, 2026-12-11). */
+  onToggleHidden?: () => void;
   /** Prompts that stage a selection pass this; Reset then sits under the
    * "Look at board" button and clears the staged selection only. */
   reset?: { onReset: () => void; disabled?: boolean };
@@ -422,15 +424,17 @@ export function EffectModal({
         style={{ marginLeft: EFFECT_MODAL_SIDE_GAP }}
         data-testid="effect-modal-side"
       >
-        <GameButton
-          data-action="look-at-board"
-          aria-pressed={hidden}
-          onClick={onToggleHidden}
-          className="bg-gb-surface h-10 min-w-42 text-base font-bold shadow-lg focus-visible:ring-4"
-        >
-          <Eye aria-hidden="true" className="size-4" />
-          {hidden ? "Show prompt" : "Look at board"}
-        </GameButton>
+        {onToggleHidden && (
+          <GameButton
+            data-action="look-at-board"
+            aria-pressed={hidden}
+            onClick={onToggleHidden}
+            className="bg-gb-surface h-10 min-w-42 text-base font-bold shadow-lg focus-visible:ring-4"
+          >
+            <Eye aria-hidden="true" className="size-4" />
+            {hidden ? "Show prompt" : "Look at board"}
+          </GameButton>
+        )}
         {reset && !hidden && (
           <GameButton
             data-action="reset"

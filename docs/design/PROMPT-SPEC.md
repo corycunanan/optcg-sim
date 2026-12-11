@@ -157,7 +157,8 @@ An option that cannot be chosen is shown dimmed, with the reason in its tooltip.
 ### 6.7 Game-rule prompts
 
 - **Full Character area** (rule 3-7-6-1): there is no pick step. The player drags the card from their hand onto the Character they want to replace, and an interruption dialog (§2) confirms that one card: "Trash [Name] to play [Name]?" with Confirm + Back. The dragged card hovers over the Character until answered. Back returns it to the hand; nothing is trashed until Confirm. The other Characters are never offered (Cory, 2026-12-06).
-- **Pregame** (first or second, mulligan) stays in the pregame overlay and is out of scope.
+- **Mulligan** (rule 5-2-1-6, Cory, 2026-12-11): the opening hand shows in the §6.2 fan in the board center, behind the scrim, with nothing to select (no rings, no labels). The cards fly off the deck into the fan, flipping face-up in flight. The modal reads "Opening hand" / "Keep this hand?", one plain line explaining the mulligan, and the buttons Mulligan and **Confirm** (keep; Enter confirms). It has **no "Look at board" button**, the one modal without it. Confirm flies the cards into the hand. Mulligan flies them back into the deck (flipping face-down in flight), the deck riffles, and 5 new cards fly into the fan under "Drawing 5 new cards" with no buttons; the new hand is final, so it holds about a second and goes to the hand on its own. A player going second sees the waiting modal "Opponent is deciding on their opening hand" while their hand stays in the deck. Mock: https://claude.ai/artifact/JjrxgjLY38htjd8s14ya94.
+- **First or second** stays in the pregame overlay and is out of scope.
 
 ## 7. Battle prompts
 
