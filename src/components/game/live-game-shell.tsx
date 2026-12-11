@@ -398,6 +398,7 @@ function GameSessionView({
     battlePreview: game.gameState.battlePreview ?? null,
     effectAvailability: game.gameState.effectAvailability,
     waitingPrompt: game.gameState.waitingPrompt ?? null,
+    pregame: game.gameState.pregame,
     activePrompt,
     activePromptId,
     matchClosed: game.matchClosed,
@@ -530,9 +531,6 @@ function GameSessionView({
           reason: endState.endReason,
         }}
         myIndex={game.myIndex}
-        myHand={game.me?.hand ?? []}
-        mySleeveUrl={game.me?.sleeveUrl ?? null}
-        cardDb={game.cardDb}
         activePrompt={activePrompt}
         onAction={dispatch.onAction}
         onBackToLobbies={navigation.handleBackToLobbies}

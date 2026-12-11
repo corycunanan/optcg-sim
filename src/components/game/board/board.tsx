@@ -10,6 +10,7 @@ import type {
   EffectAvailability,
   GameAction,
   GameEvent,
+  GameState,
   PlayerState,
   PromptOptions,
   TurnState,
@@ -51,6 +52,8 @@ export interface BoardState {
   /** The waiting player's view of the opponent's prompt (§10, OPT-1076). */
   waitingPrompt?: WaitingPromptView | null;
   interactionMode?: InteractionMode;
+  /** Pregame state: the mulligan plays on the board (2026-12-11). */
+  pregame?: GameState["pregame"];
 }
 
 export interface BoardDispatch {

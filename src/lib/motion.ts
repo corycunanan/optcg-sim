@@ -582,19 +582,19 @@ const boardBase = {
       gapMs: 150,
     },
   },
-  /** Opening-hand redraw in the Mulligan modal (OPT-1060), per the Card
-   *  Motion Lab "Mulligan" scene: the hand flips face-down left to right
-   *  `flipStaggerMs` apart (the shared `flip`), flies into the deck
-   *  `returnStaggerMs` apart (the shared travel arc), the deck riffles
-   *  (`pile.riffle`, OPT-1055), then the top card flips and five cards are dealt face-up
-   *  `dealStaggerMs` apart. The modal holds `holdMs` on the new hand before
-   *  it moves on, and gives up waiting for the server's new hand after
-   *  `newHandTimeoutMs`. */
+  /** Opening hand in the board-center fan (2026-12-11 redesign, after
+   *  OPT-1060). The hand flies off the deck into the fan `fanStaggerMs`
+   *  apart, flipping face-up in flight (the multi-card prompt rule). On a
+   *  mulligan the fan flies back into the deck `returnStaggerMs` apart,
+   *  flipping face-down in flight, the deck riffles (`pile.riffle`,
+   *  OPT-1055), and the new hand flies into the fan. The new hand holds
+   *  `holdMs` before it goes to the hand on its own; the fan gives up
+   *  waiting for the server's new hand after `newHandTimeoutMs`. */
   mulligan: {
-    flipStaggerMs: 40,
+    fanStaggerMs: 45,
     returnStaggerMs: 50,
-    dealStaggerMs: 90,
-    holdMs: 600,
+    toHandStaggerMs: 45,
+    holdMs: 1000,
     newHandTimeoutMs: 4000,
   },
 } as const;

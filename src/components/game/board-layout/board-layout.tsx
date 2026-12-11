@@ -7,9 +7,11 @@ import type {
   BattlePreview,
   BoardEffectSummary,
   CardDb,
+  CardInstance,
   EffectAvailability,
   GameAction,
   GameEvent,
+  GameState,
   PlayerState,
   PromptOptions,
   TurnState,
@@ -107,6 +109,10 @@ import {
 } from "@/lib/game/target-selection";
 import { useHiddenZonePick } from "./use-hidden-zone-pick";
 import { HiddenZonePickFan } from "./hidden-zone-pick-fan";
+import { MulliganFan } from "./mulligan-fan";
+import { useMulliganFan } from "./use-mulligan-fan";
+import { MulliganModal } from "../effect-modal/mulligan-modal";
+import { mulliganViewOf } from "@/lib/game/mulligan-motion";
 import { HiddenZonePickGrid } from "./hidden-zone-pick-grid";
 import { boardZonePrefix } from "./board-geometry";
 import { BattleStepModal } from "../effect-modal/battle-step-modal";
@@ -182,6 +188,9 @@ export interface BoardLayoutProps {
   /** The waiting player's view of the opponent's prompt, as the worker sent
    * it (Prompt Spec §10, OPT-1076). Absent for the responding player. */
   waitingPrompt?: WaitingPromptView | null;
+  /** Pregame state. During MULLIGAN_DECISIONS the opening hand shows in the
+   *  board-center fan (2026-12-11 mulligan redesign). */
+  pregame?: GameState["pregame"];
   /** Suppresses board-driven user input. Default `"full"` (production game).
    *  `"spectator"` is fully read-only. `"responseOnly"` is sandbox-only and
    *  leaves prompt responses usable while suppressing ordinary board input. */
@@ -219,6 +228,7 @@ export function BoardLayout(props: BoardLayoutProps) {
 }
 
 const noopEffect = () => {};
+const EMPTY_HAND: CardInstance[] = [];
 const noopPin = () => {};
 
 function BoardLayoutInner({
@@ -241,6 +251,7 @@ function BoardLayoutInner({
   acceptedUpdate = null,
   promptRespondingPlayer = null,
   waitingPrompt = null,
+  pregame = null,
   onAction,
   onLeave,
   matchClosed,
@@ -312,6 +323,17 @@ function BoardLayoutInner({
     onAction: dispatchBoardAction,
   });
   const boardPrompt = modalRouting.prompt;
+  // The opening hand: the fan in the board center, Keep or Mulligan in the
+  // top-center modal (2026-12-11). The answer goes straight to the server:
+  // a shuffle playing on the board must not swallow it.
+  const mulliganFan = useMulliganFan({
+    view: interactiveBoardOverlaysEnabled
+      ? mulliganViewOf({ pregame, activePrompt, myIndex })
+      : null,
+    hand: composition.bottomOwner === "me" ? (bottomPlayer?.hand ?? EMPTY_HAND) : EMPTY_HAND,
+    promptId: activePromptId,
+    onAction,
+  });
   // OPT-1093: picks from a hidden zone (deck, Life, trash, the opponent's
   // face-down hand) open in the board center, with the modal holding the
   // copy and buttons (Prompt Spec §6.2).
@@ -578,6 +600,7 @@ function BoardLayoutInner({
   const waitingView =
     interactiveBoardOverlaysEnabled &&
     !effectModalPrompt &&
+    !mulliganFan.modal &&
     !battleStep &&
     waitingPrompt &&
     waitingPrompt.respondingPlayer !== myIndex
@@ -588,13 +611,20 @@ function BoardLayoutInner({
     null
   );
   const waitingHidden = waitingKey !== null && hiddenWaitingKey === waitingKey;
-  const effectModalOpen = !!effectModalPrompt || !!waitingView;
+  const mulliganModal = !effectModalPrompt ? mulliganFan.modal : null;
+  const effectModalOpen =
+    !!effectModalPrompt || !!waitingView || !!mulliganModal;
   // One key per prompt (OPT-1127): a new key replays the modal's enter.
+  // Keep and the redraw share one key, so the modal stays put between them.
   const effectModalKey = effectModalPrompt
     ? `prompt:${activePromptId ?? effectModalPrompt.promptType}`
-    : waitingView
-      ? `waiting:${waitingKey ?? "view"}`
-      : null;
+    : mulliganModal
+      ? mulliganModal === "waiting"
+        ? "mulligan:waiting"
+        : "mulligan"
+      : waitingView
+        ? `waiting:${waitingKey ?? "view"}`
+        : null;
   const battleModalKey =
     !effectModalPrompt && battleStep
       ? `battle:${battleStepKey ?? battleStep.kind}`
@@ -1007,7 +1037,11 @@ function BoardLayoutInner({
   const opponentLifeDamagePulseNonce = lifeDamagePulseNonces.get(topPlayerIndex);
   const playerLifeScriedPulseNonce = lifeScriedPulses.get(bottomPlayerIndex);
   const opponentLifeScriedPulseNonce = lifeScriedPulses.get(topPlayerIndex);
-  const playerDeckShuffleNonce = deckShuffledPulses.get(bottomPlayerIndex);
+  // While the opening hand is out, the fan owns the deck's riffle: the
+  // server's shuffle arrives while the cards are still flying back.
+  const playerDeckShuffleNonce = mulliganFan.ownsDeck
+    ? mulliganFan.shuffleNonce
+    : deckShuffledPulses.get(bottomPlayerIndex);
   const opponentDeckShuffleNonce = deckShuffledPulses.get(topPlayerIndex);
 
   // While a DON token is flying onto a target card, the displayed count is
@@ -1252,6 +1286,19 @@ function BoardLayoutInner({
               hidden={modalRouting.isPromptHidden}
             />
           )}
+          {mulliganFan.fanOpen && (
+            <MulliganFan
+              cards={mulliganFan.cards}
+              stage={mulliganFan.stage}
+              cardDb={cardDb}
+              top={midTop + MID_ZONE_H / 2}
+              sleeveUrl={bottomPlayer?.sleeveUrl}
+              deckZoneKey={boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "deck")}
+              handZoneKey={boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "hand")}
+              reducedMotion={!!reducedMotion}
+              onMoveDone={mulliganFan.onMoveDone}
+            />
+          )}
           {centerPick?.pick.layout === "fan" && (
             <HiddenZonePickFan
               key={centerPick.promptKey}
@@ -1370,7 +1417,8 @@ function BoardLayoutInner({
       </div>
 
       <AnimatePresence>
-        {centerPick && !modalRouting.isPromptHidden && (
+        {((centerPick && !modalRouting.isPromptHidden) ||
+          mulliganFan.scrim) && (
           // The whole page dims behind the cards being picked from, fading
           // in with the modal and the deal (OPT-1128). It sits at the root,
           // not inside the zoomed board box, so it covers the page edge to
@@ -1395,7 +1443,11 @@ function BoardLayoutInner({
           // Above the pick scrim, so hand cards (and a selected card rising
           // out of the hand) stay bright.
           centerPick && "z-20",
+          // The opening hand is in the fan, or still in the deck.
+          mulliganFan.handHidden && "invisible",
         )}
+        data-testid="player-hand-strip"
+        data-hidden={mulliganFan.handHidden ? "true" : undefined}
         style={{ top: playerHandTop }}
       >
         <div
@@ -1533,6 +1585,14 @@ function BoardLayoutInner({
                           ? modalRouting.showPrompt
                           : modalRouting.hidePrompt
                       }
+                    />
+                  ) : mulliganModal ? (
+                    <MulliganModal
+                      mode={mulliganModal}
+                      cardDb={cardDb}
+                      canAnswer={mulliganFan.canAnswer}
+                      onConfirm={mulliganFan.confirm}
+                      onMulligan={mulliganFan.mulligan}
                     />
                   ) : waitingView ? (
                     <WaitingEffectModal

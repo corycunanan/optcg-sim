@@ -68,6 +68,10 @@ import {
 } from "./prompts/player-choice-options";
 import { activateEffectRowScenario } from "./prompts/activate-effect-row";
 import {
+  mulliganFirstScenario,
+  mulliganSecondScenario,
+} from "./prompts/mulligan";
+import {
   selectTargetScenario,
   selectTargetTotalScenario,
 } from "./prompts/select-target";
@@ -138,6 +142,8 @@ export const scenarios: Scenario[] = [
   playerChoiceTopBottomScenario,
   playerChoiceNumberScenario,
   playerChoiceChooseOneScenario,
+  mulliganFirstScenario,
+  mulliganSecondScenario,
   playerChoiceChooseCostScenario,
   activateEffectRowScenario,
   donIdentityFixedScenario,

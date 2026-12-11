@@ -10,9 +10,8 @@
  *     · For the priority decider, surfaces FirstOrSecondChoice on top.
  *     · Other player sees a waiting state.
  *
- *   - MulliganModal (MULLIGAN_DECISIONS)
- *     · Shows the responding player's opening hand with Keep / Redraw buttons.
- *     · Other player sees a waiting state.
+ *   - MULLIGAN_DECISIONS renders nothing here: the board shows the opening
+ *     hand in its center fan (`MulliganFan`, 2026-12-11).
  *
  * Server-side phases (HAND_DEAL, LIFE_PLACEMENT, START_OF_GAME_FX) usually
  * drain in one tick on the worker. If a client briefly sees them (e.g. a slow
@@ -21,45 +20,26 @@
  * overlay yields until that prompt is resolved.
  */
 
-import type { CardDb, GameAction, GameState, PromptOptions } from "@shared/game-types";
-import type { MulliganRedrawPlayback } from "@/hooks/use-mulligan-redraw";
+import type { GameAction, GameState, PromptOptions } from "@shared/game-types";
 import { PriorityRollDisplay } from "./priority-roll-display";
 import { FirstOrSecondChoice } from "./first-or-second-modal";
-import { MulliganModal } from "./mulligan-modal";
 
 interface PregameOverlayProps {
-  /** Null only while a redraw animation outlives the pregame (the viewer
-   *  was the last to decide and the game has started). */
-  pregame: GameState["pregame"];
+  pregame: NonNullable<GameState["pregame"]>;
   myIndex: 0 | 1 | null;
-  myHand: GameState["players"][0]["hand"];
-  mySleeveUrl?: string | null;
-  cardDb: CardDb;
   activePrompt: PromptOptions | null;
-  promptRespondingPlayer: 0 | 1 | null;
   onAction: (action: GameAction) => void;
-  /** OPT-1060 redraw animation; see `useMulliganRedraw`. */
-  mulliganPlayback?: MulliganRedrawPlayback | null;
-  onMulliganRedraw?: () => void;
-  onMulliganPlaybackDone?: () => void;
 }
 
 export function PregameOverlay({
   pregame,
   myIndex,
-  myHand,
-  mySleeveUrl,
-  cardDb,
   activePrompt,
-  promptRespondingPlayer,
   onAction,
-  mulliganPlayback = null,
-  onMulliganRedraw,
-  onMulliganPlaybackDone,
 }: PregameOverlayProps) {
-  const phase = pregame?.phase ?? null;
+  const phase = pregame.phase;
 
-  if (pregame && (phase === "PRIORITY_ROLLING" || phase === "PRIORITY_CHOICE")) {
+  if ((phase === "PRIORITY_ROLLING" || phase === "PRIORITY_CHOICE")) {
     return (
       <PriorityRollDisplay
         rolls={pregame.priorityRolls}
@@ -77,27 +57,9 @@ export function PregameOverlay({
     );
   }
 
-  // A redraw animation keeps the Mulligan modal up (same element, so its
-  // stage keeps running) until the new hand has been dealt (OPT-1060).
-  if (phase === "MULLIGAN_DECISIONS" || mulliganPlayback) {
-    const isMyTurn =
-      activePrompt?.promptType === "PLAYER_CHOICE"
-      && activePrompt.effectDescription === "PREGAME_MULLIGAN"
-      && myIndex !== null
-      && promptRespondingPlayer === myIndex;
-    return (
-      <MulliganModal
-        isResponder={isMyTurn}
-        myHand={myHand}
-        cardDb={cardDb}
-        sleeveUrl={mySleeveUrl}
-        onAction={onAction}
-        onRedraw={onMulliganRedraw}
-        playback={mulliganPlayback}
-        onPlaybackDone={onMulliganPlaybackDone}
-      />
-    );
-  }
+  // The mulligan plays on the board: the opening hand in the board-center
+  // fan, Keep or Mulligan in the top-center modal (2026-12-11).
+  if (phase === "MULLIGAN_DECISIONS") return null;
 
   if (phase === "START_OF_GAME_FX" && activePrompt) return null;
 

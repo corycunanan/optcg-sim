@@ -107,4 +107,13 @@ export interface Scenario {
   promptRespondingPlayer?: 0 | 1 | null;
   /** The worker's waiting view for the non-responding player (§10). */
   waitingPrompt?: WaitingPromptView | null;
+  /** Plays the pregame mulligan around the scenario's prompt (2026-12-11):
+   *  the runner sets `pregame` to MULLIGAN_DECISIONS, records each answer,
+   *  swaps in `redrawHand` on a Mulligan, and starts the game once both
+   *  players have decided. */
+  mulligan?: {
+    /** True when the viewer decides first; false = the opponent does. */
+    viewerFirst: boolean;
+    redrawHand: CardInstance[];
+  };
 }

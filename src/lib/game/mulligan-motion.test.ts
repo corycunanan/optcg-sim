@@ -1,92 +1,157 @@
 import { describe, expect, it } from "vitest";
-import { cardFlip, mulliganMotion } from "@/lib/motion";
-import { flightDurationMs } from "./card-motion";
+import type { CardInstance, GameState } from "@shared/game-types";
 import {
-  mulliganPilePoint,
-  mulliganRowWidth,
-  mulliganSlotPoint,
-  planMulliganDeal,
-  planMulliganReturn,
+  isMulliganPrompt,
+  isRedrawnHand,
+  mulliganViewOf,
+  planMulliganMove,
 } from "./mulligan-motion";
 
-const geometry = { cardWidth: 120, gap: 12, pileGap: 48 };
-const FLIP_MS = cardFlip.duration * 1000;
+const MULLIGAN = {
+  promptType: "PLAYER_CHOICE" as const,
+  choices: [
+    { id: "KEEP", label: "Keep" },
+    { id: "REDRAW", label: "Redraw" },
+  ],
+  effectDescription: "PREGAME_MULLIGAN",
+  source: "PREGAME" as const,
+};
 
-describe("mulligan stage geometry", () => {
-  it("lays slots out gap apart and puts the pile right of a full row", () => {
-    expect(mulliganSlotPoint(0, geometry)).toEqual({ x: 0, y: 0 });
-    expect(mulliganSlotPoint(4, geometry)).toEqual({ x: 528, y: 0 });
-    expect(mulliganRowWidth(5, geometry)).toBe(648);
-    expect(mulliganRowWidth(0, geometry)).toBe(0);
-    expect(mulliganPilePoint(geometry)).toEqual({ x: 696, y: 0 });
+function pregame(
+  phase: NonNullable<GameState["pregame"]>["phase"],
+  mulliganDecisions: [boolean | null, boolean | null] = [null, null]
+): GameState["pregame"] {
+  return {
+    phase,
+    priorityRolls: null,
+    priorityDeciderIndex: null,
+    firstPlayerIndex: 0,
+    mulliganDecisions,
+    startOfGameEffectsResolved: [false, false],
+  };
+}
+
+function card(instanceId: string): CardInstance {
+  return {
+    instanceId,
+    cardId: "OP01-001",
+    zone: "HAND",
+    state: "ACTIVE",
+    attachedDon: [],
+    turnPlayed: null,
+    controller: 0,
+    owner: 0,
+  };
+}
+
+describe("mulliganViewOf", () => {
+  it("asks the player who holds the mulligan prompt", () => {
+    expect(
+      mulliganViewOf({
+        pregame: pregame("MULLIGAN_DECISIONS"),
+        activePrompt: MULLIGAN,
+        myIndex: 0,
+      })
+    ).toEqual({ kind: "decide" });
+  });
+
+  it("shows the waiting view, noting whether the viewer still has to decide", () => {
+    expect(
+      mulliganViewOf({
+        pregame: pregame("MULLIGAN_DECISIONS", [null, null]),
+        activePrompt: null,
+        myIndex: 1,
+      })
+    ).toEqual({ kind: "waiting", viewerDecided: false });
+    expect(
+      mulliganViewOf({
+        pregame: pregame("MULLIGAN_DECISIONS", [true, null]),
+        activePrompt: null,
+        myIndex: 0,
+      })
+    ).toEqual({ kind: "waiting", viewerDecided: true });
+  });
+
+  it("is null outside the mulligan phase and for spectators", () => {
+    expect(
+      mulliganViewOf({
+        pregame: pregame("PRIORITY_CHOICE"),
+        activePrompt: null,
+        myIndex: 0,
+      })
+    ).toBeNull();
+    expect(
+      mulliganViewOf({ pregame: null, activePrompt: null, myIndex: 0 })
+    ).toBeNull();
+    expect(
+      mulliganViewOf({
+        pregame: pregame("MULLIGAN_DECISIONS"),
+        activePrompt: MULLIGAN,
+        myIndex: null,
+      })
+    ).toBeNull();
+  });
+
+  it("recognises only the pregame mulligan prompt", () => {
+    expect(isMulliganPrompt(MULLIGAN)).toBe(true);
+    expect(
+      isMulliganPrompt({ ...MULLIGAN, effectDescription: "PREGAME_FIRST_OR_SECOND" })
+    ).toBe(false);
+    expect(isMulliganPrompt({ ...MULLIGAN, source: "EFFECT" })).toBe(false);
   });
 });
 
-describe("planMulliganReturn", () => {
-  const plan = planMulliganReturn(5, geometry);
-
-  it("flips the hand face-down left to right, 40ms apart", () => {
-    expect(plan.cards.map((card) => card.flipAtMs)).toEqual([
-      0, 40, 80, 120, 160,
-    ]);
-    for (const card of plan.cards) {
-      expect(card.initialFaceDown).toBe(false);
-      expect(card.faceDown).toBe(true);
-      expect(card.flipInstant).toBe(false);
-    }
-  });
-
-  it("flies into the pile 50ms apart once every flip has ended", () => {
-    const flipsEnd = 4 * mulliganMotion.flipStaggerMs + FLIP_MS;
-    expect(plan.cards.map((card) => card.departAtMs)).toEqual([
-      flipsEnd,
-      flipsEnd + 50,
-      flipsEnd + 100,
-      flipsEnd + 150,
-      flipsEnd + 200,
-    ]);
-    for (const [index, card] of plan.cards.entries()) {
-      expect(card.from).toEqual(mulliganSlotPoint(index, geometry));
-      expect(card.to).toEqual(mulliganPilePoint(geometry));
-      expect(card.durationMs).toBe(flightDurationMs(696 - index * 132));
-      expect(card.landAtMs).toBe(card.departAtMs + card.durationMs);
-    }
-  });
-
-  it("ends when the last card lands", () => {
-    expect(plan.endsAtMs).toBe(
-      Math.max(...plan.cards.map((card) => card.landAtMs))
-    );
-    expect(planMulliganReturn(0, geometry)).toEqual({ cards: [], endsAtMs: 0 });
+describe("isRedrawnHand", () => {
+  it("is true only for a non-empty hand with no returned instance id", () => {
+    const old = [card("a"), card("b")];
+    expect(isRedrawnHand(old, [card("c"), card("d")])).toBe(true);
+    expect(isRedrawnHand(old, [card("a"), card("d")])).toBe(false);
+    expect(isRedrawnHand(old, [])).toBe(false);
   });
 });
 
-describe("planMulliganDeal", () => {
-  const plan = planMulliganDeal(5, geometry);
+describe("planMulliganMove", () => {
+  const fan = [0, 1, 2].map((i) => ({ x: i * 130, y: 0, rotate: 0, scale: 1 }));
+  const deck = fan.map(() => ({ x: 600, y: 300, rotate: 0, scale: 0.7 }));
 
-  it("flips only the top card; the cards under it swap when it ends", () => {
-    const [top, ...under] = plan.cards;
-    expect(top.initialFaceDown).toBe(true);
-    expect(top.flipAtMs).toBe(0);
-    expect(top.flipInstant).toBe(false);
-    for (const card of under) {
-      expect(card.initialFaceDown).toBe(true);
-      expect(card.flipInstant).toBe(true);
-      expect(card.flipAtMs).toBe(FLIP_MS);
-    }
-    for (const card of plan.cards) expect(card.faceDown).toBe(false);
+  it("staggers the cards left to right and turns each over as it departs", () => {
+    const plan = planMulliganMove({
+      from: deck,
+      to: fan,
+      staggerMs: 45,
+      faceDownFrom: true,
+      faceDownTo: false,
+    });
+    expect(plan.flights.map((f) => f.departAtMs)).toEqual([0, 45, 90]);
+    expect(plan.flights.map((f) => f.flipAtMs)).toEqual([0, 45, 90]);
+    expect(plan.flights.every((f) => f.faceDown === false)).toBe(true);
+    expect(plan.flights.every((f) => f.durationMs > 0)).toBe(true);
+    expect(plan.endsAtMs).toBe(
+      Math.max(...plan.flights.map((f) => f.landAtMs))
+    );
   });
 
-  it("deals face-up to the slots left to right, 90ms apart", () => {
-    expect(plan.cards.map((card) => Math.round(card.departAtMs))).toEqual([
-      260, 350, 440, 530, 620,
-    ]);
-    for (const [index, card] of plan.cards.entries()) {
-      expect(card.from).toEqual(mulliganPilePoint(geometry));
-      expect(card.to).toEqual(mulliganSlotPoint(index, geometry));
-    }
-    expect(plan.endsAtMs).toBe(
-      Math.max(...plan.cards.map((card) => card.landAtMs))
-    );
+  it("keeps the side when it does not change", () => {
+    const plan = planMulliganMove({
+      from: fan,
+      to: deck,
+      staggerMs: 45,
+      faceDownFrom: false,
+      faceDownTo: false,
+    });
+    expect(plan.flights.every((f) => f.flipAtMs === null)).toBe(true);
+  });
+
+  it("moves everything at once under reduced motion", () => {
+    const plan = planMulliganMove({
+      from: fan,
+      to: deck,
+      staggerMs: 50,
+      faceDownFrom: false,
+      faceDownTo: true,
+      reducedMotion: true,
+    });
+    expect(plan.endsAtMs).toBe(0);
+    expect(plan.flights.map((f) => f.flipAtMs)).toEqual([0, 0, 0]);
   });
 });
