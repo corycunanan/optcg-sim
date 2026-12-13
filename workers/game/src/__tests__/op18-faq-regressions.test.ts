@@ -176,6 +176,43 @@ describe("OP-18 FAQ rulings", () => {
     expect(f.state.players[0].hand.length).toBe(oppHand - 1);
   });
 
+  // Rule 8-1-2: "draw 1 card" has no "may", so the [Once Per Turn] draw is
+  // mandatory and resolves with no prompt. It fires once per turn, only for
+  // the Leader controller's own {Alabasta} Characters.
+  it("OP18-001 Karoo draws once per turn, without a prompt, for own Alabasta K.O.s only", () => {
+    const f = fixture();
+    f.data("OP18-001", { type: "Leader", power: 5000, life: 4, color: ["Red", "Blue"] });
+    f.put("OP18-001", 1, "LEADER");
+    f.data("alabasta", { power: 3000, types: ["Alabasta"] });
+    f.data("other", { power: 3000, types: ["Straw Hat Crew"] });
+    f.data("ATTACKER", { power: 9000 });
+    const ko = (targetId: string) => {
+      const attacker = f.put("ATTACKER", 0);
+      f.act({ type: "DECLARE_ATTACK", attackerInstanceId: attacker.instanceId, targetInstanceId: targetId }, 0);
+      for (let guard = 0; guard < 20 && (f.state.turn.battle || f.state.pendingPrompt); guard++) {
+        if (f.state.pendingPrompt) throw new Error(`unexpected prompt ${JSON.stringify(f.state.pendingPrompt.options)}`);
+        f.act({ type: "PASS" }, f.state.turn.battleSubPhase === "ATTACK_STEP" ? 0 : 1);
+      }
+    };
+    const rest = (id: string) => {
+      f.state.players[1].characters.find((c) => c?.instanceId === id)!.state = "RESTED";
+    };
+    const hand = () => f.state.players[1].hand.length;
+    const other = f.put("other", 1);
+    rest(other.instanceId);
+    const start = hand();
+    ko(other.instanceId);
+    expect(hand()).toBe(start);
+    const first = f.put("alabasta", 1);
+    rest(first.instanceId);
+    ko(first.instanceId);
+    expect(hand()).toBe(start + 1);
+    const second = f.put("alabasta", 1);
+    rest(second.instanceId);
+    ko(second.instanceId);
+    expect(hand()).toBe(start + 1);
+  });
+
   it("OP18-099 Kaku adds a CP card from hand face-up to the chosen end of Life", () => {
     const f = fixture();
     f.data("agent-cp", { types: ["CP9"] });
