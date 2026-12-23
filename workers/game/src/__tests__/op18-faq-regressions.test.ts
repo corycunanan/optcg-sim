@@ -207,6 +207,8 @@ describe("OP-18 FAQ rulings", () => {
     rest(first.instanceId);
     ko(first.instanceId);
     expect(hand()).toBe(start + 1);
+    // The log names Karoo as the source of the draw.
+    expect(f.state.eventLog.filter((e) => e.type === "CARD_DRAWN").at(-1)?.payload).toMatchObject({ effectSourceCardId: "OP18-001" });
     const second = f.put("alabasta", 1);
     rest(second.instanceId);
     ko(second.instanceId);

@@ -3775,6 +3775,7 @@ exports[`F1 nested trigger order A -> X -> C (rule 8-6-1 line 862; FAQ qa_op07.m
   {
     "payload": {
       "cardId": "CHAR-BANISH",
+      "effectSourceCardId": "SYN-X-WATCHER",
     },
     "playerIndex": 1,
     "timestamp": 6,
@@ -3846,6 +3847,7 @@ exports[`F1 nested trigger order A -> X -> C (rule 8-6-1 line 862; FAQ qa_op07.m
   {
     "payload": {
       "cardId": "CHAR-BANISH",
+      "effectSourceCardId": "SYN-X-WATCHER",
     },
     "playerIndex": 1,
     "timestamp": 7,
@@ -3917,6 +3919,7 @@ exports[`F1 nested trigger order A -> X -> C (rule 8-6-1 line 862; FAQ qa_op07.m
   {
     "payload": {
       "cardId": "CHAR-BANISH",
+      "effectSourceCardId": "SYN-X-WATCHER",
     },
     "playerIndex": 1,
     "timestamp": 7,
@@ -7649,6 +7652,7 @@ exports[`F2 same-player A, B, then A's C: A -> B -> C (rule 8-6-1-1 line 864; FA
   {
     "payload": {
       "cardId": "CHAR-BANISH",
+      "effectSourceCardId": "SYN-USOPP-LEADER",
     },
     "playerIndex": 1,
     "timestamp": 5,
@@ -7709,6 +7713,7 @@ exports[`F2 same-player A, B, then A's C: A -> B -> C (rule 8-6-1-1 line 864; FA
   {
     "payload": {
       "cardId": "CHAR-BANISH",
+      "effectSourceCardId": "SYN-USOPP-LEADER",
     },
     "playerIndex": 1,
     "timestamp": 5,
@@ -7769,6 +7774,7 @@ exports[`F2 same-player A, B, then A's C: A -> B -> C (rule 8-6-1-1 line 864; FA
   {
     "payload": {
       "cardId": "CHAR-BANISH",
+      "effectSourceCardId": "SYN-USOPP-LEADER",
     },
     "playerIndex": 1,
     "timestamp": 5,

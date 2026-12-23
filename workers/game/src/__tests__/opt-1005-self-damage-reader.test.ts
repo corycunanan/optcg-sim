@@ -8,6 +8,7 @@ import { SessionRepository, convertPersistedGameState } from "../session/persist
 import { toPersistedGameState } from "../session/game-state-schema.js";
 import { resumePromptLifecycle } from "../session/prompt-lifecycle.js";
 import { MemorySessionStorage } from "./fixtures/opt-940-synthetic-states.js";
+import { withoutAssertedDrawSource } from "./draw-source-support.js";
 const corpus = JSON.parse(readFileSync(new URL("./fixtures/opt-1005-self-damage-writer.json", import.meta.url), "utf8")) as {
   window: GameState; completed: GameState; cardDb: Record<string, CardData>;
 };
@@ -40,7 +41,7 @@ describe("OPT-1005 reader-only self-damage parent compatibility", () => {
       expect(end.eventLog.filter(e => e.type === "CARD_REMOVED_FROM_LIFE")).toHaveLength(1);
       expect(end.players[1].trash.filter(c => c.cardId === "OP14-116")).toHaveLength(reveal ? 1 : 0);
       expect(end.players[1].hand).toHaveLength(state.players[1].hand.length + 1);
-      if (reveal) expect(toPersistedGameState(end)).toEqual(writerEnvelope(corpus.completed));
+      if (reveal) expect(withoutAssertedDrawSource(toPersistedGameState(end))).toEqual(writerEnvelope(corpus.completed));
     }
   });
   it.each(["DRAW", "KO", "MILL"])("rejects a %s parent", type => {

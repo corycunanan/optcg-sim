@@ -14,6 +14,7 @@ import { MemorySessionStorage } from "./fixtures/opt-940-synthetic-states.js";
 import manifest from "./fixtures/opt-966-final-writer-corpus.manifest.json";
 import { withoutAssertedEndReasonCode } from "./end-reason-code-support.js";
 import { withoutAssertedDonMoveDetail } from "./don-move-detail-support.js";
+import { withoutAssertedDrawSource } from "./draw-source-support.js";
 
 type Corpus = { writerBase: string; cases: { index: number; stored: Record<string, unknown>; replies: GameAction[];
   }[]; expected: GameState;
@@ -64,7 +65,7 @@ it.each(Object.keys(corpus))("replays committed actual writer live/undo and ever
         const storage = new MemorySessionStorage();
         await new Repository(storage, config).save({ ...loaded, state: actual, undoHistory: [actual] });
         actual = (await new Repository(storage, config).load())!.state;
-        expect(withoutAssertedMotionPayloads(actual)).toEqual(
+        expect(withoutAssertedDrawSource(withoutAssertedMotionPayloads(actual))).toEqual(
             root
               ? expected
               : historicalBattle ? candidateExpected(`final/${name}/${item.index}/pause/${offset}`)
@@ -74,7 +75,7 @@ it.each(Object.keys(corpus))("replays committed actual writer live/undo and ever
         expect(result.responseRejected).toBeFalsy();
         actual = result.state;
       }
-      expect(withoutAssertedDonMoveDetail(withoutAssertedEndReasonCode(actual))).toEqual(
+      expect(withoutAssertedDrawSource(withoutAssertedDonMoveDetail(withoutAssertedEndReasonCode(actual)))).toEqual(
           root
             ? entry.expected
             : historicalBattle ? candidateExpected(`final/${name}/${item.index}/final`)

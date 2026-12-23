@@ -593,6 +593,7 @@ const EventPayloadSchemas = {
     cardId: z.string(),
     cardInstanceId: z.string().optional(),
     source: z.string().optional(),
+    effectSourceCardId: z.string().optional(),
   }),
   CARD_TRASHED: z.strictObject({
     effectSourceCardId: z.string().optional(),
