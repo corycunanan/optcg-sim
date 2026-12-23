@@ -1271,3 +1271,13 @@ A `DISTRIBUTE_DON` with `max_per_target` asks its split in rounds of `SELECT_TAR
 No version bump. The key is written only while a split is pending, and no authored card schema uses `max_per_target` yet (OP18-046 is the first, and OP18 card data is not in the repository). This PR is therefore its own reader-first release: every save written by it is byte-identical to the previous writer's.
 
 **Rollback floor:** none until a card that uses `max_per_target` ships. From then on, the floor is this PR's merge: an earlier build rejects a save paused mid-split by its unknown key (`SessionLoadError`, §5.2).
+
+## Effect draw source on CARD_DRAWN
+
+A draw made by an effect (`executeDraw`) now records the card whose effect made the player draw, so the event log can say "Karoo: you drew a card" for a mandatory draw that resolves without a prompt (OP18-001):
+
+* `effectSourceCardId: string` on the `CARD_DRAWN` payload. Draw Phase draws, search draws and the opening hand leave it absent. The strict reader (`persisted-game-state.ts`) validates it. Redaction keeps it: only the drawn card's identity is hidden from the opponent, and the source card is already public.
+
+No version bump; the reader and the writer ship together. The frozen writer corpora are not re-captured. Their comparisons strip the new key through `withoutAssertedDrawSource` (`src/__tests__/draw-source-support.ts`), which first asserts it is a non-empty string, like `withoutAssertedDonMoveDetail` for OPT-1057.
+
+**Rollback floor:** this change's merge or newer. An earlier build rejects any game whose event log holds an effect draw, by the unknown key (`SessionLoadError`, §5.2).

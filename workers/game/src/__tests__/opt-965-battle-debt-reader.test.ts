@@ -8,6 +8,7 @@ import { convertPersistedGameState, parseStoredSession } from "../session/persis
 import { resumePromptLifecycle } from "../session/prompt-lifecycle.js";
 import { processRemainingTriggers } from "../engine/effect-resolver/resume.js";
 import { continueBattleDamageFrame } from "../engine/battle.js";
+import { withoutAssertedDrawSource } from "./draw-source-support.js";
 
 const cardDb = new Map(Object.entries(fixture.cardDb)) as Map<string, CardData>;
 const services = { drainPregame: (s: GameState) => s, advanceStartOfTurn: (s: GameState) => s };
@@ -33,7 +34,7 @@ for (const location of ["state", "undoHistory[0]"]) {
       // Its frame allocation advances subsequent card IDs by one. Preserve
       // the old reader fixture and pin the entire current result separately;
       // do not normalize either identity sequence.
-      expect(result.state).toEqual(currentWriter.state);
+      expect(withoutAssertedDrawSource(result.state)).toEqual(currentWriter.state);
       expect(result.state.eventLog.filter(event => event.type === "CARD_DRAWN")).toHaveLength(1);
       expect(result.state.eventLog.filter(event => event.type === "END_OF_BATTLE")).toHaveLength(1);
       expect(result.state.pendingPrompt).toBeNull();

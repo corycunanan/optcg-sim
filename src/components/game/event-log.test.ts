@@ -160,3 +160,22 @@ describe("formatEvent line parts (OPT-1087)", () => {
     ]);
   });
 });
+
+describe("formatEvent draw source", () => {
+  const db = { "OP18-001": { name: "Karoo" } } as unknown as CardDb;
+  const drawn = (playerIndex: 0 | 1, effectSourceCardId?: string): GameEvent => ({
+    type: "CARD_DRAWN",
+    playerIndex,
+    timestamp: 1,
+    payload: { cardId: "hidden", ...(effectSourceCardId ? { effectSourceCardId } : {}) },
+  });
+
+  it("names the card whose effect drew", () => {
+    expect(formatEvent(drawn(0, "OP18-001"), db, 0)?.text).toBe("Karoo: you drew a card");
+    expect(formatEvent(drawn(1, "OP18-001"), db, 0)?.text).toBe("Karoo: your opponent drew a card");
+  });
+
+  it("keeps the plain line for a Draw Phase draw", () => {
+    expect(formatEvent(drawn(0), db, 0)?.text).toBe("You drew a card");
+  });
+});

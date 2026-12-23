@@ -14,6 +14,7 @@ import phaseJson from "./fixtures/opt-966-endphase-writer.json";
 import lifeJson from "./fixtures/opt-966-life-writer.json";
 import replacementJson from "./fixtures/opt-966-replacement-writer.json";
 import watcherJson from "./fixtures/opt-966-scheduled-watcher-writer.json";
+import { withoutAssertedDrawSource } from "./draw-source-support.js";
 
 type Corpus = {
   producerCommit: string;
@@ -70,10 +71,10 @@ it.each(cases)("resumes writer $name pause $index through later work in live and
       actual = result.state;
     }
       expected = writerEnvelope(candidateExpected<GameState>(`future/${name}/${index}/final`));
-      expect(withoutAssertedMotionPayloads(actual)).toEqual(orderedEnvelope(expected, actual));
+      expect(withoutAssertedDrawSource(withoutAssertedMotionPayloads(actual))).toEqual(orderedEnvelope(expected, actual));
       expect(actual.pendingPrompt).toBeNull();
     expect(actual.effectStack).toEqual([]);
-    expect(withoutAssertedMotionPayloads(actual.eventLog)).toEqual(expected.eventLog);
+    expect(withoutAssertedDrawSource(withoutAssertedMotionPayloads(actual.eventLog))).toEqual(expected.eventLog);
     expect(actual.players).toEqual(expected.players);
     expect(actual.turn).toEqual(expected.turn);
     expect(actual.executionContext).toEqual(expected.executionContext);

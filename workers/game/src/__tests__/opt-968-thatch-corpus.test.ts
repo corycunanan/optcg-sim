@@ -11,6 +11,7 @@ import { MemorySessionStorage } from "./fixtures/opt-940-synthetic-states.js";
 import { resumePromptLifecycle } from "../session/prompt-lifecycle.js";
 import { toPersistedGameState } from "../session/game-state-schema.js";
 import type { GameAction, GameState } from "../types.js";
+import { withoutAssertedDrawSource } from "./draw-source-support.js";
 
 const options = { nextJsUrl: "https://app.example.test", workerSecret: "secret" };
 const fixturePath = new URL("./fixtures/opt-968-thatch-corpus.json", import.meta.url);
@@ -152,7 +153,7 @@ describe.skipIf(corpus.scenarios.length === 0)("OPT-968 alias-reader actual writ
         const next = new MemorySessionStorage(); await new rt.SessionRepository(next, options).save({ ...loaded, state: result.state });
         loaded = (await new rt.SessionRepository(next, options).load())!;
         const version = branch === "writer" && trashReply !== undefined && i >= trashReply ? 9 : 8;
-        assertStateEnvelope(json(toPersistedGameState(loaded.state)), writerEnvelope(captured.expected[i]), version);
+        assertStateEnvelope(withoutAssertedDrawSource(json(toPersistedGameState(loaded.state))), writerEnvelope(captured.expected[i]), version);
         if (version === 9) {
           if (rollback) {
             const floorResult = floor.resumePromptLifecycle(rollback.state, action, rollback.cardDb, { drainPregame: s => s, advanceStartOfTurn: s => s });

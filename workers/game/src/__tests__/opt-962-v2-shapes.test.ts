@@ -24,6 +24,7 @@ import { buildV2EndPhaseStates } from "./fixtures/opt-962-v2-states.js";
 import currentWriter from "./fixtures/opt-966-end-phase-states.synthetic.json";
 import { loadV2EndPhaseFixture } from "./fixtures/opt-962-v2-fixture.js";
 import { endPhaseRig, fullEndPhaseReply, fullEndPhaseScenario } from "./opt-962-rig.js";
+import { withoutAssertedDrawSource } from "./draw-source-support.js";
 
 function persisted(state: GameState): Record<string, unknown> {
   return JSON.parse(JSON.stringify(toPersistedGameState(state))) as Record<string, unknown>;
@@ -58,7 +59,7 @@ describe("OPT-962 writer shapes match the deployed reader's fixtures", () => {
     // shared historical promotion helper remain mode7 for their other users.
     const historicalExpected = writerEnvelope(candidateExpected<GameState>(`endphase/${name}`));
     expect(historicalExpected.costSemanticsVersion).toBe(7);
-    expect(persisted(state)).toEqual(orderedEnvelope({ ...historicalExpected, costSemanticsVersion: 9 }, state));
+    expect(withoutAssertedDrawSource(persisted(state))).toEqual(orderedEnvelope({ ...historicalExpected, costSemanticsVersion: 9 }, state));
     // The v2 reader input is frozen, not rewritten to hide current scheduling.
     const historical = structuredClone(fixture.cases[name].state);
     expect(() => convertPersistedGameState(historical, "historical v2 state")).not.toThrow();

@@ -332,7 +332,13 @@ export interface GameEventPayloadMap {
   TURN_ENDED: Record<string, never>;
   CARD_PLAYED: { cardId: string; cardInstanceId: string; zone: Zone; source: string; playedRested?: boolean; sourceZone?: Zone };
   CARD_KO: FieldMovementProvenance & { cardInstanceId: string; newCardInstanceId?: string; cardId: string; cause: string; causingController?: 0 | 1; causeCardInstanceId?: string; preKO_donCount: number; preKO_basePower?: number; preKO_keywords?: string[]; preKO_negated?: true; cardType?: "STAGE" };
-  CARD_DRAWN: { cardId: string; cardInstanceId?: string; source?: string };
+  CARD_DRAWN: {
+    cardId: string;
+    cardInstanceId?: string;
+    source?: string;
+    /** Card whose effect made the player draw; absent for Draw Phase draws. */
+    effectSourceCardId?: string;
+  };
   /** `cards` lists the cards a count-only deck trash (mill) moved, by their
    *  new trash instance ids, top card first. Trashed cards are public (OPT-1059). */
   CARD_TRASHED: FieldMovementProvenance & { effectSourceCardId?: string; effectSourceController?: 0 | 1; cardId?: string; cardInstanceId?: string; newCardInstanceId?: string; count?: number; reason: string; from?: string; cards?: Array<{ instanceId: string; cardId: string }> };

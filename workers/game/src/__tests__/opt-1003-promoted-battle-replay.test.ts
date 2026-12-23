@@ -10,6 +10,7 @@ import type { GameAction, GameState } from "../types.js";
 import manifest from "./fixtures/opt-1003-promoted-battles.manifest.json";
 import { withoutAssertedEndReasonCode } from "./end-reason-code-support.js";
 import { withoutAssertedDonMoveDetail } from "./don-move-detail-support.js";
+import { withoutAssertedDrawSource } from "./draw-source-support.js";
 const bytes = readFileSync(
   new URL(
     "./fixtures/opt-1003-promoted-battles.synthetic.json.gz",
@@ -141,14 +142,14 @@ for (const trace of corpus.traces)
             undoHistory: [resumed.state],
           });
           loaded = await repo.save({ ...loaded, undoHistory: [loaded.state] });
-          expect(withoutAssertedDonMoveDetail(withoutAssertedEndReasonCode(Object.fromEntries(storage.data)))).toEqual(step.stored);
+          expect(withoutAssertedDrawSource(withoutAssertedDonMoveDetail(withoutAssertedEndReasonCode(Object.fromEntries(storage.data))))).toEqual(step.stored);
           expect(loaded.state.pendingPrompt).toEqual(
             stateOf(step.stored).pendingPrompt
           );
           ownerContract(loaded.state);
         }
         loaded = (await repo.load())!;
-        expect(withoutAssertedDonMoveDetail(withoutAssertedEndReasonCode(loaded.state))).toEqual(trace.final);
+        expect(withoutAssertedDrawSource(withoutAssertedDonMoveDetail(withoutAssertedEndReasonCode(loaded.state)))).toEqual(trace.final);
         expect(loaded.state.effectStack).toHaveLength(0);
         expect(loaded.state.pendingPrompt).toBeNull();
         expect(loaded.state.status).toBe(old.expected.status);
@@ -197,7 +198,7 @@ for (const trace of corpus.traces)
               events.findIndex((e) => e.type === "BATTLE_RESOLVED")
             );
         }
-        if (!startsBattle) expect(events).toEqual(old.expected.eventLog); // Legacy EOB stays committed.
+        if (!startsBattle) expect(withoutAssertedDrawSource(events)).toEqual(old.expected.eventLog); // Legacy EOB stays committed.
       });
   });
 it("pins immutable writer source, raw input/output hashes and manifest-derived totals", () => {

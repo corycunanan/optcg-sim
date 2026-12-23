@@ -138,8 +138,16 @@ export function formatEvent(
       }
       return out([`${who} played `, card(event.payload.cardId)]);
     }
-    case "CARD_DRAWN":
+    case "CARD_DRAWN": {
+      // An effect draw names its source card, so a mandatory draw that
+      // resolves without a prompt (OP18-001 Karoo) still says where it came from.
+      const source = event.payload.effectSourceCardId;
+      if (source) {
+        const drawer = event.playerIndex === myIndex ? "you" : "your opponent";
+        return out([card(source), `: ${drawer} drew a card`]);
+      }
       return out([`${who} drew a card`]);
+    }
     case "CARD_KO":
       return out([card(event.payload.cardId), " was K.O.'d"], "text-gb-accent-red");
     case "CARD_TRASHED": {

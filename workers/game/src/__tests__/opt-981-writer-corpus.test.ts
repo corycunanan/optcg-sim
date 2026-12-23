@@ -7,6 +7,7 @@ import { SessionRepository } from "../session/persistence.js";
 import { command } from "./fixtures/opt-981-writer.js";
 import { withoutAssertedEndReasonCode } from "./end-reason-code-support.js";
 import { withoutAssertedDonMoveDetail } from "./don-move-detail-support.js";
+import { withoutAssertedDrawSource } from "./draw-source-support.js";
 const bytes = readFileSync(new URL("./fixtures/opt-981-writer-produced.json.gz", import.meta.url));
 const corpus = JSON.parse(gunzipSync(bytes).toString());
 /** Recorded in docs/game-engine/audits/opt-981/writer/rollout.md. */
@@ -75,7 +76,7 @@ describe("OPT-981 immutable actual writer corpus", () => {
       if (record.replay) {
         const result = command(before.state, before.cardDb, before.undoHistory, record.owner, record.action);
         await repository.save({ ...before, state: result.state, undoHistory: result.history });
-        const replayed = withoutAssertedDonMoveDetail(withoutAssertedEndReasonCode(JSON.parse(JSON.stringify(Object.fromEntries(storage.data)))));
+        const replayed = withoutAssertedDrawSource(withoutAssertedDonMoveDetail(withoutAssertedEndReasonCode(JSON.parse(JSON.stringify(Object.fromEntries(storage.data))))));
         const next = corpus.records[index + 1];
         if (next && isLoneZeroValuePrompt(record.after, next)) {
           // OPT-918: the archived Rayleigh "add up to N DON!!" with an empty

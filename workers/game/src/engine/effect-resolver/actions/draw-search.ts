@@ -11,7 +11,7 @@ import type {
   ResumeContext,
 } from "../../../types.js";
 import type { ActionResult } from "../types.js";
-import { getActionParams } from "../../effect-types.js";
+import { EFFECT_SOURCE_SNAPSHOT_REF, getActionParams } from "../../effect-types.js";
 import {
   effectSourceController,
   getSearchAndPlayPickLimit,
@@ -24,6 +24,7 @@ import { transitionCards } from "../../zone-transition.js";
 import { deckTopLookedEvent } from "../../deck-look-events.js";
 import { deckRandomStream, shuffleWithEngineContext } from "../../execution-context.js";
 import { deckShuffledEvent } from "../../events.js";
+import { effectSourceCard } from "../../effect-source.js";
 
 export function executeDraw(
   state: GameState,
@@ -62,8 +63,19 @@ export function executeDraw(
   const drawn = player.deck.slice(0, drawCount);
   const moved = transitionCards(state, drawn.map((card) => card.instanceId), "HAND");
 
+  // Name the effect's source so the log can say whose effect drew the card.
+  const snapshotRef = resultRefs.get(EFFECT_SOURCE_SNAPSHOT_REF);
+  const source = effectSourceCard(
+    state,
+    sourceCardInstanceId,
+    snapshotRef?.sourceIdentity ?? snapshotRef?.sourceCardSnapshot
+  );
   for (const card of drawn) {
-    events.push({ type: "CARD_DRAWN", playerIndex: drawer, payload: { cardId: card.cardId } });
+    events.push({
+      type: "CARD_DRAWN",
+      playerIndex: drawer,
+      payload: { cardId: card.cardId, ...(source ? { effectSourceCardId: source.cardId } : {}) },
+    });
   }
 
   if (drawCount > 0) {

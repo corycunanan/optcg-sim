@@ -6,6 +6,7 @@ import { SessionRepository } from "../session/persistence.js";
 import { resumePromptLifecycle } from "../session/prompt-lifecycle.js";
 import { MemorySessionStorage } from "./fixtures/opt-940-synthetic-states.js";
 import corpus from "./fixtures/opt-966-counter-prefix-writer.json";
+import { withoutAssertedDrawSource } from "./draw-source-support.js";
 
 const options = { nextJsUrl: "https://app.example.test", workerSecret: "secret" };
 async function loadCase(index: number) {
@@ -36,7 +37,7 @@ it.each(corpus.cases)("replays actual Counter pause $index through every subsequ
       expect(result.responseRejected).toBe(false);
       actual = result.state;
     }
-    expect(actual).toEqual(writerEnvelope(candidateExpected(`event-owner/${index}/final`)));
+    expect(withoutAssertedDrawSource(actual)).toEqual(writerEnvelope(candidateExpected(`event-owner/${index}/final`)));
     expect(actual.effectStack).toEqual([]);
     expect(actual.pendingPrompt).toBeNull();
     for (const type of ["POWER_MODIFIED", "EVENT_ACTIVATED_FROM_HAND", "COUNTER_USED"])
