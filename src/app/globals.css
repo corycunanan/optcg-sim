@@ -126,6 +126,7 @@
   /* Overlay values */
   --overlay-strong-value: oklch(5% 0.004 260 / 0.76);
   --overlay-light-value: oklch(8% 0.004 260 / 0.52);
+  --card-hover-shade-value: rgb(0 0 0 / 0.35);
 
   /* Tier-5 information surface (docs/design/MATERIAL-LANGUAGE.md).
      Flat, opaque, darker than every chrome elevation so tooltips read as a
@@ -264,6 +265,8 @@
   /* Overlays */
   --overlay: var(--overlay-strong-value);
   --overlay-light: var(--overlay-light-value);
+  /* Darkens card art under a tile's hover controls. */
+  --card-hover-shade: var(--card-hover-shade-value);
 
   /* Shadows
      `--shadow-*` is the composed `box-shadow` rectangular chrome consumes.
@@ -613,6 +616,7 @@
   /* Overlays */
   --color-overlay: var(--overlay);
   --color-overlay-light: var(--overlay-light);
+  --color-card-hover-shade: var(--card-hover-shade);
 
   /* TCG Card Colors */
   --color-card-red: var(--card-red);
@@ -867,6 +871,12 @@ body {
    board's neutral chip fill rather than the app's raised navy. */
 [data-card-tooltip] {
   --effect-trait: var(--gb-surface-chip);
+}
+
+/* Radix gives a tooltip's positioning wrapper no class of its own, and it would
+   otherwise take the pointer even when the tooltip inside ignores it. */
+[data-radix-popper-content-wrapper]:has(> [data-pass-through]) {
+  pointer-events: none;
 }
 
 @utility gb-edge-info {

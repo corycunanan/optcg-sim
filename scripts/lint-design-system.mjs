@@ -110,6 +110,8 @@ const INLINE_STYLE_FILE_EXEMPTIONS = new Map(
     "src/components/game/board-layout/board-drag-overlay.tsx": [
       "transformPerspective",
     ],
+    // Only while the tile tilts, so a long grid at rest stays flat (OPT-1141).
+    "src/components/cards/card-tile.tsx": ["transformPerspective"],
     "src/components/game/board-layout/board-layout.tsx": ["zoom"],
     // `clipPath` cuts the live card footprint out of a DON!! token's layer so
     // the token slides beneath the card (OPT-1058): runtime geometry.

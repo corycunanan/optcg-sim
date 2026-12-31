@@ -4,10 +4,9 @@ import React from "react";
 import {
   AnimatePresence,
   motion,
-  useMotionValue,
   useReducedMotion,
-  useSpring,
 } from "motion/react";
+import { usePointerTilt } from "@/hooks/use-pointer-tilt";
 import {
   donBadgeExit,
   donBadgePop,
@@ -28,16 +27,6 @@ import { PerspectiveContainer } from "./perspective-container";
 import { resolveSize } from "./sizes";
 import { stateToMotionConfig } from "./state-presets";
 import type { CardProps } from "./types";
-
-/** Max pointer-tilt deflection in degrees (OPT-275). Cut from 12° to 4° on
- *  2026-11-24: a slight lean toward the cursor, not a swing. Composes with
- *  the outer state rotation. */
-const TILT_MAX_DEG = 4;
-
-/** Spring for the pointer-driven tilt motion values. Gentle enough that a
- *  fast flick reads as a smooth lean, stiff enough that leaving the card
- *  snaps back promptly. */
-const TILT_SPRING = { stiffness: 220, damping: 22, mass: 0.6 } as const;
 
 /**
  * `<Card>` — unified primitive for every game card rendering surface.
@@ -84,18 +73,11 @@ export const Card = React.memo(function Card({
     motionDelay,
   );
 
-  // Pointer-driven 3D tilt (OPT-275). Raw motion values track the pointer
-  // directly; a spring smooths them into the inline `rotateX/rotateY`. The
-  // spring also owns the ease-back-to-zero when the pointer leaves — no
-  // imperative animation needed.
-  //
-  // Tilt composes with the outer state rotation via perspective-preserve-3d,
-  // so a rested card (rotateZ 90°) still leans toward the cursor correctly.
-  const tiltXRaw = useMotionValue(0);
-  const tiltYRaw = useMotionValue(0);
-  const tiltX = useSpring(tiltXRaw, TILT_SPRING);
-  const tiltY = useSpring(tiltYRaw, TILT_SPRING);
+  // Pointer-driven 3D tilt (OPT-275). Tilt composes with the outer state
+  // rotation via perspective-preserve-3d, so a rested card (rotateZ 90°) still
+  // leans toward the cursor correctly.
   const tiltEnabled = !reducedMotion && motionConfig.whileHover !== undefined;
+  const tilt = usePointerTilt(tiltEnabled);
   const interactionRef = React.useRef<HTMLDivElement>(null);
   const clickable = !!onClick || !!interaction?.clickable;
 
@@ -107,27 +89,6 @@ export const Card = React.memo(function Card({
     },
     [onClick],
   );
-
-  const handlePointerMove = React.useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!tiltEnabled || !interactionRef.current) return;
-      const rect = interactionRef.current.getBoundingClientRect();
-      const dx = (e.clientX - rect.left) / rect.width - 0.5; // -0.5..0.5
-      const dy = (e.clientY - rect.top) / rect.height - 0.5;
-      // dy<0 (pointer above center) → rotateX<0 → top of card leans toward
-      // the viewer. dx>0 (pointer right) → rotateY<0 → right edge toward
-      // viewer. In CSS left-handed 3D space, negative angles on these axes
-      // produce the "follow-pointer" Balatro tilt.
-      tiltXRaw.set(dy * 2 * TILT_MAX_DEG);
-      tiltYRaw.set(-dx * 2 * TILT_MAX_DEG);
-    },
-    [tiltEnabled, tiltXRaw, tiltYRaw],
-  );
-
-  const handlePointerLeave = React.useCallback(() => {
-    tiltXRaw.set(0);
-    tiltYRaw.set(0);
-  }, [tiltXRaw, tiltYRaw]);
 
   // Empty placeholder short-circuits the 3D stack — nothing to flip, no
   // motion needed.
@@ -239,9 +200,11 @@ export const Card = React.memo(function Card({
           transition={{ duration: 0.15, ease: "easeOut" as const }}
           whileHover={motionConfig.whileHover}
           whileTap={motionConfig.whileTap}
-          style={{ rotateX: tiltX, rotateY: tiltY }}
-          onPointerMove={handlePointerMove}
-          onPointerLeave={handlePointerLeave}
+          style={{ rotateX: tilt.rotateX, rotateY: tilt.rotateY }}
+          onPointerMove={(event) =>
+            tilt.follow(event, interactionRef.current)
+          }
+          onPointerLeave={tilt.reset}
         >
           <CardFaces faceDown={!!faceDown} flipFrom={flipFrom}>
             <CardFront

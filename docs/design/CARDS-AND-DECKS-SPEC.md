@@ -312,7 +312,7 @@ Clicking the art opens the card dialog. In the builder it does something else (Â
 
 ### 6.2 Controls
 
-Both are 32 high, padding 0 8, 8px in from the card's edges: white on the darkened art with no fill, and the navbar fill while hovered or open.
+Both are 32 high, padding 0 8, 8px in from the card's edges: white on the darkened art with no fill, and the navbar fill while hovered or open. A soft gradient behind each control darkens the art further, because white text over a printed name plate was unreadable; on touch screens, where the controls always show, only the gradients do **(proposed)**.
 
 - **Art picker,** top left: picture icon and "1/3". Not shown for cards with one art.
 - **Deck button,** bottom, full width: label left, chevron right.
