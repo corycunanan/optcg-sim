@@ -52,6 +52,19 @@ export type LinkOnlyFilters = Partial<
 >;
 
 export const CARD_TYPES = ["Leader", "Character", "Event", "Stage"] as const;
+export type CardTypeName = (typeof CARD_TYPES)[number];
+
+/** Sort fields as the address and GET /api/cards name them, in the order
+ *  "Add sort" offers them. */
+export const SORT_FIELDS = ["id", "cost", "power", "counter", "name"] as const;
+export type SortField = (typeof SORT_FIELDS)[number];
+export interface SortRule {
+  field: SortField;
+  direction: "asc" | "desc";
+}
+
+export const DISPLAYS = ["type", "grid", "list"] as const;
+export type CardsDisplay = (typeof DISPLAYS)[number];
 
 export interface CardsQuery {
   /** Search text, "" when it is missing or too short to run. */
@@ -60,6 +73,9 @@ export interface CardsQuery {
   sets: string[] | null;
   picks: FilterPicks;
   linkOnly: LinkOnlyFilters;
+  /** First rule first. Empty: by set number. */
+  sort: SortRule[];
+  display: CardsDisplay;
   /** The card open in the dialog. */
   card: string | null;
 }
@@ -83,6 +99,21 @@ export function noPicks(): FilterPicks {
     effects: [],
     rarity: [],
   };
+}
+
+/** `cost:desc,name:asc`, or an older link's `sort=cost&order=desc`. Fields the
+ *  Sort menu doesn't have are dropped. */
+function parseSort(sort: string | null, order: string | null): SortRule[] {
+  const rules: SortRule[] = [];
+  for (const rule of splitList(sort)) {
+    const [name, direction = order === "desc" ? "desc" : "asc"] =
+      rule.split(":");
+    const field = SORT_FIELDS.find((known) => known === name);
+    if (!field || rules.some((other) => other.field === field)) continue;
+    if (direction !== "asc" && direction !== "desc") continue;
+    rules.push({ field, direction });
+  }
+  return rules;
 }
 
 /** Why a quick filter can't be used with the picked types; null when it can. */
@@ -141,6 +172,9 @@ export function parseCardsQuery(params: ParamsReader): CardsQuery {
     sets: set ? splitList(set === ALL_CARD_SETS_FILTER ? "" : set) : null,
     picks: dropUnusablePicks(picks),
     linkOnly,
+    sort: parseSort(params.get("sort"), params.get("order")),
+    display:
+      DISPLAYS.find((display) => display === params.get("display")) ?? "grid",
     card: params.get("card") || null,
   };
 }
@@ -215,14 +249,57 @@ export function toSearchParams(
   for (const [filter, value] of Object.entries(query.linkOnly)) {
     params.set(filter, value);
   }
+  if (query.sort.length > 0) {
+    params.set(
+      "sort",
+      query.sort.map(({ field, direction }) => `${field}:${direction}`).join()
+    );
+  }
   return params;
+}
+
+export interface CardsSection {
+  /** null: the only section, with every card. */
+  type: CardTypeName | null;
+  /** What GET /api/cards is asked for its cards. */
+  search: string;
+}
+
+/**
+ * The searches behind what is on screen. By type runs one per card type, so
+ * each section has its own total and its own next cards.
+ */
+export function toSections(
+  query: CardsQuery,
+  latestSet: string
+): CardsSection[] {
+  if (query.display !== "type") {
+    return [
+      { type: null, search: toSearchParams(query, latestSet).toString() },
+    ];
+  }
+  const { type: picked } = query.picks;
+  const sets = effectiveSets(query, latestSet);
+  return CARD_TYPES.filter(
+    (type) => picked.length === 0 || picked.includes(type)
+  ).map((type) => {
+    const picks = { ...query.picks, type: [type] };
+    const params = toSearchParams({ ...query, sets, picks }, latestSet);
+    return { type, search: params.toString() };
+  });
+}
+
+/** Names what is on screen, apart from the open card. */
+export function toViewKey(query: CardsQuery, latestSet: string): string {
+  return toCardsHref({ ...query, card: null }, latestSet);
 }
 
 /** The address of a query. It always names its sets, so it stays the same
  *  view when a newer set comes out. */
 export function toCardsHref(query: CardsQuery, latestSet: string): string {
   const params = toSearchParams(query, latestSet);
+  if (query.display !== "grid") params.set("display", query.display);
   if (query.card) params.set("card", query.card);
-  // Commas read better unescaped, and are safe in a query string.
-  return `/cards?${params.toString().replaceAll("%2C", ",")}`;
+  // Commas and colons read better unescaped, and are safe in a query string.
+  return `/cards?${params.toString().replaceAll("%2C", ",").replaceAll("%3A", ":")}`;
 }

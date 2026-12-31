@@ -13,8 +13,8 @@ import {
 /** Whole rows at 5, 4, 3 and 2 across. */
 export const CARDS_PAGE_SIZE = 60;
 
-/** Searches kept for Back. Each holds a few hundred KB at most. */
-const KEPT_SEARCHES = 8;
+/** Searches kept for Back. By type takes up to four of them at a time. */
+const KEPT_SEARCHES = 24;
 
 export interface CardResults {
   cards: CardSearchResult[];
@@ -29,6 +29,8 @@ export interface CardResultsState {
   loading: boolean;
   failure: LoadFailure | null;
 }
+
+export type CardResultsStates = ReadonlyMap<string, CardResultsState>;
 
 const NOTHING_LOADED: CardResultsState = {
   results: null,
@@ -54,20 +56,20 @@ function append(
 }
 
 export function createCardResultsStore() {
-  const states = new Map<string, CardResultsState>();
+  let states: CardResultsStates = new Map();
   const scrollTops = new Map<string, number>();
   const listeners = new Set<() => void>();
 
   const set = (search: string, state: CardResultsState) => {
     // Last touched goes last, so the first one is the one to forget.
-    states.delete(search);
-    states.set(search, state);
-    for (const [oldest, { loading }] of states) {
-      if (states.size <= KEPT_SEARCHES) break;
-      if (loading) continue;
-      states.delete(oldest);
-      scrollTops.delete(oldest);
+    const next = new Map(states);
+    next.delete(search);
+    next.set(search, state);
+    for (const [oldest, { loading }] of next) {
+      if (next.size <= KEPT_SEARCHES) break;
+      if (!loading) next.delete(oldest);
     }
+    states = next;
     listeners.forEach((listener) => listener());
   };
 
@@ -79,9 +81,9 @@ export function createCardResultsStore() {
       };
     },
 
-    /** What is known about a search, undefined when it never ran. */
-    get(search: string): CardResultsState | undefined {
-      return states.get(search);
+    /** What is known about each search that ran. A new map on every change. */
+    getAll(): CardResultsStates {
+      return states;
     },
 
     /** Loads the first cards, or the next ones. One request at a time. */
@@ -115,11 +117,12 @@ export function createCardResultsStore() {
       }
     },
 
-    rememberScroll(search: string, scrollTop: number) {
-      scrollTops.set(search, scrollTop);
+    /** `view` is a `toViewKey`. */
+    rememberScroll(view: string, scrollTop: number) {
+      scrollTops.set(view, scrollTop);
     },
-    scrollTopOf(search: string): number {
-      return scrollTops.get(search) ?? 0;
+    scrollTopOf(view: string): number {
+      return scrollTops.get(view) ?? 0;
     },
   };
 }

@@ -21,7 +21,10 @@ const answer = (data: CardSearchResult[], total: number) => ({
 
 let store = createCardResultsStore();
 const idsOf = (search: string) =>
-  store.get(search)?.results?.cards.map(({ id }) => id);
+  store
+    .getAll()
+    .get(search)
+    ?.results?.cards.map(({ id }) => id);
 
 beforeEach(() => {
   store = createCardResultsStore();
@@ -68,7 +71,7 @@ describe("card results", () => {
     await store.load("a");
     await store.load("a");
     expect(apiGetMock).toHaveBeenCalledTimes(3);
-    expect(store.get("a")?.results?.total).toBe(119);
+    expect(store.getAll().get("a")?.results?.total).toBe(119);
   });
 
   it("keeps loaded cards when the next ones fail, and tries again", async () => {
@@ -78,17 +81,19 @@ describe("card results", () => {
       .mockResolvedValueOnce(answer(cards(60, 10), 70));
     await store.load("a");
     await store.load("a");
-    expect(store.get("a")).toMatchObject({ failure: "too-many-requests" });
+    expect(store.getAll().get("a")).toMatchObject({
+      failure: "too-many-requests",
+    });
     expect(idsOf("a")).toHaveLength(60);
     await store.load("a");
-    expect(store.get("a")).toMatchObject({ failure: null });
+    expect(store.getAll().get("a")).toMatchObject({ failure: null });
     expect(idsOf("a")).toHaveLength(70);
   });
 
   it("forgets the oldest searches", async () => {
     apiGetMock.mockResolvedValue(answer(cards(0, 1), 1));
-    for (let i = 0; i < 9; i++) await store.load(`s${i}`);
-    expect(store.get("s0")).toBeUndefined();
-    expect(store.get("s1")).toBeDefined();
+    for (let i = 0; i < 25; i++) await store.load(`s${i}`);
+    expect(store.getAll().get("s0")).toBeUndefined();
+    expect(store.getAll().get("s1")).toBeDefined();
   });
 });

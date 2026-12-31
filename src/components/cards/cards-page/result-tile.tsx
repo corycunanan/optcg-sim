@@ -1,9 +1,9 @@
 "use client";
 
-import { memo, useMemo } from "react";
+import { memo } from "react";
 import { CardTile } from "@/components/cards/card-tile";
-import { toTooltipCard } from "@/lib/cards/tooltip-card";
 import type { CardSearchResult } from "@/lib/validators/cards";
+import { useResultCard } from "./use-result-card";
 
 /** One card in the results grid. */
 export const ResultTile = memo(function ResultTile({
@@ -15,15 +15,17 @@ export const ResultTile = memo(function ResultTile({
   tooltipSide: "left" | "right";
   onOpen: (cardId: string) => void;
 }) {
-  const tooltip = useMemo(() => toTooltipCard(card), [card]);
+  const { imageUrl, tooltip, menuOpen, artMenu } = useResultCard(card);
 
   return (
     <CardTile
       name={card.name}
       cardId={card.id}
-      imageUrl={card.imageUrl}
+      imageUrl={imageUrl}
       tooltip={tooltip}
       tooltipSide={tooltipSide}
+      topControl={artMenu}
+      menuOpen={menuOpen}
       onActivate={() => onOpen(card.id)}
     />
   );

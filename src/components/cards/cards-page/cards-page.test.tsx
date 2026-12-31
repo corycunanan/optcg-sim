@@ -113,7 +113,8 @@ beforeEach(() => {
     const page = params.get("page");
     params.delete("limit");
     if (page === "1") params.delete("page");
-    const found = answers[params.toString().replaceAll("%2C", ",")];
+    const found =
+      answers[params.toString().replaceAll("%2C", ",").replaceAll("%3A", ":")];
     if (!found) throw new Error(`Unexpected ${url}`);
     if (found instanceof Error) throw found;
     return {
@@ -139,7 +140,7 @@ function open(search: string, ids: string[] | null, total = ids?.length ?? 0) {
     <CardsPage
       latestSet="OP-18"
       sets={SETS}
-      initial={ids && { key, results: { cards: ids.map(card), total } }}
+      initial={ids ? { [key]: { cards: ids.map(card), total } } : {}}
     />
   );
 }
@@ -252,5 +253,108 @@ describe("CardsPage", () => {
     act(() => window.history.back());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(window.location.search).toBe("?set=all&q=dialog");
+  });
+
+  it("sorts by several rules, reordered from the keyboard", async () => {
+    const user = userEvent.setup();
+    open("set=all&q=sort", ["G-1"]);
+    const sorted = (rules: string) => {
+      const search = `set=all&q=sort&sort=${rules}`;
+      answers[search] = { ids: ["G-1"] };
+      return () => expect(window.location.search).toBe(`?${search}`);
+    };
+    const one = sorted("id:asc");
+    const two = sorted("id:asc,cost:asc");
+    const swapped = sorted("cost:asc,id:asc");
+    const left = sorted("cost:asc");
+
+    await user.click(screen.getByRole("button", { name: "Sort" }));
+    await user.click(screen.getByRole("button", { name: "Add sort" }));
+    await waitFor(one);
+    await user.click(screen.getByRole("button", { name: "Add sort" }));
+    await waitFor(two);
+
+    act(() => screen.getByRole("button", { name: /^Move Cost/ }).focus());
+    await user.keyboard("{ArrowUp}");
+    await waitFor(swapped);
+    expect(screen.getByText("Cost is now rule 1 of 2")).toBeTruthy();
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(
+      /^Move Cost/
+    );
+
+    await user.click(screen.getByRole("button", { name: "Remove Set number" }));
+    await waitFor(left);
+    await user.click(screen.getByRole("button", { name: "Delete sort" }));
+    await waitFor(() => expect(window.location.search).toBe("?set=all&q=sort"));
+  });
+
+  it("loads By type from the top down, and skips a folded section", async () => {
+    const user = userEvent.setup();
+    const search = (type: string) => `set=all&q=types&type=${type}`;
+    answers[search("Leader")] = { ids: [] };
+    answers[search("Character")] = {
+      ids: Array.from({ length: 60 }, (_, i) => `H-${i}`),
+      total: 90,
+    };
+    answers[search("Event")] = { ids: ["I-1"] };
+    answers[search("Stage")] = { ids: [] };
+    open("set=all&q=types&display=type", null);
+
+    const characters = await screen.findByRole("button", {
+      name: /^Characters ?90/,
+    });
+    expect(screen.queryByRole("button", { name: /^Leaders/ })).toBeNull();
+    await user.click(characters);
+    expect(shown()).toEqual([]);
+    act(() => markers.at(-1)?.());
+    await screen.findByRole("button", { name: /^Events ?1/ });
+    act(() => markers.at(-1)?.());
+    await screen.findByText("That's every card that matches.");
+    expect(shown()).toEqual(["I-1"]);
+
+    await user.click(characters);
+    expect(shown()).toHaveLength(61);
+    expect(screen.queryByText("That's every card that matches.")).toBeNull();
+  });
+
+  it("shows a list row's facts and opens it from anywhere", async () => {
+    const user = userEvent.setup();
+    open("set=all&q=list", ["J-1"]);
+    await user.click(screen.getByRole("radio", { name: "List" }));
+    expect(window.location.search).toBe("?set=all&q=list&display=list");
+    await user.click(screen.getByText("(J-1)"));
+    expect(screen.getByRole("dialog").textContent).toContain("J-1");
+    expect(
+      screen.getByText("Power", { selector: "span" }).parentElement?.textContent
+    ).toBe("Power1000");
+    expect(screen.queryByText("Life")).toBeNull();
+  });
+
+  it("keeps a picked art on the tile and in the list", async () => {
+    const user = userEvent.setup();
+    const twoArts = {
+      ...card("K-1"),
+      artVariants: [{ id: "p1", label: "Parallel", imageUrl: "/K-1_p1.png" }],
+    };
+    window.history.replaceState(null, "", "/cards?set=all&q=arts");
+    const { container } = render(
+      <CardsPage
+        latestSet="OP-18"
+        sets={SETS}
+        initial={{ "set=all&q=arts": { cards: [twoArts], total: 1 } }}
+      />
+    );
+    const art = () =>
+      container.querySelector("[data-tile-art] img")?.getAttribute("src");
+    await user.click(screen.getByRole("button", { name: /^Art 1\/2/ }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Parallel" }));
+    expect(art()).toBe("/K-1_p1.png");
+
+    await user.click(screen.getByRole("radio", { name: "List" }));
+    expect(art()).toBe("/K-1_p1.png");
+    await user.click(screen.getByRole("button", { name: /^Art 2\/2/ }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Original" }));
+    expect(art()).toBe("/K-1.png");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

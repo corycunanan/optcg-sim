@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ListFilter } from "lucide-react";
 import { CardFiltersDialog } from "@/components/cards/card-filters-dialog";
 import { CardSearchBar } from "@/components/cards/card-search-bar";
@@ -13,18 +13,23 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { CardFilterDraft } from "@/lib/cards/browser-params";
 import type { CardsPageData } from "@/lib/cards/cards-page-data";
 import {
   countFilters,
   effectiveSets,
   noPicks,
-  toSearchParams,
+  toSections,
+  toViewKey,
+  type CardsDisplay,
+  type CardTypeName,
 } from "@/lib/cards/cards-query";
 import { CardResultsRegion } from "./card-results";
 import { FilterSidebar } from "./filter-sidebar";
 import { OpenCard } from "./open-card";
 import { QuickFilters } from "./quick-filters";
+import { SortMenu } from "./sort-menu";
 import { useCardFacets } from "./use-card-facets";
 import { useCardResults } from "./use-card-results";
 import { useCardsQuery } from "./use-cards-query";
@@ -33,27 +38,46 @@ import { useResultsScroll } from "./use-results-scroll";
 
 const CLEARED = { picks: noPicks(), linkOnly: {} };
 
+const DISPLAY_OPTIONS: { value: CardsDisplay; label: string }[] = [
+  { value: "type", label: "By type" },
+  { value: "grid", label: "Grid" },
+  { value: "list", label: "List" },
+];
+
 /** The Cards page (docs/design/CARDS-AND-DECKS-SPEC.md §5). */
 export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
   const pageRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const openedHere = useRef(false);
 
-  const { query, changeQuery, newSearchRef } = useCardsQuery(latestSet);
+  const { query, changeQuery, newViewRef } = useCardsQuery(latestSet);
   const facets = useCardFacets();
+  const [folded, setFolded] = useState<ReadonlySet<CardTypeName>>(new Set());
+  const sections = useMemo(
+    () => toSections(query, latestSet),
+    [query, latestSet]
+  );
   const view = useCardResults(
-    toSearchParams(query, latestSet).toString(),
+    toViewKey(query, latestSet),
+    sections,
+    folded,
     initial
   );
   const columns = useColumnCount(pageRef);
   const rememberScroll = useResultsScroll(
     scrollRef,
-    view.shown?.search,
-    newSearchRef
+    view.shown?.view,
+    newViewRef
   );
 
   const pickedSets = effectiveSets(query, latestSet);
   const filterCount = countFilters(query);
+
+  const foldSection = (type: CardTypeName) => {
+    const next = new Set(folded);
+    if (!next.delete(type)) next.add(type);
+    setFolded(next);
+  };
 
   const openCard = useCallback(
     (card: string) => {
@@ -73,6 +97,10 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
     else changeQuery({ card: null }, { replace: true });
     openedHere.current = false;
   };
+
+  const cardsInOrder = (view.shown?.sections ?? []).flatMap(
+    ({ type, results }) => (type && folded.has(type) ? [] : results.cards)
+  );
 
   const sidebar = (
     <FilterSidebar
@@ -148,6 +176,20 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
                     {sidebar}
                   </SheetContent>
                 </Sheet>
+                <SortMenu
+                  rules={query.sort}
+                  onChange={(sort) => changeQuery({ sort })}
+                />
+                <span
+                  aria-hidden
+                  className="bg-border hidden h-6 w-px @min-[1024px]/cards:block"
+                />
+                <SegmentedControl
+                  aria-label="Display"
+                  value={query.display}
+                  onValueChange={(display) => changeQuery({ display })}
+                  options={DISPLAY_OPTIONS}
+                />
               </div>
               <QuickFilters
                 picks={query.picks}
@@ -167,7 +209,8 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
               query={query}
               hasSets={pickedSets.length > 0}
               columns={columns}
-              scrollRef={scrollRef}
+              folded={folded}
+              onFold={foldSection}
               onOpen={openCard}
               onClearSearch={() => changeQuery({ q: "" })}
               onClearFilters={() => changeQuery(CLEARED)}
@@ -179,7 +222,8 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
       {query.card && (
         <OpenCard
           cardId={query.card}
-          results={view.shown?.results}
+          cards={cardsInOrder}
+          hasMore={view.next !== null}
           onLoadMore={view.loadMore}
           onNavigate={showCard}
           onClose={closeCard}

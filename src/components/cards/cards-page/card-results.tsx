@@ -1,28 +1,26 @@
 "use client";
 
-import type { RefObject } from "react";
+import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { CardTileSkeleton } from "@/components/cards/card-tile-skeleton";
-import { hasMoreCards } from "@/lib/cards/card-results";
-import type { CardsQuery } from "@/lib/cards/cards-query";
+import { useLoadMore } from "@/hooks/use-load-more";
+import type { CardsQuery, CardTypeName } from "@/lib/cards/cards-query";
 import { cn } from "@/lib/utils";
 import { CARD_GRID_CLASS } from "./card-grid-class";
+import { BlankRow, CARD_LIST_CLASS, ResultRow } from "./result-row";
 import { ResultTile } from "./result-tile";
 import { LoadFailed, LoadMoreFailed, NoMatch } from "./results-messages";
-import type { CardResultsView } from "./use-card-results";
-import { useLoadMore } from "./use-load-more";
-
-function BlankCards({ count }: { count: number }) {
-  return Array.from({ length: count }, (_, i) => <CardTileSkeleton key={i} />);
-}
+import type { CardResultsView, ShownSection } from "./use-card-results";
 
 /** The cards, and everything that can be said in their place
- *  (docs/design/CARDS-AND-DECKS-SPEC.md §5.5 and §5.8). */
+ *  (docs/design/CARDS-AND-DECKS-SPEC.md §5.5 to §5.8). */
 export function CardResultsRegion({
   view,
   query,
   hasSets,
   columns,
-  scrollRef,
+  folded,
+  onFold,
   onOpen,
   onClearSearch,
   onClearFilters,
@@ -32,14 +30,22 @@ export function CardResultsRegion({
   query: CardsQuery;
   hasSets: boolean;
   columns: number;
-  scrollRef: RefObject<HTMLElement | null>;
+  folded: ReadonlySet<CardTypeName>;
+  onFold: (type: CardTypeName) => void;
   onOpen: (cardId: string) => void;
   onClearSearch: () => void;
   onClearFilters: () => void;
   onAllSets: () => void;
 }) {
-  const { shown, pending, failure, moreFailure, loadMore } = view;
-  const markerRef = useLoadMore(scrollRef, shown?.results, loadMore);
+  const { shown, pending, failure, moreFailure, next, loadMore } = view;
+  const markerRef = useLoadMore({
+    onLoadMore: loadMore,
+    loaded: (shown?.sections ?? []).reduce(
+      (sum, { results }) => sum + results.cards.length,
+      0
+    ),
+  });
+  const list = query.display === "list";
 
   if (failure) return <LoadFailed failure={failure} onRetry={loadMore} />;
   if (!shown) {
@@ -48,15 +54,21 @@ export function CardResultsRegion({
         role="status"
         aria-busy
         aria-label="Loading cards"
-        className={CARD_GRID_CLASS}
+        className={list ? CARD_LIST_CLASS : CARD_GRID_CLASS}
       >
-        <BlankCards count={10} />
+        <Blanks count={list ? 6 : 10} list={list} />
       </div>
     );
   }
 
-  const { cards, total } = shown.results;
-  const more = hasMoreCards(shown.results);
+  const { sections } = shown;
+  const waiting = next !== null && !moreFailure;
+  // A section without cards adds nothing to look past, so the search after it
+  // gets a marker of its own.
+  const marker = waiting && !pending && (
+    <div key={next.search} ref={markerRef} />
+  );
+  const nextIsShown = sections.some(({ type }) => type === next?.type);
 
   return (
     <div
@@ -68,9 +80,9 @@ export function CardResultsRegion({
       )}
     >
       <p role="status" className="sr-only">
-        {!pending && `${total} ${total === 1 ? "card" : "cards"}`}
+        {!pending && describeTotals(sections)}
       </p>
-      {cards.length === 0 && !pending && (
+      {sections.length === 0 && !pending && (
         <NoMatch
           query={query}
           hasSets={hasSets}
@@ -79,28 +91,114 @@ export function CardResultsRegion({
           onAllSets={onAllSets}
         />
       )}
-      <div className={CARD_GRID_CLASS}>
-        {cards.map((card, index) => (
-          <ResultTile
-            key={card.id}
-            card={card}
-            tooltipSide={index % columns >= columns - 2 ? "left" : "right"}
-            onOpen={onOpen}
-          />
-        ))}
-        {more && !moreFailure && (
-          <BlankCards count={columns - (cards.length % columns)} />
-        )}
+      <div className="flex flex-col gap-6">
+        {sections.map(({ type, results: { cards, total } }) => {
+          const isNext = next?.type === type;
+          const blanks = !waiting || !isNext ? 0 : list ? 1 : columns;
+          const content = (
+            <>
+              <div className={list ? CARD_LIST_CLASS : CARD_GRID_CLASS}>
+                {cards.map((card, index) =>
+                  list ? (
+                    <ResultRow key={card.id} card={card} onOpen={onOpen} />
+                  ) : (
+                    <ResultTile
+                      key={card.id}
+                      card={card}
+                      tooltipSide={
+                        index % columns >= columns - 2 ? "left" : "right"
+                      }
+                      onOpen={onOpen}
+                    />
+                  )
+                )}
+                <Blanks
+                  count={blanks && blanks - (cards.length % blanks)}
+                  list={list}
+                />
+              </div>
+              {isNext && marker}
+            </>
+          );
+          return type ? (
+            <TypeSection
+              key={type}
+              type={type}
+              total={total}
+              folded={folded.has(type)}
+              onFold={onFold}
+            >
+              {content}
+            </TypeSection>
+          ) : (
+            <div key="all">{content}</div>
+          );
+        })}
       </div>
-      {more && !moreFailure && !pending && <div ref={markerRef} />}
+      {!nextIsShown && marker}
       {moreFailure && (
         <LoadMoreFailed failure={moreFailure} onRetry={loadMore} />
       )}
-      {!more && cards.length > 0 && (
+      {!next && sections.length > 0 && (
         <p className="text-content-tertiary pt-8 text-center text-sm">
           That&apos;s every card that matches.
         </p>
       )}
     </div>
+  );
+}
+
+function describeTotals(sections: readonly ShownSection[]) {
+  return sections
+    .map(({ type, results: { total } }) =>
+      type ? `${type}s: ${total}` : `${total} ${total === 1 ? "card" : "cards"}`
+    )
+    .join(", ");
+}
+
+function Blanks({ count, list }: { count: number; list: boolean }) {
+  return Array.from({ length: count }, (_, i) =>
+    list ? <BlankRow key={i} /> : <CardTileSkeleton key={i} />
+  );
+}
+
+/** One card type under a heading that folds it away. */
+function TypeSection({
+  type,
+  total,
+  folded,
+  onFold,
+  children,
+}: {
+  type: CardTypeName;
+  total: number;
+  folded: boolean;
+  onFold: (type: CardTypeName) => void;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={`${type}s`}>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={!folded}
+          onClick={() => onFold(type)}
+          className="focus-visible:outline-border-focus flex h-8 cursor-pointer items-center gap-2 rounded-md pr-2 focus-visible:outline-2 @min-[1024px]/cards:scroll-mt-56"
+        >
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              "text-content-secondary size-4 transition-transform",
+              !folded && "rotate-90"
+            )}
+          />
+          <span className="font-display text-xl">{type}s</span>
+          <span className="text-content-secondary text-sm tabular-nums">
+            {total.toLocaleString("en-US")}
+          </span>
+        </button>
+      </h2>
+      {!folded && <div className="pt-4">{children}</div>}
+    </section>
   );
 }

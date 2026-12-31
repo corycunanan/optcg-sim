@@ -7,6 +7,7 @@ import {
   parseCardsQuery,
   toCardsHref,
   toSearchParams,
+  toSections,
 } from "./cards-query";
 
 const LATEST = "OP-18";
@@ -61,7 +62,7 @@ describe("changing the query", () => {
 
   it("round-trips an address with everything in it", () => {
     const href =
-      "/cards?set=OP-01,OP-02&q=draw&color=Red,Blue&type=Character&cost=0,10&power=0&counter=none,1000&attribute=Slash&traits=Straw+Hat+Crew&effects=draw&rarity=Rare&costMin=2&card=OP01-016";
+      "/cards?set=OP-01,OP-02&q=draw&color=Red,Blue&type=Character&cost=0,10&power=0&counter=none,1000&attribute=Slash&traits=Straw+Hat+Crew&effects=draw&rarity=Rare&costMin=2&sort=cost:desc,name:asc&display=list&card=OP01-016";
     expect(toCardsHref(parse(href.split("?")[1]), LATEST)).toBe(href);
   });
 });
@@ -114,5 +115,38 @@ describe("filterOffReason", () => {
     expect(filterOffReason("attribute", ["Stage"])).toBe(
       "Stages have no attribute"
     );
+  });
+});
+
+describe("sorting", () => {
+  it.each([
+    ["sort=cost:desc,name:asc", "cost:desc,name:asc"],
+    ["sort=cost&order=desc", "cost:desc"],
+    ["sort=power", "power:asc"],
+    ["sort=rarity:asc,cost:up,name:desc,name:asc", "name:desc"],
+    ["sort=rarity", undefined],
+  ])("%s", (search, sort) => {
+    expect(searchOf(`set=all&${search}`).sort).toBe(sort);
+  });
+});
+
+describe("By type", () => {
+  const searches = (search: string) =>
+    toSections(parse(search), LATEST).map(({ search }) => search);
+
+  it("searches each type, on the latest set of a first visit", () => {
+    expect(searches("display=type")).toEqual([
+      "set=OP-18&type=Leader",
+      "set=OP-18&type=Character",
+      "set=OP-18&type=Event",
+      "set=OP-18&type=Stage",
+    ]);
+  });
+
+  it("only searches the picked types", () => {
+    expect(searches("set=all&display=type&type=Stage,Leader&power=0")).toEqual([
+      "set=all&type=Leader&power=0",
+      "set=all&type=Stage&power=0",
+    ]);
   });
 });

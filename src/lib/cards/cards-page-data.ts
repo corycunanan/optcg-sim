@@ -4,7 +4,7 @@ import { CARDS_PAGE_SIZE, type CardResults } from "@/lib/cards/card-results";
 import {
   parseCardsQuery,
   toParamsReader,
-  toSearchParams,
+  toSections,
 } from "@/lib/cards/cards-query";
 import { getLatestBoosterSet } from "@/lib/cards/latest-set";
 import { buildCardOrderBy, resolveCardWhereClause } from "@/lib/cards/search";
@@ -13,9 +13,9 @@ import type { SetOption } from "@/lib/cards/set-options";
 export interface CardsPageData {
   latestSet: string;
   sets: SetOption[];
-  /** The first cards of the address, or null when they couldn't be read: the
-   *  page then asks for them itself, and can say so and try again. */
-  initial: { key: string; results: CardResults } | null;
+  /** The first cards of the address by search. One that couldn't be read is
+   *  missing: the page then asks for it itself, and can say so and try again. */
+  initial: Record<string, CardResults>;
 }
 
 async function loadSets(): Promise<SetOption[]> {
@@ -31,11 +31,9 @@ async function loadSets(): Promise<SetOption[]> {
   }
 }
 
-async function loadFirstCards(
-  search: URLSearchParams
-): Promise<CardResults | null> {
+async function loadFirstCards(search: string): Promise<CardResults | null> {
   try {
-    const params = Object.fromEntries(search);
+    const params = Object.fromEntries(new URLSearchParams(search));
     const where = await resolveCardWhereClause(prisma, params);
     const [cards, total] = await Promise.all([
       prisma.card.findMany({
@@ -58,14 +56,18 @@ export async function getCardsPageData(
 ): Promise<CardsPageData> {
   const latestSet = await getLatestBoosterSet();
   const query = parseCardsQuery(toParamsReader(searchParams));
-  const search = toSearchParams(query, latestSet);
-  const [sets, results] = await Promise.all([
+  // By type starts with two sections: a set's Leaders don't fill the screen.
+  const searches = toSections(query, latestSet)
+    .slice(0, 2)
+    .map(({ search }) => search);
+  const [sets, ...results] = await Promise.all([
     loadSets(),
-    loadFirstCards(search),
+    ...searches.map(loadFirstCards),
   ]);
-  return {
-    latestSet,
-    sets,
-    initial: results && { key: search.toString(), results },
-  };
+  const initial: CardsPageData["initial"] = {};
+  searches.forEach((search, i) => {
+    const found = results[i];
+    if (found) initial[search] = found;
+  });
+  return { latestSet, sets, initial };
 }

@@ -6,7 +6,7 @@ import {
   changeCardsQuery,
   parseCardsQuery,
   toCardsHref,
-  toSearchParams,
+  toViewKey,
   type CardsQuery,
   type CardsQueryChange,
 } from "@/lib/cards/cards-query";
@@ -26,7 +26,7 @@ export function useCardsQuery(latestSet: string) {
   const searchParams = useSearchParams();
   const query = useMemo(() => parseCardsQuery(searchParams), [searchParams]);
 
-  const newSearchRef = useRef(false);
+  const newViewRef = useRef(false);
 
   const changeQuery = useCallback<ChangeCardsQuery>(
     (change, { replace = false } = {}) => {
@@ -39,9 +39,9 @@ export function useCardsQuery(latestSet: string) {
         typeof change === "function" ? change(current) : change,
         latestSet
       );
-      const searchOf = (state: CardsQuery) =>
-        toSearchParams(state, latestSet).toString();
-      if (searchOf(next) !== searchOf(current)) newSearchRef.current = true;
+      if (toViewKey(next, latestSet) !== toViewKey(current, latestSet)) {
+        newViewRef.current = true;
+      }
       const href = toCardsHref(next, latestSet);
       if (replace) window.history.replaceState(null, "", href);
       else window.history.pushState(null, "", href);
@@ -49,5 +49,5 @@ export function useCardsQuery(latestSet: string) {
     [latestSet]
   );
 
-  return { query, changeQuery, newSearchRef };
+  return { query, changeQuery, newViewRef };
 }

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CardDetailModal } from "@/components/cards/card-detail-modal";
 import { Button } from "@/components/ui/button";
-import { hasMoreCards, type CardResults } from "@/lib/cards/card-results";
+import type { CardSearchResult } from "@/lib/validators/cards";
 
 /** Load the next cards while this many are still ahead. */
 const LOAD_AHEAD = 5;
@@ -12,26 +12,25 @@ const LOAD_AHEAD = 5;
 /** The dialog of the open card, with arrows through the results. */
 export function OpenCard({
   cardId,
-  results,
+  cards,
+  hasMore,
   onLoadMore,
   onNavigate,
   onClose,
 }: {
   cardId: string;
-  results: CardResults | undefined;
+  /** The results loaded so far, in order. */
+  cards: readonly CardSearchResult[];
+  hasMore: boolean;
   onLoadMore: () => void;
   onNavigate: (cardId: string) => void;
   onClose: () => void;
 }) {
-  const cards = results?.cards ?? [];
   const index = cards.findIndex((card) => card.id === cardId);
   const previous = index > 0 ? cards[index - 1].id : undefined;
   const next = index >= 0 ? cards[index + 1]?.id : undefined;
 
-  const nearEnd =
-    results !== undefined &&
-    hasMoreCards(results) &&
-    index >= cards.length - LOAD_AHEAD;
+  const nearEnd = hasMore && index >= 0 && index >= cards.length - LOAD_AHEAD;
   useEffect(() => {
     if (nearEnd) onLoadMore();
   }, [nearEnd, onLoadMore]);

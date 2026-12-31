@@ -4,29 +4,29 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import { cardResultsStore as store } from "@/lib/cards/card-results";
 
 /**
- * A new search starts at the top. Coming back to an earlier one, from another
+ * A new view starts at the top. Coming back to an earlier one, from another
  * page or with the Back button, returns to where it was left.
  */
 export function useResultsScroll(
   scrollRef: RefObject<HTMLElement | null>,
-  /** The search whose cards are on screen. */
-  shownSearch: string | undefined,
+  /** The view whose cards are on screen. */
+  shownView: string | undefined,
   /** Set by a change on this page, unlike Back. Reset once it is handled. */
-  newSearchRef: RefObject<boolean>
+  newViewRef: RefObject<boolean>
 ) {
-  const placedSearch = useRef<string>(undefined);
+  const placedView = useRef<string>(undefined);
 
   useLayoutEffect(() => {
     const area = scrollRef.current;
-    if (!area || !shownSearch || placedSearch.current === shownSearch) return;
-    placedSearch.current = shownSearch;
-    area.scrollTop = newSearchRef.current ? 0 : store.scrollTopOf(shownSearch);
-    newSearchRef.current = false;
-  }, [scrollRef, shownSearch, newSearchRef]);
+    if (!area || !shownView || placedView.current === shownView) return;
+    placedView.current = shownView;
+    area.scrollTop = newViewRef.current ? 0 : store.scrollTopOf(shownView);
+    newViewRef.current = false;
+  }, [scrollRef, shownView, newViewRef]);
 
   return () => {
-    if (placedSearch.current && scrollRef.current) {
-      store.rememberScroll(placedSearch.current, scrollRef.current.scrollTop);
+    if (placedView.current && scrollRef.current) {
+      store.rememberScroll(placedView.current, scrollRef.current.scrollTop);
     }
   };
 }

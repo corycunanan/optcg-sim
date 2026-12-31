@@ -32,7 +32,20 @@ describe("getCardsPageData", () => {
       take: 60,
       select: CARD_SEARCH_SELECT,
     });
-    expect(data.initial?.key).toBe("set=OP-18");
+    expect(Object.keys(data.initial)).toEqual(["set=OP-18"]);
+  });
+
+  it("reads the first two sections of By type, sorted", async () => {
+    const data = await getCardsPageData({ display: "type", sort: "cost:desc" });
+    expect(Object.keys(data.initial)).toEqual([
+      "set=OP-18&type=Leader&sort=cost%3Adesc",
+      "set=OP-18&type=Character&sort=cost%3Adesc",
+    ]);
+    expect(findCards).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        orderBy: [{ cost: { sort: "desc", nulls: "last" } }, { id: "asc" }],
+      })
+    );
   });
 
   it("reads the filters of an old link", async () => {
@@ -49,7 +62,7 @@ describe("getCardsPageData", () => {
     expect(await getCardsPageData({})).toEqual({
       latestSet: "OP-18",
       sets: [],
-      initial: null,
+      initial: {},
     });
     log.mockRestore();
   });
