@@ -9,6 +9,7 @@ import { SocialShell } from "@/components/social/social-shell";
 import { UserChannelProvider } from "@/components/realtime/user-channel-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { DeckNavigationGuardProvider } from "@/components/deck-builder/deck-navigation-guard";
+import { DeckBuilderHost } from "@/components/deck-builder/deck-builder-host";
 import { ThemeReconciler } from "@/components/theme/theme-reconciler";
 import {
   THEME_COOKIE_NAME,
@@ -94,6 +95,7 @@ export default async function RootLayout({
                   </div>
                 </div>
               </SidebarProvider>
+              <DeckBuilderHost />
             </DeckNavigationGuardProvider>
           </UserChannelProvider>
         </SessionProvider>

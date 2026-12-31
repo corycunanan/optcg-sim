@@ -46,6 +46,9 @@ vi.mock("@/components/deck-builder/deck-navigation-guard", () => ({
   DeckNavigationGuardProvider: ({ children }: { children: ReactNode }) =>
     children,
 }));
+vi.mock("@/components/deck-builder/deck-builder-host", () => ({
+  DeckBuilderHost: () => null,
+}));
 vi.mock("@/components/ui/sidebar", () => ({
   SidebarProvider: ({ children }: { children: ReactNode }) => children,
 }));

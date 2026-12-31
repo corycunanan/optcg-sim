@@ -33,7 +33,9 @@ export function parseDeckList(text: string): ParsedLine[] {
     if (/^[A-Za-z][A-Za-z\s!!]*(?:\s*\(\d+\))?$/.test(raw)) continue;
 
     // Format: "N Card Name (CARD-ID)" — e.g. "4 Izo (ST22-002)"
-    const namedMatch = raw.match(/^(\d+)\s+.+\(([A-Z]{2,}\d+-\d+)\)\s*$/i);
+    const namedMatch = raw.match(
+      /^(\d+)\s+.+\(((?:P|[A-Z]{2,}\d+)-\d+)\)\s*$/i
+    );
     if (namedMatch) {
       const quantity = parseInt(namedMatch[1]);
       const cardId = namedMatch[2].toUpperCase();
@@ -53,13 +55,13 @@ export function parseDeckList(text: string): ParsedLine[] {
 
     // Try to parse: "Nx CARDID", "NxCARDID", "N CARDID", or just "CARDID"
     const match = raw.match(
-      /^(?:(\d+)\s*[xX×]\s*)?([A-Z]{2,}\d+-\d+)(?:\s.*)?$/i
+      /^(?:(\d+)(?:\s*[xX×]\s*|\s+))?((?:P|[A-Z]{2,}\d+)-\d+)(?:\s.*)?$/i
     );
 
     if (!match) {
       // Try leader line format: "Leader: CARDID"
       const leaderMatch = raw.match(
-        /^(?:leader|ldr)\s*[:=]\s*([A-Z]{2,}\d+-\d+)/i
+        /^(?:leader|ldr)\s*[:=]\s*((?:P|[A-Z]{2,}\d+)-\d+)/i
       );
       if (leaderMatch) {
         results.push({
@@ -75,7 +77,7 @@ export function parseDeckList(text: string): ParsedLine[] {
           raw,
           cardId: null,
           quantity: 0,
-          error: `Could not parse line: "${raw}"`,
+          error: "No card ID found",
         });
       }
       continue;

@@ -11,6 +11,7 @@ import { prisma } from "@/lib/db";
 import { ImportDeckSchema } from "@/lib/validators/decks";
 import { parseBody, isErrorResponse } from "@/lib/validators/helpers";
 import { apiLimiter } from "@/lib/rate-limit";
+import { CARD_SELECT } from "@/lib/decks/card-select";
 
 import { parseDeckList } from "@/lib/deck-builder/parser";
 import type { ParsedLine } from "@/lib/deck-builder/parser";
@@ -38,17 +39,7 @@ export async function POST(request: NextRequest) {
     // Verify all card IDs exist
     const existingCards = await prisma.card.findMany({
       where: { id: { in: cardIds } },
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        color: true,
-        cost: true,
-        power: true,
-        imageUrl: true,
-        traits: true,
-        effectSchema: true,
-      },
+      select: CARD_SELECT,
     });
 
     const existingMap = new Map(existingCards.map((c) => [c.id, c]));

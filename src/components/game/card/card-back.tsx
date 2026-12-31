@@ -3,7 +3,7 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
-const DEFAULT_SLEEVE_IMG = "/images/card-sleeves/ulti.jpg";
+export const DEFAULT_SLEEVE_IMG = "/images/card-sleeves/ulti.jpg";
 
 /**
  * Back face of the card — sleeve artwork. Pre-rotated 180° so it sits on the
