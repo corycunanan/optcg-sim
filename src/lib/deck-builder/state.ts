@@ -2,7 +2,7 @@
  * Deck Builder State Types
  */
 
-import { createLeaderFit } from "@/lib/deck-builder/leader-fit";
+import { createLeaderFit, getAllowedCopies } from "@/lib/deck-builder/leader-fit";
 import { getDeckCardCopyLimit } from "@/lib/deck-builder/validation";
 
 export interface TestDeckOrder {
@@ -381,7 +381,11 @@ export function deckBuilderReducer(
       const cards = new Map<string, DeckCardEntry>();
       for (const entry of action.cards) {
         const listed = cards.get(entry.cardId)?.quantity ?? 0;
-        setClampedQuantity(cards, entry, listed + entry.quantity);
+        const quantity = listed + entry.quantity;
+        cards.set(entry.cardId, {
+          ...entry,
+          quantity: Math.min(quantity, getAllowedCopies(entry.card)),
+        });
       }
       return {
         ...state,

@@ -11,8 +11,8 @@ import {
   DialogTitle,
 } from "@/components/ui";
 import { apiPost } from "@/lib/api-client";
+import { getAllowedCopies } from "@/lib/deck-builder/leader-fit";
 import type { DeckCardEntry, DeckLeaderEntry } from "@/lib/deck-builder/state";
-import { getDeckCardCopyLimit } from "@/lib/deck-builder/validation";
 import {
   DeckImportResponseSchema,
   type DeckImportResponse,
@@ -57,7 +57,7 @@ export function ImportDialog({
 
   const entries = result ? mergeLines(result.cards) : [];
   const overLimit = entries.flatMap(({ card, cardId, quantity }) => {
-    const limit = getDeckCardCopyLimit(card);
+    const limit = getAllowedCopies(card);
     return quantity > limit
       ? [
           `${card.name} (${cardId}): importing ${limit} of ${quantity} copies (copy limit ${limit})`,
@@ -66,7 +66,7 @@ export function ImportDialog({
   });
   const total = entries.reduce(
     (sum, { card, quantity }) =>
-      sum + Math.min(quantity, getDeckCardCopyLimit(card)),
+      sum + Math.min(quantity, getAllowedCopies(card)),
     0
   );
 

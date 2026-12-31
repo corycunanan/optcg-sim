@@ -255,6 +255,16 @@ describe("new builder actions", () => {
     });
   });
 
+  it("REPLACE_CARDS stops a restricted card at one copy", () => {
+    const entry = row("N", "Blue", 4);
+    const next = deckBuilderReducer(deck(), {
+      type: "REPLACE_CARDS",
+      leader: null,
+      cards: [{ ...entry, card: { ...entry.card, banStatus: "RESTRICTED" } }],
+    });
+    expect(next.cards.get("N")?.quantity).toBe(1);
+  });
+
   it("REPLACE_CARDS keeps every card while there is no Leader", () => {
     const next = deckBuilderReducer(createInitialState(), {
       type: "REPLACE_CARDS",
