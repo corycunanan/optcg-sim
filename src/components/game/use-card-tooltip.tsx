@@ -164,6 +164,8 @@ export function CardTooltipFrame({
   open,
   onOpenChange,
   triggerProps,
+  side = "right",
+  passThrough = false,
   children,
 }: {
   data: CardData;
@@ -174,11 +176,15 @@ export function CardTooltipFrame({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   triggerProps?: React.ComponentProps<typeof TooltipTrigger>;
+  side?: "left" | "right";
+  /** The tooltip ignores the pointer, so it never blocks the cards it covers. */
+  passThrough?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <TooltipRoot
       delayDuration={CARD_TOOLTIP_DELAY_MS}
+      disableHoverableContent={passThrough || undefined}
       open={open}
       onOpenChange={onOpenChange}
     >
@@ -195,8 +201,9 @@ export function CardTooltipFrame({
         the mulligan dialog), which would otherwise cover the primitive's z-50.
       */}
       <TooltipContent
-        side="right"
+        side={side}
         sideOffset={8}
+        data-pass-through={passThrough || undefined}
         className="z-[250] w-[352px] max-w-none rounded-none border-0 bg-transparent p-0 shadow-none"
       >
         <CardTooltipContent
