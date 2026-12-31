@@ -45,6 +45,7 @@ export const CARD_SEARCH_SELECT = {
   effectTags: true,
   effectTraits: true,
   imageUrl: true,
+  banStatus: true,
   artVariants: {
     orderBy: { variantId: "asc" },
     select: { id: true, label: true, imageUrl: true },

@@ -6,20 +6,11 @@ import { ColorBadge } from "@/components/cards/color-badge";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { CardSearchResult } from "@/lib/validators/cards";
+import { statsOf } from "./card-stats";
 import { useResultCard } from "./use-result-card";
 
 export const CARD_LIST_CLASS =
   "border-border divide-border divide-y overflow-hidden rounded-md border";
-
-/** The stats a card prints. A Leader has Life in place of a cost. */
-function statsOf(card: CardSearchResult) {
-  return [
-    { label: "Life", value: card.type === "Leader" ? card.life : null },
-    { label: "Cost", value: card.type === "Leader" ? null : card.cost },
-    { label: "Power", value: card.power },
-    { label: "Counter", value: card.counter },
-  ].filter(({ value }) => value !== null);
-}
 
 /** One card in the list (docs/design/CARDS-AND-DECKS-SPEC.md §5.7). */
 export const ResultRow = memo(function ResultRow({
@@ -29,7 +20,8 @@ export const ResultRow = memo(function ResultRow({
   card: CardSearchResult;
   onOpen: (cardId: string) => void;
 }) {
-  const { imageUrl, tooltip, menuOpen, artMenu } = useResultCard(card);
+  const { imageUrl, tooltip, menuOpen, artMenu, deckMenu } =
+    useResultCard(card);
 
   return (
     <div
@@ -93,17 +85,16 @@ export const ResultRow = memo(function ResultRow({
               ))}
             </div>
           </div>
-          {artMenu && (
-            <div
-              className={cn(
-                // Taller than the badges, but the row keeps its height.
-                "-my-1 ml-auto flex shrink-0 gap-2",
-                "opacity-0 transition-opacity duration-150 ease-out group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 group-data-[menu-open]/row:opacity-100 [@media(hover:none)]:opacity-100"
-              )}
-            >
-              {artMenu}
-            </div>
-          )}
+          <div
+            className={cn(
+              // Taller than the badges, but the row keeps its height.
+              "-my-1 ml-auto flex shrink-0 gap-2",
+              "opacity-0 transition-opacity duration-150 ease-out group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 group-data-[menu-open]/row:opacity-100 [@media(hover:none)]:opacity-100"
+            )}
+          >
+            {artMenu}
+            <div className="w-40">{deckMenu}</div>
+          </div>
         </div>
       </div>
     </div>

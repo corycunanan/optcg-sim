@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import {
   canDeckUseCard,
   checkCardAddition,
+  maxCopiesInDeck,
   type CardAdditionRefusal,
 } from "@/lib/deck-builder/add-card";
 import { CARD_SELECT } from "@/lib/decks/card-select";
@@ -248,6 +249,7 @@ export async function listDecksForCard(userId: string, cardId: string) {
         ),
         totalCards: countCards(deck.cards),
         copies,
+        maxCopies: maxCopiesInDeck(deck.cards, toRuleCard(card)),
         canAdd: check.allowed,
         blockedMessage: check.allowed ? null : check.message,
         updatedAt: deck.updatedAt,

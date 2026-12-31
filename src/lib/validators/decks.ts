@@ -89,6 +89,8 @@ export const DecksForCardResponseSchema = z.object({
       colors: z.array(z.string()),
       totalCards: z.number(),
       copies: z.number(),
+      /** The copy limit for this card in this deck. */
+      maxCopies: z.number(),
       canAdd: z.boolean(),
       /** Why another copy can't be added; null when it can. */
       blockedMessage: z.string().nullable(),

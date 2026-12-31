@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCardAddition, type DeckRow } from "./add-card";
+import { checkCardAddition, maxCopiesInDeck, type DeckRow } from "./add-card";
 import { validateDeck, type DeckCard, type DeckLeader } from "./validation";
 
 type RuleCard = DeckCard["card"];
@@ -61,6 +61,20 @@ describe("checkCardAddition", () => {
     const alternate = card("OP01-010_p1");
     expect(reasonFor([row(target, 3), row(alternate, 1)], target)).toBe(
       "COPY_LIMIT"
+    );
+  });
+
+  it("gives the most copies a deck can hold", () => {
+    const alternate = card("OP01-010_p1");
+    expect(maxCopiesInDeck([row(target, 3)], target)).toBe(4);
+    expect(maxCopiesInDeck([row(target, 1), row(alternate, 3)], target)).toBe(
+      1
+    );
+    expect(
+      maxCopiesInDeck([], card("OP01-011", { banStatus: "RESTRICTED" }))
+    ).toBe(1);
+    expect(maxCopiesInDeck([], card("X", { effectSchema: unlimited }))).toBe(
+      50
     );
   });
 

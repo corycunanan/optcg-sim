@@ -25,15 +25,16 @@ import {
   type CardsDisplay,
   type CardTypeName,
 } from "@/lib/cards/cards-query";
+import { CardDialog } from "./card-dialog";
 import { CardResultsRegion } from "./card-results";
 import { FilterSidebar } from "./filter-sidebar";
-import { OpenCard } from "./open-card";
 import { QuickFilters } from "./quick-filters";
 import { SortMenu } from "./sort-menu";
 import { useCardFacets } from "./use-card-facets";
 import { useCardResults } from "./use-card-results";
 import { useCardsQuery } from "./use-cards-query";
 import { useColumnCount } from "./use-column-count";
+import { useDeckHoldings } from "./use-deck-holdings";
 import { useResultsScroll } from "./use-results-scroll";
 
 const CLEARED = { picks: noPicks(), linkOnly: {} };
@@ -50,7 +51,7 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const openedHere = useRef(false);
 
-  const { query, changeQuery, newViewRef } = useCardsQuery(latestSet);
+  const { query, onPage, changeQuery, newViewRef } = useCardsQuery(latestSet);
   const facets = useCardFacets();
   const [folded, setFolded] = useState<ReadonlySet<CardTypeName>>(new Set());
   const sections = useMemo(
@@ -98,9 +99,15 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
     openedHere.current = false;
   };
 
-  const cardsInOrder = (view.shown?.sections ?? []).flatMap(
-    ({ type, results }) => (type && folded.has(type) ? [] : results.cards)
+  const { shown } = view;
+  const cardsInOrder = useMemo(
+    () =>
+      (shown?.sections ?? []).flatMap(({ type, results }) =>
+        type && folded.has(type) ? [] : results.cards
+      ),
+    [shown, folded]
   );
+  useDeckHoldings(cardsInOrder, onPage);
 
   const sidebar = (
     <FilterSidebar
@@ -220,12 +227,22 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
         </div>
       </div>
       {query.card && (
-        <OpenCard
+        <CardDialog
           cardId={query.card}
           cards={cardsInOrder}
           hasMore={view.next !== null}
           onLoadMore={view.loadMore}
           onNavigate={showCard}
+          onFindEffect={(effect) => {
+            openedHere.current = false;
+            changeQuery({
+              ...CLEARED,
+              picks: { ...noPicks(), effects: [effect] },
+              q: "",
+              sets: [],
+              card: null,
+            });
+          }}
           onClose={closeCard}
         />
       )}

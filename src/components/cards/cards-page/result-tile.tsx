@@ -15,7 +15,8 @@ export const ResultTile = memo(function ResultTile({
   tooltipSide: "left" | "right";
   onOpen: (cardId: string) => void;
 }) {
-  const { imageUrl, tooltip, menuOpen, artMenu } = useResultCard(card);
+  const { imageUrl, tooltip, menuOpen, artMenu, deckMenu } =
+    useResultCard(card);
 
   return (
     <CardTile
@@ -25,6 +26,7 @@ export const ResultTile = memo(function ResultTile({
       tooltip={tooltip}
       tooltipSide={tooltipSide}
       topControl={artMenu}
+      bottomControl={deckMenu}
       menuOpen={menuOpen}
       onActivate={() => onOpen(card.id)}
     />

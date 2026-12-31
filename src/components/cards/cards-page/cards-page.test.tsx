@@ -78,6 +78,7 @@ const card = (id: string): CardSearchResult => ({
   effectTags: [],
   effectTraits: [],
   imageUrl: `/${id}.png`,
+  banStatus: "LEGAL",
   artVariants: [],
 });
 const FACETS = {

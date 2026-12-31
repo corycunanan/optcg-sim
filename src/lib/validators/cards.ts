@@ -88,6 +88,7 @@ export const CardSearchResultSchema = z.object({
   effectTags: z.array(z.string()),
   effectTraits: z.array(z.string()),
   imageUrl: z.string(),
+  banStatus: BanStatusEnum,
   artVariants: z.array(
     z.object({ id: z.string(), label: z.string(), imageUrl: z.string() })
   ),
