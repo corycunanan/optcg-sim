@@ -35,7 +35,14 @@ describe("card API response contracts", () => {
         {
           ...baseCard,
           effectSchema: { rule_modifications: [] },
-          artVariants: [{ id: "art-1" }],
+          artVariants: [
+            {
+              id: "art-1",
+              label: "Parallel",
+              imageUrl: "/p1.png",
+              set: "OP-01",
+            },
+          ],
           cardSets: [{ id: "set-1" }],
         },
       ],
@@ -58,6 +65,7 @@ describe("card API response contracts", () => {
       effectTags: baseCard.effectTags,
       effectTraits: baseCard.effectTraits,
       imageUrl: baseCard.imageUrl,
+      artVariants: [{ id: "art-1", label: "Parallel", imageUrl: "/p1.png" }],
     });
   });
 

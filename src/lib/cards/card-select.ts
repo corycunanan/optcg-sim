@@ -26,7 +26,8 @@ export const CARD_PUBLIC_SELECT = {
 } as const satisfies Prisma.CardSelect;
 
 /**
- * Card projection for the deck-builder search grid and card-info tooltip.
+ * Card projection for card grids and their tooltips: the Cards page and the
+ * deck builder's search.
  */
 export const CARD_SEARCH_SELECT = {
   id: true,
@@ -44,6 +45,10 @@ export const CARD_SEARCH_SELECT = {
   effectTags: true,
   effectTraits: true,
   imageUrl: true,
+  artVariants: {
+    orderBy: { variantId: "asc" },
+    select: { id: true, label: true, imageUrl: true },
+  },
 } as const satisfies Prisma.CardSelect;
 
 /** Public card database projection matching the card browser client contract. */

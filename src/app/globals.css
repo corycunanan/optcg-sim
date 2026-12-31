@@ -598,6 +598,14 @@
      fill reserved for the focal action. */
   --color-accent-soft: var(--accent-soft);
 
+  /* A blank card while the real one loads. */
+  --animate-blank-card: blank-card 1.6s ease-in-out infinite;
+  @keyframes blank-card {
+    50% {
+      opacity: 0.6;
+    }
+  }
+
   /* Component dimensions */
   --spacing-navbar-actions: var(--navbar-actions-width);
   --spacing-navbar: var(--navbar-height);
