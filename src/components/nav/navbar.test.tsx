@@ -181,27 +181,40 @@ describe("Navbar", () => {
     expect(container.querySelector("nav")).toBeNull();
   });
 
-  it("renders Home, Play, Decks, Cards as four plain links with matching styles", () => {
+  it("renders Play, Decks, Cards as three plain links with matching styles", () => {
+    mocks.pathname = "/admin";
     const { container } = renderNavbar();
     const navText = container.querySelector("nav")?.textContent ?? "";
-    const home = screen.getByRole("link", { name: "Home" });
     const play = screen.getByRole("link", { name: "Play" });
     const decks = screen.getByRole("link", { name: "Decks" });
     const cards = screen.getByRole("link", { name: "Cards" });
 
-    expect(navText.indexOf("Home")).toBeLessThan(navText.indexOf("Play"));
     expect(navText.indexOf("Play")).toBeLessThan(navText.indexOf("Decks"));
     expect(navText.indexOf("Decks")).toBeLessThan(navText.indexOf("Cards"));
-    expect(home.getAttribute("href")).toBe("/");
     expect(play.getAttribute("href")).toBe("/lobbies");
     expect(decks.getAttribute("href")).toBe("/decks");
     expect(cards.getAttribute("href")).toBe("/cards");
-    // Decks is active on this pathname, so only the three inactive links share
-    // a class string.
-    expect(play.className).toBe(home.className);
-    expect(cards.className).toBe(home.className);
+    expect(play.className).toBe(decks.className);
+    expect(cards.className).toBe(decks.className);
     expect(play.className).not.toContain("bg-gold-500");
   });
+
+  it.each(["/", "/decks"])(
+    "has no Home tab on %s; the logo links to the home page",
+    (pathname) => {
+      mocks.pathname = pathname;
+      renderNavbar();
+
+      expect(screen.queryByRole("link", { name: "Home" })).toBeNull();
+      const logo = screen.getByRole("link", { name: "OPTCG Simulator home" });
+      expect(logo.getAttribute("href")).toBe("/");
+      expect(logo.getAttribute("aria-current")).toBe(
+        pathname === "/" ? "page" : null
+      );
+      // Only a tab takes the active fill, so the home page marks none.
+      expect(logo.className.split(/\s+/)).not.toContain("bg-surface-2");
+    }
+  );
 
   it("leaves no dropdown trigger or menu panel in the link row (OPT-680)", () => {
     renderNavbar();
@@ -231,7 +244,6 @@ describe("Navbar", () => {
   it.each([
     ["/lobbies", "Play"],
     ["/game", "Play"],
-    ["/", "Home"],
     ["/cards", "Cards"],
     ["/sets", "Cards"],
     ["/decks", "Decks"],
@@ -250,7 +262,6 @@ describe("Navbar", () => {
 
       const inactiveControls = [
         screen.getByRole("link", { name: "Play" }),
-        screen.getByRole("link", { name: "Home" }),
         screen.getByRole("link", { name: "Decks" }),
         screen.getByRole("link", { name: "Cards" }),
       ].filter((control) => control !== activeControl);
@@ -345,7 +356,7 @@ describe("Navbar", () => {
     );
     const list = document.querySelector('[data-slot="navigation-menu-list"]');
     const item = document.querySelector('[data-slot="navigation-menu-item"]');
-    const link = screen.getByRole("link", { name: "Home" });
+    const link = screen.getByRole("link", { name: "Play" });
     const linkClasses = link.className.split(/\s+/);
 
     // OPT-681: the height chain has to be unbroken from the bar down to the
@@ -377,9 +388,9 @@ describe("Navbar", () => {
   it("gives the actions cluster the links' full-height square slab (OPT-712)", () => {
     renderNavbar();
 
-    const home = screen.getByRole("link", { name: "Home" });
+    const play = screen.getByRole("link", { name: "Play" });
     const controls = [
-      home,
+      play,
       screen.getByRole("button", {
         name: "Notifications, No unread notifications",
       }),
@@ -484,7 +495,7 @@ describe("Navbar", () => {
     renderNavbar();
 
     const classes = screen
-      .getByRole("link", { name: "Home" })
+      .getByRole("link", { name: "Play" })
       .className.split(/\s+/);
 
     // The inset outline from the shared trigger style draws inside the block,

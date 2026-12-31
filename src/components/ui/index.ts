@@ -2,7 +2,7 @@ export { cn } from "@/lib/utils";
 
 // Core components
 export { Button, buttonVariants } from "./button";
-export { Badge, badgeVariants } from "./badge";
+export { Badge, NumberBadge, badgeVariants } from "./badge";
 export { Input } from "./input";
 export { Label } from "./label";
 export { RadioGroup, RadioGroupItem } from "./radio-group";

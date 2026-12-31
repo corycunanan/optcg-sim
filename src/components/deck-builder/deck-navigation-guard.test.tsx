@@ -737,7 +737,7 @@ describe("deck builder navigation guard", () => {
     await renderGuard(<Navbar />);
 
     const links = renderer!.root.findAllByType("a");
-    // Four plain nav links plus the account menu's Profile row — OPT-680
+    // The logo and three plain nav links, plus the account menu's Profile row — OPT-680
     // retired the Decks and Cards dropdowns that also listed /decks/new and
     // /sets, and every remaining destination still routes through the guard.
     expect(links.map((link) => link.props.href)).toEqual([
@@ -767,7 +767,7 @@ describe("deck builder navigation guard", () => {
     await renderGuard(<Navbar />, false);
 
     const links = renderer!.root.findAllByType("a");
-    // Four plain nav links plus the account menu's Profile row — OPT-680
+    // The logo and three plain nav links, plus the account menu's Profile row — OPT-680
     // retired the Decks and Cards dropdowns that also listed /decks/new and
     // /sets, and every remaining destination still routes through the guard.
     expect(links.map((link) => link.props.href)).toEqual([
@@ -780,7 +780,6 @@ describe("deck builder navigation guard", () => {
   });
 
   it.each([
-    ["/", "Home"],
     ["/cards/OP01-001", "Cards"],
     ["/sets/OP01", "Cards"],
     ["/admin/cards/new", "Cards"],

@@ -467,6 +467,18 @@
       "foreground": "--border-strong",
       "background": "--surface-raised",
       "minimum": 1.5
+    },
+    {
+      "name": "badge-keyline/number",
+      "foreground": "--border-strong",
+      "background": "--surface-nav",
+      "minimum": 1.5
+    },
+    {
+      "name": "badge-keyline/fact",
+      "foreground": "--border-strong",
+      "background": "--surface-inset",
+      "minimum": 1.5
     }
   ]
 }
