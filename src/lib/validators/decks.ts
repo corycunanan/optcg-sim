@@ -121,6 +121,7 @@ export const DeckSummaryListResponseSchema = z.object({
       format: z.string(),
       totalCards: z.number(),
       colors: z.array(z.string()),
+      leaderColors: z.array(z.string()),
       previewCards: z.array(
         z.object({
           cardId: z.string(),

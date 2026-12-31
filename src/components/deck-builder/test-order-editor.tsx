@@ -3,9 +3,14 @@
 import { useCallback, useMemo } from "react";
 import type { DeckCardEntry, DeckLeaderEntry, TestDeckOrder } from "@/lib/deck-builder/state";
 
+/** What the editor needs to know about a card in the deck. */
+type TestOrderCard = Pick<DeckCardEntry, "cardId" | "quantity"> & {
+  card: Pick<DeckCardEntry["card"], "name">;
+};
+
 interface TestOrderEditorProps {
-  leader: DeckLeaderEntry | null;
-  cards: Map<string, DeckCardEntry>;
+  leader: Pick<DeckLeaderEntry, "life"> | null;
+  cards: ReadonlyMap<string, TestOrderCard>;
   testOrder: TestDeckOrder | null;
   onChangeTestOrder: (testOrder: TestDeckOrder | null) => void;
 }

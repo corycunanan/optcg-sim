@@ -12,9 +12,9 @@ import {
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuTrigger,
+  SegmentedControl,
   Tooltip,
 } from "@/components/ui";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 import type {
   DeckBuilderState,
