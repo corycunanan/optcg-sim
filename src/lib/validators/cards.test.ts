@@ -64,6 +64,7 @@ describe("card API response contracts", () => {
       triggerText: baseCard.triggerText,
       effectTags: baseCard.effectTags,
       effectTraits: baseCard.effectTraits,
+      banStatus: baseCard.banStatus,
       imageUrl: baseCard.imageUrl,
       artVariants: [{ id: "art-1", label: "Parallel", imageUrl: "/p1.png" }],
     });

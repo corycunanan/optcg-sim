@@ -195,6 +195,7 @@ describe("GET /api/cards search", () => {
       triggerText: true,
       effectTags: true,
       effectTraits: true,
+      banStatus: true,
       imageUrl: true,
       artVariants: {
         orderBy: { variantId: "asc" },
