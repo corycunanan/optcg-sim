@@ -9,6 +9,11 @@ const findManyMock = vi.fn();
 const countMock = vi.fn();
 const rateLimitMock = vi.fn(async () => ({ limited: false, remaining: 99 }));
 
+const LUF = { contains: "luf", mode: "insensitive" };
+const LUF_WHERE = {
+  OR: [{ name: LUF }, { effectText: LUF }, { triggerText: LUF }],
+};
+
 function applyTopLevelSelect(row: unknown, query: unknown) {
   if (!row || typeof row !== "object") return row;
 
@@ -23,6 +28,7 @@ function applyTopLevelSelect(row: unknown, query: unknown) {
 vi.mock("@/auth", () => ({ auth: authMock }));
 vi.mock("@/lib/db", () => ({
   prisma: {
+    $queryRaw: async () => [],
     card: {
       findUnique: (...args: unknown[]) => findUniqueMock(...args),
       create: async (...args: unknown[]) =>
@@ -130,11 +136,11 @@ describe("GET /api/cards search", () => {
     expect(res.status).toBe(200);
     expect(findManyMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { name: { contains: "luf", mode: "insensitive" } },
+        where: LUF_WHERE,
       }),
     );
     expect(countMock).toHaveBeenCalledWith({
-      where: { name: { contains: "luf", mode: "insensitive" } },
+      where: LUF_WHERE,
     });
   });
 

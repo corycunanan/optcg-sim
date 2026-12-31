@@ -370,7 +370,11 @@ export function isCardAllowedByDeckRestrictionRules(
 
 export function validateBannedPairs(
   leader: Pick<DeckLeader, "id" | "name"> | null,
-  cards: DeckCard[],
+  cards: readonly {
+    cardId: string;
+    quantity: number;
+    card: { name: string };
+  }[],
   pairs: readonly BannedPair[] = BANNED_PAIRS
 ): ValidationResult {
   // Base number -> display name and the deck rows (or leader) that carry it.

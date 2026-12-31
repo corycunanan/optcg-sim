@@ -175,7 +175,7 @@ export function DeckBuilderSearch({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 3+ card-name characters..."
+            placeholder="Search names, effects, traits (3+ letters)"
           />
         </div>
 

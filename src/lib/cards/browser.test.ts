@@ -34,6 +34,34 @@ beforeEach(() => {
 });
 
 describe("getCardBrowserData", () => {
+  it("applies the same filters and sort rules as the search API", async () => {
+    await getCardBrowserData({
+      set: "OP15,OP16",
+      cost: "1,3",
+      counter: "none",
+      rarity: "Rare",
+      traits: "Navy",
+      effects: "draw",
+      sort: "cost:desc,name:asc",
+    });
+    expect(cardFindManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          cardSets: { some: { setLabel: { in: ["OP15", "OP16"] } } },
+          cost: { in: [1, 3] },
+          rarity: { in: ["Rare"] },
+          traits: { hasSome: ["Navy"] },
+          AND: [{ counter: null }, { effectTags: { hasSome: ["hand:draw"] } }],
+        },
+        orderBy: [
+          { cost: { sort: "desc", nulls: "last" } },
+          { name: "asc" },
+          { id: "asc" },
+        ],
+      })
+    );
+  });
+
   it("passes effect facets and counter ranges through without a default set", async () => {
     const filters = {
       effectTags: "trigger:on_play,removal:ko,removal:bounce",
