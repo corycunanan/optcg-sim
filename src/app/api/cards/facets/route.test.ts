@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { CARD_EFFECTS } from "@/lib/cards/card-effects";
 import { EFFECT_FACET_GROUPS } from "@shared/effect-facets";
 import { CardFacetVocabularySchema } from "@/lib/validators/cards";
 
@@ -30,15 +31,19 @@ describe("GET /api/cards/facets", () => {
   it("returns sorted facet vocabulary with the shared tag groups", async () => {
     queryRawMock
       .mockResolvedValueOnce([
-        { value: "Straw Hat Crew" },
-        { value: "Animal" },
-        { value: "Animal" },
+        { value: "Straw Hat Crew", count: 12 },
+        { value: "Animal", count: 3 },
       ])
       .mockResolvedValueOnce([
         { value: "Straw Hat Crew" },
         { value: "Navy" },
         { value: "Navy" },
-      ]);
+      ])
+      .mockResolvedValueOnce([
+        { value: "Promo", count: 2 },
+        { value: "SuperRare", count: 5 },
+      ])
+      .mockResolvedValueOnce([{ on_play: 7, no_effect: 1 }]);
 
     const response = await GET(
       new NextRequest("http://localhost/api/cards/facets", {
@@ -54,6 +59,21 @@ describe("GET /api/cards/facets", () => {
         traits: ["Animal", "Straw Hat Crew"],
         effectTraits: ["Navy", "Straw Hat Crew"],
         groups: EFFECT_FACET_GROUPS,
+        counts: {
+          traits: [
+            { value: "Animal", label: "Animal", count: 3 },
+            { value: "Straw Hat Crew", label: "Straw Hat Crew", count: 12 },
+          ],
+          effects: CARD_EFFECTS.map(({ id, label }) => ({
+            value: id,
+            label,
+            count: { on_play: 7, no_effect: 1 }[id as string] ?? 0,
+          })),
+          rarities: [
+            { value: "SuperRare", label: "Super Rare", count: 5 },
+            { value: "Promo", label: "Promo", count: 2 },
+          ],
+        },
       },
     });
     expect(CardFacetVocabularySchema.parse(body)).toEqual(body);

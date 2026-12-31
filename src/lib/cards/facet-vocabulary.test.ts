@@ -25,25 +25,26 @@ beforeEach(() => {
 });
 
 describe("getFacetVocabulary", () => {
-  it("sorts and deduplicates traits from every card array", async () => {
+  it("sorts traits from every card array", async () => {
     queryRawMock
       .mockResolvedValueOnce([
-        { value: "Straw Hat Crew" },
-        { value: "Animal" },
-        { value: "Animal" },
+        { value: "Straw Hat Crew", count: 2 },
+        { value: "Animal", count: 1 },
       ])
       .mockResolvedValueOnce([
         { value: "Straw Hat Crew" },
         { value: "Navy" },
         { value: "Navy" },
-      ]);
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
 
     const vocabulary = await getFacetVocabulary(prisma);
 
     expect(vocabulary.traits).toEqual(["Animal", "Straw Hat Crew"]);
     expect(vocabulary.effectTraits).toEqual(["Navy", "Straw Hat Crew"]);
     expect(vocabulary.groups).toBe(EFFECT_FACET_GROUPS);
-    expect(queryRawMock).toHaveBeenCalledTimes(2);
+    expect(queryRawMock).toHaveBeenCalledTimes(4);
 
     const queries = queryRawMock.mock.calls.map(([strings]) =>
       (strings as TemplateStringsArray).join("?")
@@ -102,6 +103,19 @@ describeWithDatabase("facet vocabulary PostgreSQL integration", () => {
       expect(
         vocabulary.effectTraits.filter((value) => value.startsWith("Facet "))
       ).toEqual(["Facet Navy", "Facet Straw Hat Crew"]);
+      expect(
+        vocabulary.counts.traits.filter(({ value }) =>
+          value.startsWith("Facet ")
+        )
+      ).toEqual([
+        { value: "Facet Animal", label: "Facet Animal", count: 2 },
+        { value: "Facet Navy", label: "Facet Navy", count: 1 },
+        {
+          value: "Facet Straw Hat Crew",
+          label: "Facet Straw Hat Crew",
+          count: 1,
+        },
+      ]);
       for (const values of [vocabulary.traits, vocabulary.effectTraits]) {
         expect(values).toEqual([...new Set(values)].sort());
         expect(values).not.toContain("");

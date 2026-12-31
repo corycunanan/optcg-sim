@@ -1,4 +1,3 @@
-import { CardType, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import {
   isSubstringSearchQueryTooShort,
@@ -11,7 +10,12 @@ import {
 } from "@/lib/cards/browser-params";
 import { CARD_BROWSER_SELECT } from "@/lib/cards/card-select";
 import { getLatestBoosterSet } from "@/lib/cards/latest-set";
-import { buildCardWhereClause } from "@/lib/cards/search";
+import {
+  buildCardFilterClause,
+  buildCardOrderBy,
+  resolveCardWhereClause,
+  type CardSearchParams,
+} from "@/lib/cards/search";
 import type { CardBrowserProps } from "@/components/cards/card-browser";
 
 export type CardBrowserSearchParams = Record<
@@ -24,14 +28,32 @@ export type CardBrowserData = Omit<
   "routePath" | "renderDetailActions"
 >;
 
-const CARD_TYPES = new Set<string>(Object.values(CardType));
+/** Filters the page hands straight to the shared search, as /api/cards does. */
+const PASS_THROUGH_FILTERS = [
+  "color",
+  "type",
+  "cost",
+  "costMin",
+  "costMax",
+  "power",
+  "powerMin",
+  "powerMax",
+  "counter",
+  "counterMin",
+  "counterMax",
+  "block",
+  "rarity",
+  "ban",
+  "traits",
+  "effectTags",
+  "effectTraits",
+  "effects",
+  "attribute",
+  "originOnly",
+] as const satisfies readonly (keyof CardSearchParams)[];
 
 function firstParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
-}
-
-function isCardType(value: string): value is CardType {
-  return CARD_TYPES.has(value);
 }
 
 export async function getCardBrowserData(
@@ -39,76 +61,25 @@ export async function getCardBrowserData(
 ): Promise<CardBrowserData> {
   const rawQuery = normalizeSubstringSearchQuery(firstParam(params.q));
   const q = isSubstringSearchQueryTooShort(rawQuery) ? "" : rawQuery;
-  const color = firstParam(params.color);
-  const type = firstParam(params.type);
   const rawSet = firstParam(params.set);
   const browseAllSets = rawSet === ALL_CARD_SETS_FILTER;
   const set = browseAllSets ? "" : rawSet;
-  const block = firstParam(params.block);
-  const effectTags = firstParam(params.effectTags);
-  const effectTraits = firstParam(params.effectTraits);
-  const counterMin = firstParam(params.counterMin);
-  const counterMax = firstParam(params.counterMax);
-  const originOnly = firstParam(params.originOnly);
+  const filters: CardSearchParams = {};
+  for (const key of PASS_THROUGH_FILTERS) {
+    const value = firstParam(params[key]);
+    if (value) filters[key] = value;
+  }
   const requestedPage = parseCardBrowserPage(firstParam(params.page) || "1");
   const limit = 20;
 
-  const facetWhere = buildCardWhereClause({
-    effectTags,
-    effectTraits,
-    counterMin,
-    counterMax,
-  });
-
-  const hasAnyFilter =
-    browseAllSets ||
-    q ||
-    color ||
-    type ||
-    set ||
-    block ||
-    facetWhere.AND ||
-    effectTraits ||
-    counterMin ||
-    counterMax ||
-    originOnly;
-  const effectiveSet = browseAllSets
-    ? ""
-    : set || (!hasAnyFilter ? await getLatestBoosterSet() : "");
-  const where: Prisma.CardWhereInput = {};
-
-  if (q) {
-    where.name = { contains: q, mode: "insensitive" };
+  let effectiveSet = set;
+  let where = await resolveCardWhereClause(prisma, { ...filters, q, set });
+  // A visit that narrows nothing opens on the latest booster set. Filters whose
+  // values were all unusable count as narrowing nothing.
+  if (!browseAllSets && Object.keys(where).length === 0) {
+    effectiveSet = await getLatestBoosterSet();
+    where = buildCardFilterClause({ set: effectiveSet });
   }
-  if (color) {
-    where.color = { hasSome: color.split(",") };
-  }
-  if (type) {
-    const cardTypes = type.split(",").filter(isCardType);
-    if (cardTypes.length > 0) where.type = { in: cardTypes };
-  }
-  if (effectiveSet) {
-    const setLabels = effectiveSet.split(",").filter(Boolean);
-    if (setLabels.length > 0) {
-      if (originOnly === "true") {
-        where.originSet =
-          setLabels.length === 1 ? setLabels[0] : { in: setLabels };
-      } else {
-        where.cardSets = {
-          some: {
-            setLabel: setLabels.length === 1 ? setLabels[0] : { in: setLabels },
-          },
-        };
-      }
-    }
-  }
-  if (originOnly === "true" && !effectiveSet) {
-    where.isReprint = false;
-  }
-  if (block) {
-    where.blockNumber = { in: block.split(",").map(Number) };
-  }
-  Object.assign(where, facetWhere);
 
   const [sets, total] = await Promise.all([
     prisma.cardSet.findMany({
@@ -125,7 +96,10 @@ export async function getCardBrowserData(
   );
   const initialCards = await prisma.card.findMany({
     where,
-    orderBy: { id: "asc" },
+    orderBy: buildCardOrderBy(
+      firstParam(params.sort),
+      firstParam(params.order)
+    ),
     skip: (page - 1) * limit,
     take: limit,
     select: CARD_BROWSER_SELECT,
@@ -139,15 +113,15 @@ export async function getCardBrowserData(
     sets,
     currentFilters: {
       q,
-      color,
-      type,
+      color: filters.color ?? "",
+      type: filters.type ?? "",
       set: effectiveSet,
-      block,
-      effectTags,
-      effectTraits,
-      counterMin,
-      counterMax,
-      originOnly,
+      block: filters.block ?? "",
+      effectTags: filters.effectTags ?? "",
+      effectTraits: filters.effectTraits ?? "",
+      counterMin: filters.counterMin ?? "",
+      counterMax: filters.counterMax ?? "",
+      originOnly: filters.originOnly ?? "",
     },
   };
 }

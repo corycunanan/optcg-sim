@@ -4,19 +4,30 @@
  */
 
 import { NextRequest } from "next/server";
-import { requireAdmin, apiSuccess, apiList, apiError } from "@/lib/api-response";
+import {
+  requireAdmin,
+  apiSuccess,
+  apiList,
+  apiError,
+} from "@/lib/api-response";
 import { prisma } from "@/lib/db";
 import { cardIdToOriginSet } from "@/lib/utils";
-import { CreateCardSchema, CardSearchParamsSchema } from "@/lib/validators/cards";
+import {
+  CreateCardSchema,
+  CardSearchParamsSchema,
+} from "@/lib/validators/cards";
 import { parseBody, isErrorResponse } from "@/lib/validators/helpers";
 import { searchLimiter, apiLimiter } from "@/lib/rate-limit";
 import { isSubstringSearchQueryTooShort } from "@/lib/search-query";
 import {
-  buildCardWhereClause,
   buildCardOrderBy,
   buildCardPagination,
+  resolveCardWhereClause,
 } from "@/lib/cards/search";
-import { CARD_PUBLIC_SELECT, CARD_SEARCH_SELECT } from "@/lib/cards/card-select";
+import {
+  CARD_PUBLIC_SELECT,
+  CARD_SEARCH_SELECT,
+} from "@/lib/cards/card-select";
 
 export async function GET(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown";
@@ -32,18 +43,18 @@ export async function GET(request: NextRequest) {
   }
 
   const parsed = CardSearchParamsSchema.safeParse(
-    Object.fromEntries(request.nextUrl.searchParams.entries()),
+    Object.fromEntries(request.nextUrl.searchParams.entries())
   );
   if (!parsed.success) {
     return apiError("Invalid search parameters", 400);
   }
   const params = parsed.data;
 
-  const where = buildCardWhereClause(params);
   const orderBy = buildCardOrderBy(params.sort, params.order);
   const { page, limit, skip } = buildCardPagination(params.page, params.limit);
 
   try {
+    const where = await resolveCardWhereClause(prisma, params);
     const [cards, total] = await Promise.all([
       prisma.card.findMany({
         where,

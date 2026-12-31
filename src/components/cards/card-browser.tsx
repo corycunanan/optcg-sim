@@ -242,7 +242,7 @@ export function CardBrowser({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search cards by name..."
+                placeholder="Search names, effect text and traits"
                 className="flex-1"
                 aria-describedby="card-search-help"
               />
@@ -255,7 +255,7 @@ export function CardBrowser({
               className="text-content-tertiary mt-2 text-sm"
             >
               {searchTooShort
-                ? "Enter at least 3 characters to search by name."
+                ? "Enter at least 3 characters to search."
                 : "Search by at least 3 characters, or leave blank to browse."}
             </p>
           </form>
