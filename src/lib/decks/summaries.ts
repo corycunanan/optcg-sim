@@ -82,12 +82,13 @@ export async function listDeckSummaries(userId: string) {
       leaderImageUrl: deck.leaderArtUrl ?? leader?.imageUrl ?? null,
       format: deck.format,
       totalCards: validation.stats.totalCards,
-      // OPT-617 — leader-inclusive, shared with the /decks page so the dots
-      // there and the colours here can never disagree.
+      // OPT-617 — leader-inclusive: every colour in the deck.
       colors: collectDeckColors(
         leader?.color ?? [],
         rows.map(({ card }) => card.color)
       ),
+      // A deck's color badges: the Leader's colors only (spec §4.3).
+      leaderColors: leader?.color ?? [],
       coverImage: rows[0]?.card.imageUrl ?? null,
       previewCards: pickPreviewCards(rows).map((row) => ({
         cardId: row.cardId,
