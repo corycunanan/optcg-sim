@@ -18,19 +18,24 @@ export const CardSearchParamsSchema = z.object({
     .optional(),
   color: z.string().optional(),
   type: z.string().optional(),
+  cost: z.string().optional(),
   costMin: z.string().optional(),
   costMax: z.string().optional(),
+  power: z.string().optional(),
   powerMin: z.string().optional(),
   powerMax: z.string().optional(),
+  counter: z.string().optional(),
   counterMin: z.string().optional(),
   counterMax: z.string().optional(),
   set: z.string().optional(),
+  originOnly: z.string().optional(),
   block: z.string().optional(),
   rarity: z.string().optional(),
   ban: z.string().optional(),
   traits: z.string().optional(),
   effectTags: z.string().optional(),
   effectTraits: z.string().optional(),
+  effects: z.string().optional(),
   attribute: z.string().optional(),
   page: z.string().optional(),
   limit: z.string().optional(),
@@ -234,6 +239,13 @@ export const DeckImportResponseSchema = z.object({
 
 export type DeckImportResponse = z.infer<typeof DeckImportResponseSchema>;
 
+/** One filter option: the value to search by, its label, and its card total. */
+export const FacetCountSchema = z.object({
+  value: z.string(),
+  label: z.string(),
+  count: z.number(),
+});
+
 /** GET /api/cards/facets response envelope. */
 export const CardFacetVocabularySchema = z.object({
   data: z.object({
@@ -251,6 +263,11 @@ export const CardFacetVocabularySchema = z.object({
         ),
       }),
     ),
+    counts: z.object({
+      traits: z.array(FacetCountSchema),
+      effects: z.array(FacetCountSchema),
+      rarities: z.array(FacetCountSchema),
+    }),
   }),
 });
 

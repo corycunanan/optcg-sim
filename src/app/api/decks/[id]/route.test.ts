@@ -73,6 +73,7 @@ beforeEach(() => {
   transactionMock.mockImplementation(
     async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({
+        $queryRaw: vi.fn(async () => [{ id: "deck-1" }]),
         deck: { update: deckUpdateMock },
         deckCard: {
           deleteMany: deckCardDeleteManyMock,

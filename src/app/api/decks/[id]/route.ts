@@ -17,6 +17,7 @@ import { prisma } from "@/lib/db";
 import { apiLimiter } from "@/lib/rate-limit";
 import { findCopyLimitViolations } from "@/lib/decks/copy-limits";
 import { CARD_SELECT } from "@/lib/decks/card-select";
+import { lockOwnedDeck } from "@/lib/decks/deck-lock";
 
 async function getDeckForUser(deckId: string, userId: string) {
   return prisma.deck.findFirst({
@@ -127,6 +128,8 @@ export async function PATCH(
     // Wrap delete + create + update in a transaction to prevent data loss
     const deck = await prisma.$transaction(async (tx) => {
       if (cards !== undefined) {
+        // One-copy changes take the same lock, so neither runs inside the other.
+        await lockOwnedDeck(tx, id, userId);
         await tx.deckCard.deleteMany({ where: { deckId: id } });
         if (cards.length > 0) {
           await tx.deckCard.createMany({

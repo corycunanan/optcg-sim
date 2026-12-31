@@ -236,6 +236,20 @@ describe("CardBrowser zero results", () => {
     expect(mocks.push).toHaveBeenCalledWith("/cards?set=all");
   });
 
+  it("clears filters that only a link can set, and keeps the sort", async () => {
+    mocks.searchParams = new URLSearchParams(
+      "set=OP16&cost=1,3&effects=ko&sort=cost:desc&page=2"
+    );
+    await renderBrowser();
+
+    const clearAll = renderer!.root
+      .findAllByType("button")
+      .find((node) => nodeText(node).includes("Clear all"));
+    await act(async () => clearAll!.props.onClick());
+
+    expect(mocks.push).toHaveBeenCalledWith("/cards?set=all&sort=cost%3Adesc");
+  });
+
   it("keeps the reset actions out of an unfiltered empty result", async () => {
     await renderBrowser({ set: "" });
 

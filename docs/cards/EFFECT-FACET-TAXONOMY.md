@@ -178,6 +178,56 @@
 
 ---
 
+## Card effect list
+
+**Purpose.** The Cards sidebar shows 21 plain-language effects instead of the detailed tags. `CARD_EFFECTS` in `src/lib/cards/card-effects.ts` owns the mapping. `GET /api/cards?effects=draw,ko` returns cards matching **any** picked effect, even when the tags behind them sit in different groups; `effectTags` keeps its OR-within, AND-across behavior. `GET /api/cards/facets` returns each effect with its fixed card total.
+
+**On Play.** `trigger:on_play`.
+
+**When Attacking.** `trigger:when_attacking`.
+
+**Activate: Main.** `trigger:activate_main`.
+
+**Counter.** `trigger:counter`, `trigger:counter_event`. The [Counter] ability, not the printed Counter number, which has its own filter.
+
+**Trigger.** `trigger:trigger`.
+
+**On K.O.** `trigger:on_ko`.
+
+**K.O.** `removal:ko`, `removal:ko:wipe`. Includes effects that K.O. your own cards.
+
+**Bounce.** `removal:bounce`, `removal:bounce:wipe`. Not exact. The tag also covers taking cards from your trash back to your hand (about 34 cards). Returning your own card as a cost is left out, and so are cards where the opponent picks what to return (EB01-028), which the extractor does not tag.
+
+**Draw.** `hand:draw`.
+
+**Search deck.** `hand:search`, `hand:search_trash`. `search_trash` looks at the deck and trashes the rest, so it belongs here (one card, OP03-083, only trashes). Effects that play a card straight from the deck are left out.
+
+**Play from trash.** `hand:play_from_trash`.
+
+**DON!! ramp.** `don:ramp`, `don:ramp:self`. Setting DON!! active is not ramp (Decision 2).
+
+**Add to Life.** `life:add`, `life:add:self`. Putting a card into the opponent's Life (`life:add:opponent`) is left out.
+
+**Power up.** `stat:power_up`, `stat:power_up:self`.
+
+**Power down.** `stat:power_down`, `stat:power_down:opponent`, `stat:power_to_zero`. Reducing your own card's power (`stat:power_down:self`) is left out.
+
+**Rest.** `state:rest`, `state:rest:opponent`. Resting Characters and Leaders. Resting your own cards and resting DON!! are left out.
+
+**Blocker.** `keyword:blocker`, `keyword:blocker:granted`. Has the keyword or gives it.
+
+**Rush.** `keyword:rush`, `keyword:rush_character`, and both `:granted` forms. Has the keyword or gives it, including Rush: Character.
+
+**Double Attack.** `keyword:double_attack`, `keyword:double_attack:granted`. Has the keyword or gives it.
+
+**Banish.** `keyword:banish`, `keyword:banish:granted`. Has the keyword or gives it.
+
+**No effect.** No tag. Read from the card: no effect text and no Trigger text.
+
+**Untagged effects.** `OPPONENT_ACTION` and `SCHEDULE_ACTION` bodies are not walked by the extractor, so an effect that exists only inside one is missing from its list entry and count. Changing the extractor is separate work.
+
+---
+
 ## Product decisions
 
 **Decision 1.** Removal excludes `SET_POWER_TO_ZERO`. Power-to-zero effects use `stat:power_to_zero` because they modify a card without removing it.
