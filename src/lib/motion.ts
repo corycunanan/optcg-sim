@@ -671,6 +671,14 @@ export const pickStateTransitionReduced = { duration: 0 } as const;
 export const handPickRise = board.card.handPickRise;
 /** Opacity of a card that cannot be picked while a pick is open (§6.1). */
 export const pickIneligibleOpacity = 0.32;
+/** The same dim for a card that floats over other board chrome (a pick
+ *  fan or grid over the turn bar): darkened, not see-through, so the turn
+ *  bar's labels don't show through it. A filter list per state, both with
+ *  the same functions so Motion can tween between them. */
+export const pickCardFilter = {
+  eligible: "grayscale(0) brightness(1)",
+  ineligible: `grayscale(1) brightness(${pickIneligibleOpacity})`,
+} as const;
 export const cardBlockerHighlight = board.card.blockerHighlight;
 export const cardKO = board.card.ko;
 export const cardCounterPulse = board.card.counterPulse;
