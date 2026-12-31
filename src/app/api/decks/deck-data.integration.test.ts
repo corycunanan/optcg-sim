@@ -272,7 +272,10 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
     await makeDeck("Has room", [["DD-RED-2", 1]], { updatedAt: day(1) });
     await makeDeck("At the limit", [["DD-RED-1", 4]], { updatedAt: day(3) });
     await makeDeck("Full without it", [["DD-ANY", 50]], { updatedAt: day(4) });
-    await makeDeck("Blue", [], { leaderId: "DD-L2", updatedAt: day(5) });
+    await makeDeck("Blue", [["DD-RED-1", 1]], {
+      leaderId: "DD-L2",
+      updatedAt: day(5),
+    });
     await makeDeck("Theirs", [], { userId: OTHER, updatedAt: day(6) });
     await makeDeck("Holds two", [["DD-RED-1", 2]], { updatedAt: day(2) });
 
@@ -284,11 +287,12 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
     expect(
       data.map((deck) => [deck.name, deck.copies, deck.totalCards, deck.canAdd])
     ).toEqual([
+      ["Full without it", 0, 50, false],
       ["At the limit", 4, 4, false],
       ["Holds two", 2, 2, true],
       ["Has room", 0, 1, true],
     ]);
-    expect(data[0].blockedMessage).toBe(
+    expect(data[1].blockedMessage).toBe(
       "This deck already has 4 copies of DD-RED-1."
     );
     expect(data[0]).toMatchObject({
@@ -320,7 +324,7 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
 
   it("lists decks with preview cards, legality and problems", async () => {
     await makeDeck("Draft", [
-      ["DD-RED-1", 4, ART],
+      ["DD-RED-1", 5, ART],
       ["DD-RED-2", 2],
       ["DD-RED-3", 2],
       ["DD-RED-4", 2],
@@ -346,8 +350,11 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
       ["DD-RED-3", image("DD-RED-3")],
       ["DD-RED-4", image("DD-RED-4")],
     ]);
-    expect(data[1].problems.map((problem) => problem.id)).toEqual([
-      "deck-size",
+    expect(
+      data[1].problems.map((problem) => [problem.id, problem.cards])
+    ).toEqual([
+      ["deck-size", []],
+      ["copy-limit", [{ cardId: "DD-RED-1", name: "DD-RED-1", quantity: 5 }]],
     ]);
     expect(JSON.stringify(body)).not.toMatch(/Some rules text|effectSchema/);
   });
@@ -377,7 +384,7 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
     const { data } = (await res.json()) as {
       data: { id: string; name: string };
     };
-    expect(data.name).toBe("Mine (copy)");
+    expect(data.name).toBe("Mine copy");
     expect(data.id).not.toBe(deck.id);
     expect(
       await db.deck.findUniqueOrThrow({ where: { id: data.id } })

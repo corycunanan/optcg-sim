@@ -6,6 +6,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import {
+  canDeckUseCard,
   checkCardAddition,
   type CardAdditionRefusal,
 } from "@/lib/deck-builder/add-card";
@@ -192,9 +193,9 @@ export async function removeCardCopy(
 }
 
 /**
- * The user's decks that can take a card, last edited first. A deck already
- * holding it stays listed when it can't take another copy, so one can still be
- * removed; `blockedMessage` says why. Returns null for an unknown card.
+ * The user's decks that can use a card, last edited first. One that is full or
+ * at the copy limit is listed with `canAdd` false and `blockedMessage` saying
+ * why (CARDS-AND-DECKS-SPEC §6.4). Returns null for an unknown card.
  */
 export async function listDecksForCard(userId: string, cardId: string) {
   const [card, decks] = await Promise.all([
@@ -230,7 +231,7 @@ export async function listDecksForCard(userId: string, cardId: string) {
       deck.cards,
       toRuleCard(card)
     );
-    if (!check.allowed && copies === 0) return [];
+    if (!canDeckUseCard(check)) return [];
 
     return [
       {

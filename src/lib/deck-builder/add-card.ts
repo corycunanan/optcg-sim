@@ -18,6 +18,20 @@ export type CardAdditionRefusal =
   | "RESTRICTED"
   | "DECK_FULL";
 
+/** Refusals that adding fewer copies or clearing space can't fix. */
+const UNUSABLE_REASONS: ReadonlySet<CardAdditionRefusal> = new Set([
+  "LEADER_CARD",
+  "COLOR",
+  "LEADER_RESTRICTION",
+  "BANNED",
+  "BANNED_PAIR",
+]);
+
+/** Whether the deck can use the card at all, even if there's no room now. */
+export function canDeckUseCard(check: CardAdditionCheck): boolean {
+  return check.allowed || !UNUSABLE_REASONS.has(check.reason);
+}
+
 export type CardAdditionCheck =
   | { allowed: true }
   | { allowed: false; reason: CardAdditionRefusal; message: string };

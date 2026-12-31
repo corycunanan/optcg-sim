@@ -72,6 +72,9 @@ export async function listDeckSummaries(userId: string) {
       return card ? [{ ...row, card }] : [];
     });
     const validation = validateStoredDeck(deck, cardById);
+    const quantityById = new Map(
+      deck.cards.map((row) => [row.cardId, row.quantity])
+    );
 
     return {
       id: deck.id,
@@ -97,7 +100,17 @@ export async function listDeckSummaries(userId: string) {
       isLegal: validation.isValid,
       problems: validation.results
         .filter((result) => !result.passed && result.severity === "error")
-        .map(({ id, rule, message }) => ({ id, rule, message })),
+        .map(({ id, rule, message, cardIds = [] }) => ({
+          id,
+          rule,
+          message,
+          // Names and copies, so the problem list can word each rule itself.
+          cards: cardIds.map((cardId) => ({
+            cardId,
+            name: cardById.get(cardId)?.name ?? cardId,
+            quantity: quantityById.get(cardId) ?? 0,
+          })),
+        })),
       createdAt: deck.createdAt,
       updatedAt: deck.updatedAt,
     };

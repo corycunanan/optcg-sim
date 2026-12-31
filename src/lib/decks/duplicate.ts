@@ -1,12 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
-/** "Name (copy)", then "Name (copy 2)" and up, skipping names already taken. */
+/** "Name copy", then "Name copy 2" and up, skipping names already taken. */
 export function nextCopyName(name: string, taken: ReadonlySet<string>): string {
-  const base = name.replace(/ \(copy(?: \d+)?\)$/, "");
-  let candidate = `${base} (copy)`;
+  const base = name.replace(/ copy(?: \d+)?$/, "");
+  let candidate = `${base} copy`;
   for (let n = 2; taken.has(candidate); n += 1) {
-    candidate = `${base} (copy ${n})`;
+    candidate = `${base} copy ${n}`;
   }
   return candidate;
 }

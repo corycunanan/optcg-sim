@@ -130,7 +130,19 @@ export const DeckSummaryListResponseSchema = z.object({
       ),
       isLegal: z.boolean(),
       problems: z.array(
-        z.object({ id: z.string(), rule: z.string(), message: z.string() })
+        z.object({
+          id: z.string(),
+          rule: z.string(),
+          message: z.string(),
+          /** The cards at fault. A Leader in a banned pair has quantity 0. */
+          cards: z.array(
+            z.object({
+              cardId: z.string(),
+              name: z.string(),
+              quantity: z.number(),
+            })
+          ),
+        })
       ),
       createdAt: z.string(),
       updatedAt: z.string(),
