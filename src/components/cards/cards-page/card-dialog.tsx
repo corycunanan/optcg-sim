@@ -105,12 +105,16 @@ export function CardDialog({
         <DialogOverlay />
         <DialogPrimitive.Content
           aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            panelRef.current?.focus();
+          }}
           // The arrows belong to the dialog but stand outside its panel, so the
           // content is the whole window. A click beside the panel still closes.
           onClick={(event) => {
             if (event.target === event.currentTarget) onClose();
           }}
-          className="data-[state=open]:animate-in data-[state=open]:fade-in-0 fixed inset-0 z-50 grid grid-cols-2 grid-rows-[auto_minmax(0,1fr)] content-start gap-2 duration-200 outline-none min-[640px]:p-4 min-[1024px]:grid-cols-[auto_minmax(0,65rem)_auto] min-[1024px]:grid-rows-1 min-[1024px]:items-center min-[1024px]:justify-between min-[1024px]:gap-4 [@media(min-width:1024px)_and_(min-height:852px)]:items-start [@media(min-width:1024px)_and_(min-height:852px)]:top-24"
+          className="data-[state=open]:animate-in data-[state=open]:fade-in-0 fixed inset-0 z-50 grid grid-cols-2 grid-rows-[auto_minmax(0,1fr)] content-start gap-2 duration-200 outline-none min-[640px]:p-4 min-[1024px]:grid-cols-[auto_minmax(0,65rem)_auto] min-[1024px]:grid-rows-1 min-[1024px]:items-center min-[1024px]:justify-between min-[1024px]:gap-4 [@media(min-width:1024px)_and_(min-height:852px)]:items-start [@media(min-width:1024px)_and_(min-height:852px)]:pt-16"
         >
           <div className="pointer-events-none flex min-[1024px]:self-center min-[1440px]:w-30 min-[1440px]:justify-end">
             <span className="pointer-events-auto">
@@ -120,7 +124,7 @@ export function CardDialog({
           <div
             ref={panelRef}
             tabIndex={-1}
-            className="border-border bg-popover text-popover-foreground order-last col-span-2 max-h-full overflow-y-auto rounded-lg border p-4 shadow-lg outline-none min-[640px]:p-8 min-[1024px]:order-none min-[1024px]:col-span-1 min-[1024px]:min-h-165"
+            className="border-border bg-popover text-popover-foreground relative order-last col-span-2 max-h-full overflow-y-auto rounded-lg border p-4 shadow-lg outline-none min-[640px]:p-8 min-[1024px]:order-none min-[1024px]:col-span-1 min-[1024px]:min-h-165 [@media(min-width:1024px)_and_(min-height:852px)]:mt-8"
           >
             {card ? (
               <CardDetails
@@ -172,7 +176,13 @@ function useCard(cardId: string, listed: CardSearchResult | undefined) {
 function CloseButton() {
   return (
     <DialogClose asChild>
-      <Button variant="ghost" size="icon-md" aria-label="Close">
+      <Button
+        variant="ghost"
+        size="icon-md"
+        aria-label="Close"
+        // With the columns stacked, it belongs above the art.
+        className="max-[1023px]:bg-popover shrink-0 max-[1023px]:absolute max-[1023px]:top-4 max-[1023px]:right-4"
+      >
         <X aria-hidden />
       </Button>
     </DialogClose>
@@ -288,8 +298,12 @@ function CardDetails({
         )}
         {(card.effectText || card.triggerText) && (
           <div className="border-border bg-surface-1 flex flex-col gap-4 rounded-md border p-4 text-base">
-            {card.effectText && <EffectText text={card.effectText} />}
-            {card.triggerText && <EffectText text={card.triggerText} />}
+            {card.effectText && (
+              <EffectText text={card.effectText} className="text-base" />
+            )}
+            {card.triggerText && (
+              <EffectText text={card.triggerText} className="text-base" />
+            )}
           </div>
         )}
         {effects.length > 0 && (

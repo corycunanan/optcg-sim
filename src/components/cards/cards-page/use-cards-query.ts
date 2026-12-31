@@ -26,10 +26,13 @@ export function useCardsQuery(latestSet: string) {
   // The deck builder opens over this page at its own address. The page behind
   // it stays as it was.
   const onPage = usePathname() === "/cards";
-  const address = useSearchParams();
-  const [searchParams, setSearchParams] = useState(address);
-  if (onPage && searchParams !== address) setSearchParams(address);
-  const query = useMemo(() => parseCardsQuery(searchParams), [searchParams]);
+  const address = useSearchParams().toString();
+  const [search, setSearch] = useState(address);
+  if (onPage && search !== address) setSearch(address);
+  const query = useMemo(
+    () => parseCardsQuery(new URLSearchParams(search)),
+    [search]
+  );
 
   const newViewRef = useRef(false);
 

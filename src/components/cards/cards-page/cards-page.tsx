@@ -124,7 +124,7 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
   return (
     <TooltipProvider>
       <div ref={pageRef} className="@container/cards flex min-h-0 flex-1">
-        <aside className="border-border hidden w-74 shrink-0 flex-col border-r @min-[1200px]/cards:flex">
+        <aside className="border-border hidden w-74 shrink-0 flex-col border-r @min-[1100px]/cards:flex">
           {sidebar}
         </aside>
         <div
@@ -166,7 +166,7 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
                       type="button"
                       size="md"
                       elevation="flat"
-                      className="@min-[1200px]/cards:hidden"
+                      className="@min-[1100px]/cards:hidden"
                     >
                       <ListFilter aria-hidden />
                       Filters
