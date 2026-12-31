@@ -129,18 +129,12 @@ export const DeckSummaryListResponseSchema = z.object({
         })
       ),
       isLegal: z.boolean(),
+      /** Broken rules worded for `DeckStatusBadge`; empty when legal. */
       problems: z.array(
         z.object({
           id: z.string(),
-          rule: z.string(),
-          message: z.string(),
-          /** The cards at fault. A Leader in a banned pair has quantity 0. */
-          cards: z.array(
-            z.object({
-              cardId: z.string(),
-              name: z.string(),
-              quantity: z.number(),
-            })
+          parts: z.array(
+            z.object({ text: z.string(), cardId: z.string().optional() })
           ),
         })
       ),

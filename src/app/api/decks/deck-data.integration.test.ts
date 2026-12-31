@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { deckProblemText } from "@/lib/deck-builder/deck-problems";
 import {
   DeckCardChangeResponseSchema,
   DeckHoldingsResponseSchema,
@@ -350,11 +351,9 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
       ["DD-RED-3", image("DD-RED-3")],
       ["DD-RED-4", image("DD-RED-4")],
     ]);
-    expect(
-      data[1].problems.map((problem) => [problem.id, problem.cards])
-    ).toEqual([
-      ["deck-size", []],
-      ["copy-limit", [{ cardId: "DD-RED-1", name: "DD-RED-1", quantity: 5 }]],
+    expect(data[1].problems.map(deckProblemText)).toEqual([
+      "Add 38 more cards.",
+      "Too many copies (limit 4): DD-RED-1 (5).",
     ]);
     expect(JSON.stringify(body)).not.toMatch(/Some rules text|effectSchema/);
   });
