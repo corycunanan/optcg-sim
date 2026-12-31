@@ -54,9 +54,6 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
   const [showImport, setShowImport] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [isLoading, setIsLoading] = useState(!!deckId);
-  const [leaderSelectedArtUrl, setLeaderSelectedArtUrl] = useState<
-    string | null
-  >(null);
 
   useRegisterDeckNavigationGuard(state.isDirty, state.name, {
     state,
@@ -92,6 +89,7 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
             name: data.name,
             format: data.format ?? "Standard",
             leader: data.leader,
+            leaderArtUrl: data.leaderArtUrl,
             cards: cardsMap,
             sleeveUrl: data.sleeveUrl ?? null,
             donArtUrl: data.donArtUrl ?? null,
@@ -101,9 +99,6 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
           },
         });
 
-        if (data.leaderArtUrl) {
-          setLeaderSelectedArtUrl(data.leaderArtUrl);
-        }
       } catch {
         toast.error("Couldn't load that deck. Returning to your deck list.");
         router.push("/decks");
@@ -147,7 +142,7 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
     const payload = {
       name: state.name,
       leaderId: state.leader.id,
-      leaderArtUrl: leaderSelectedArtUrl ?? null,
+      leaderArtUrl: state.leaderArtUrl,
       sleeveUrl: state.sleeveUrl ?? null,
       donArtUrl: state.donArtUrl ?? null,
       donBackUrl: state.donBackUrl ?? null,
@@ -182,7 +177,7 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
           : "Save failed. Your changes are still here — try again."
       );
     }
-  }, [state, leaderSelectedArtUrl, router]);
+  }, [state, router]);
 
   // Add card handler
   const addCard = useCallback((card: DeckCardEntry["card"]) => {
@@ -329,7 +324,7 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
                 <DeckBuilderList
                   cards={Array.from(state.cards.values())}
                   leader={state.leader}
-                  leaderArtUrl={leaderSelectedArtUrl}
+                  leaderArtUrl={state.leaderArtUrl}
                   onIncrement={(id) =>
                     dispatch({ type: "INCREMENT_CARD", cardId: id })
                   }
@@ -338,11 +333,10 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
                   }
                   onSetArtVariant={setArtVariant}
                   onAddCard={addCard}
-                  onRemoveLeader={() => {
-                    dispatch({ type: "REMOVE_LEADER" });
-                    setLeaderSelectedArtUrl(null);
-                  }}
-                  onSetLeaderArt={setLeaderSelectedArtUrl}
+                  onRemoveLeader={() => dispatch({ type: "REMOVE_LEADER" })}
+                  onSetLeaderArt={(artUrl) =>
+                    dispatch({ type: "SET_LEADER_ART", artUrl })
+                  }
                   totalCards={validation.stats.totalCards}
                 />
 

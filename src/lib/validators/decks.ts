@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CardResponseSchema, CardSearchParamsSchema } from "./cards";
 
 const DeckCardSchema = z.object({
   cardId: z.string().min(1),
@@ -142,4 +143,44 @@ export const DeckSummaryListResponseSchema = z.object({
       updatedAt: z.string(),
     })
   ),
+});
+
+/** GET /api/cards/pool — the cards a Leader can use. */
+export const CardPoolParamsSchema = CardSearchParamsSchema.pick({
+  q: true,
+  set: true,
+  type: true,
+  color: true,
+  cost: true,
+  page: true,
+  limit: true,
+}).extend({ leader: z.string().min(1) });
+
+/** A card as the deck builder lists it: all a deck needs, and its art. */
+export const PoolCardSchema = CardResponseSchema.extend({
+  artVariants: z.array(
+    z.object({ id: z.string(), label: z.string(), imageUrl: z.string() })
+  ),
+});
+
+export type PoolCard = z.infer<typeof PoolCardSchema>;
+
+export const CardPoolResponseSchema = z.object({
+  data: z.array(PoolCardSchema),
+  pagination: z.object({
+    total: z.number(),
+    page: z.number(),
+    limit: z.number(),
+    totalPages: z.number(),
+  }),
+});
+
+/** GET /api/cards/leaders response envelope. */
+export const LeaderListResponseSchema = z.object({
+  data: z.array(PoolCardSchema),
+});
+
+/** GET /api/sets response envelope. */
+export const SetListResponseSchema = z.object({
+  data: z.array(z.object({ setLabel: z.string(), setName: z.string() })),
 });

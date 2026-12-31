@@ -187,3 +187,98 @@ describe("deckBuilderReducer deck customization", () => {
     expect(state.donBackUrl).toBeNull();
   });
 });
+
+describe("new builder actions", () => {
+  const leader = (id: string, color: string) => ({
+    ...makeCard(id),
+    type: "Leader",
+    color: [color],
+  });
+  const row = (id: string, color: string, quantity: number): DeckCardEntry => ({
+    cardId: id,
+    quantity,
+    selectedArtUrl: null,
+    card: { ...makeCard(id), color: [color] },
+  });
+  const deck = () => ({
+    ...createInitialState(),
+    leader: leader("L-BLUE", "Blue"),
+    leaderArtUrl: "blue-alt.png",
+    testOrder: { life: ["B"], hand: [] },
+    sleeveUrl: "sleeve.png",
+    cards: new Map([
+      ["B", row("B", "Blue", 4)],
+      ["R", row("R", "Red", 2)],
+    ]),
+  });
+
+  it("PICK_LEADER takes out the cards the new Leader can't use", () => {
+    const next = deckBuilderReducer(deck(), {
+      type: "PICK_LEADER",
+      leader: leader("L-RED", "Red"),
+      artUrl: "red-alt.png",
+    });
+    expect([...next.cards.keys()]).toEqual(["R"]);
+    expect(next).toMatchObject({
+      leaderArtUrl: "red-alt.png",
+      testOrder: null,
+      sleeveUrl: "sleeve.png",
+      isDirty: true,
+    });
+  });
+
+  it("picking the same Leader only changes its art", () => {
+    const before = deck();
+    const same = { type: "PICK_LEADER", leader: before.leader! } as const;
+    expect(
+      deckBuilderReducer(before, { ...same, artUrl: before.leaderArtUrl })
+    ).toBe(before);
+    const next = deckBuilderReducer(before, { ...same, artUrl: null });
+    expect(next).toMatchObject({ leaderArtUrl: null, isDirty: true });
+    expect(next.cards).toBe(before.cards);
+    expect(next.testOrder).toBe(before.testOrder);
+  });
+
+  it("REPLACE_CARDS replaces, merges, limits and filters the list", () => {
+    const next = deckBuilderReducer(deck(), {
+      type: "REPLACE_CARDS",
+      leader: null,
+      cards: [row("N", "Blue", 3), row("N", "Blue", 3), row("R", "Red", 1)],
+    });
+    expect([...next.cards.values()].map((e) => [e.cardId, e.quantity])).toEqual(
+      [["N", 4]]
+    );
+    expect(next).toMatchObject({
+      leaderArtUrl: "blue-alt.png",
+      sleeveUrl: "sleeve.png",
+      testOrder: null,
+    });
+  });
+
+  it("REPLACE_CARDS keeps every card while there is no Leader", () => {
+    const next = deckBuilderReducer(createInitialState(), {
+      type: "REPLACE_CARDS",
+      leader: null,
+      cards: [row("N", "Blue", 3), row("R", "Red", 1)],
+    });
+    expect(next.cards.size).toBe(2);
+  });
+
+  it("ADD_CARD uses the picked art only for a card new to the deck", () => {
+    const card = makeCard("NEW");
+    const once = deckBuilderReducer(createInitialState(), {
+      type: "ADD_CARD",
+      card,
+      artUrl: "one.png",
+    });
+    const twice = deckBuilderReducer(once, {
+      type: "ADD_CARD",
+      card,
+      artUrl: "two.png",
+    });
+    expect(twice.cards.get("NEW")).toMatchObject({
+      quantity: 2,
+      selectedArtUrl: "one.png",
+    });
+  });
+});
