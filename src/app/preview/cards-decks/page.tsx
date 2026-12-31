@@ -2,11 +2,16 @@
 
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Image as ImageIcon } from "lucide-react";
+import { CardSearchBar } from "@/components/cards/card-search-bar";
 import { CardTile, CardTileControl } from "@/components/cards/card-tile";
 import { ColorBadge } from "@/components/cards/color-badge";
 import { DeckStatusBadge } from "@/components/decks/deck-status-badge";
 import {
   Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
   NumberBadge,
   Popover,
   PopoverContent,
@@ -55,6 +60,7 @@ export default function CardsAndDecksPreviewPage() {
       <div className="mx-auto flex max-w-6xl flex-col gap-12">
         <h1 className="font-display text-3xl">Cards and decks pieces</h1>
         <BadgesSection />
+        <SearchSection />
         <TilesSection />
       </div>
     </div>
@@ -112,6 +118,56 @@ function BadgesSection() {
         <Button size="md" onClick={() => setHasBannedCard(false)}>
           Remove banned card
         </Button>
+      </div>
+    </Section>
+  );
+}
+
+const SETS = [
+  ...sampleSets("OP", 18),
+  ...sampleSets("ST", 36),
+  ...sampleSets("EB", 5),
+  ...sampleSets("PRB", 2),
+  { setLabel: "P", setName: "Promotion cards" },
+];
+
+function sampleSets(prefix: string, count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    setLabel: `${prefix}-${String(i + 1).padStart(2, "0")}`,
+    setName: `Sample set ${i + 1}`,
+  }));
+}
+
+function SearchSection() {
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const bar = (
+    <CardSearchBar
+      value={query}
+      onSearch={setQuery}
+      sets={{ options: SETS, selected, onChange: setSelected }}
+    />
+  );
+
+  return (
+    <Section title="Search bar">
+      {bar}
+      <div className="flex items-center gap-3 pt-3">
+        <p className="text-content-tertiary text-sm">
+          Searching for: {query || "nothing"}
+        </p>
+        <Button size="md" onClick={() => setQuery("")}>
+          Clear search
+        </Button>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button size="md">Open in a dialog</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogTitle>Search bar in a dialog</DialogTitle>
+            {bar}
+          </DialogContent>
+        </Dialog>
       </div>
     </Section>
   );
