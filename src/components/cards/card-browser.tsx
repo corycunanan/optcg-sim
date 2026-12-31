@@ -170,17 +170,21 @@ export function CardBrowser({
     [currentFilters, updateFilters]
   );
 
+  // Links can carry filters the dialog has no control for (cost, effects…), so
+  // everything but the sort counts as a filter here and is dropped on clear.
+  const hasUrlFilters = [...searchParams.keys()].some(
+    (key) => !["set", "sort", "order", "page"].includes(key)
+  );
+
   const clearAllFilters = useCallback(() => {
     setSearch("");
-    updateFilters({
-      q: "",
-      set: ALL_CARD_SETS_FILTER,
-      color: "",
-      type: "",
-      block: "",
-      originOnly: "",
-    });
-  }, [updateFilters]);
+    const params = new URLSearchParams({ set: ALL_CARD_SETS_FILTER });
+    for (const key of ["sort", "order"]) {
+      const value = searchParams.get(key);
+      if (value) params.set(key, value);
+    }
+    router.push(`${routePath}?${params.toString()}`);
+  }, [routePath, router, searchParams]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -269,7 +273,11 @@ export function CardBrowser({
         >
           {initialCards.length === 0 ? (
             <NoCardsFound
-              hasFilters={activeFilterCount > 0 || Boolean(currentFilters.q)}
+              hasFilters={
+                activeFilterCount > 0 ||
+                Boolean(currentFilters.q) ||
+                hasUrlFilters
+              }
               onEditFilters={() => setFiltersOpen(true)}
               onClearAll={clearAllFilters}
             />
