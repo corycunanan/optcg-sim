@@ -21,7 +21,7 @@ const meta = {
     },
     size: {
       control: { type: "select" },
-      options: ["default", "sm", "lg", "icon", "icon-sm"],
+      options: ["default", "sm", "md", "lg", "icon", "icon-sm", "icon-md"],
     },
   },
   args: {

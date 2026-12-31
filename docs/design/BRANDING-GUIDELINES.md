@@ -519,7 +519,7 @@ Dark surface, consistent across all pages:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ [Logo]      Cards  Decks  Play  Social          [User Menu] │
+│ [OPTCG]  Play  Decks  Cards                     [User Menu] │
 │                                                              │
 │ bg: var(--surface-nav) — oklch(18% 0.020 245)               │
 │ text: var(--text-inverse)                                     │
@@ -530,6 +530,7 @@ Dark surface, consistent across all pages:
 └──────────────────────────────────────────────────────────────┘
 ```
 
+- The logo is the wordmark "OPTCG" in the same treatment at 20px (16px under 640px), gold (`--accent-text`). It links to the home page, which has no tab, and never takes the active fill.
 - Canonical nav-link treatment: Erode 16px/700, uppercase, `0.04em` letter spacing. Applied by `.font-nav` (`src/app/globals.css`) in `src/components/nav/navbar.tsx`; shipped with OPT-534 (#399).
 - Resting: `--text-inverse` at 70% alpha; hover/focus: `--text-inverse` on a 10% white-alpha surface
 - Active: `--text-inverse` on a 10% white-alpha surface; hover raises the surface to 15%

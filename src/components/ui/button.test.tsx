@@ -24,7 +24,7 @@ describe("Button", () => {
     }
   );
 
-  it.each(["sm", "icon", "icon-sm"] as const)(
+  it.each(["sm", "md", "icon", "icon-sm", "icon-md"] as const)(
     "keeps medium text for the %s size",
     (size) => {
       render(<Button size={size}>{size}</Button>);
@@ -43,8 +43,8 @@ describe("Button", () => {
 
   const RAISED_VARIANTS = ["default", "outline", "destructive", "gold"] as const;
   const FLAT_VARIANTS = ["ghost", "link"] as const;
-  const RAISED_SIZES = ["default", "sm", "lg"] as const;
-  const ICON_SIZES = ["icon", "icon-sm"] as const;
+  const RAISED_SIZES = ["default", "sm", "md", "lg"] as const;
+  const ICON_SIZES = ["icon", "icon-sm", "icon-md"] as const;
 
   function elevationOf(name: string) {
     const button = screen.getByRole("button", { name });

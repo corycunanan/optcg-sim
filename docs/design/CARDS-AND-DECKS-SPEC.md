@@ -57,7 +57,7 @@ Cory's answers from 2026-12-31. They override the canvas.
 | Browse sets page | Retired; its address leads to Cards | §14 |
 | Small screens | Built for 1280px and wider; below that, columns stack and the builder fills the screen | §12 |
 
-Three points were not asked and follow today: the logo links to the home page, search needs 3 characters, and old deck links keep working.
+Three points were not asked and follow today: the home page stays reachable from the logo, search needs 3 characters, and old deck links keep working.
 
 ## 3. Tokens and scales
 
@@ -136,7 +136,7 @@ With reduced motion: no tilt, no pulse, and the flip swaps faces at once.
 
 ### 4.1 Navbar
 
-64 px high, tabs **Play / Decks / Cards**. The Home tab goes away; the logo links to `/`. Nothing else changes. The friends rail stays where it is, and page widths below are measured without it.
+64 px high, tabs **Play / Decks / Cards**. The Home tab goes away. The navbar had no logo, so OPT-1143 added one: the wordmark "OPTCG", which links to `/` **(proposed)**. Nothing else changes. The friends rail stays where it is, and page widths below are measured without it.
 
 ### 4.2 Number badge
 
@@ -605,6 +605,7 @@ Choices made while writing this that nobody decided. Building goes ahead with th
 9. **Card counts** next to sets and quick filter options, drawn on the canvas, are left out because no ticket provides them (§5.3).
 10. **Darker surfaces:** the sidebar and builder use the page color, because the canvas's in-between shade has no token (§3.4).
 11. **Error, loading and empty texts** marked as proposed in §5.8, §7, §8, §9.5 and §10.7.
+12. **Navbar logo:** the wordmark "OPTCG" stands in for the Home tab. The app had no logo to link from, and the canvas draws none (§4.1).
 
 ## 16. Today on main
 
