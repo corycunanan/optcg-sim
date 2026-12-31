@@ -19,7 +19,7 @@ import {
 import {
   cardStagger,
   cardTransitions,
-  pickIneligibleOpacity,
+  pickCardFilter,
   pickLabelIn,
   pickSettleDelay,
   pickStateTransition,
@@ -287,14 +287,16 @@ export function PickFanCard({
     <motion.div
       className="relative h-full w-full"
       initial={
-        settling ? { y: 0, opacity: 1, filter: "grayscale(0)" } : false
+        settling ? { y: 0, filter: pickCardFilter.eligible } : false
       }
       animate={{
         // Every pick card sits at one height, eligible or not (Cory,
         // 2026-12-08): the ring and label mark the eligible ones.
         y: 0,
-        opacity: ineligible ? pickIneligibleOpacity : 1,
-        filter: ineligible ? "grayscale(1)" : "grayscale(0)",
+        // A card that cannot be picked darkens rather than turning
+        // see-through: the fan sits over the turn bar, whose phase name
+        // would otherwise show through it.
+        filter: ineligible ? pickCardFilter.ineligible : pickCardFilter.eligible,
         scale: dragging || grabbed ? 1.06 : 1,
       }}
       transition={
