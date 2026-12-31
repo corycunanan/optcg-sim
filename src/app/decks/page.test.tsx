@@ -1,165 +1,94 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const authMock = vi.fn();
-const deckFindManyMock = vi.fn();
+const listMock = vi.fn();
 
 vi.mock("@/auth", () => ({ auth: authMock }));
-vi.mock("@/lib/db", () => ({
-  prisma: {
-    deck: { findMany: (...args: unknown[]) => deckFindManyMock(...args) },
-  },
-}));
+vi.mock("@/lib/decks/summaries", () => ({ listDeckSummaries: listMock }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);
   },
-  useRouter: () => ({ refresh: vi.fn() }),
 }));
 
 const DecksPage = (await import("./page")).default;
 
-const LEADER = {
-  id: "OP01-001",
-  name: "Roronoa Zoro",
-  type: "Leader",
-  color: ["Red"],
-  cost: null,
-  power: 5000,
-  counter: null,
-  life: 5,
-  traits: ["Supernovas"],
-  attribute: ["Slash"],
-  effectText: "Effect body",
-  triggerText: null,
-  imageUrl: "https://cdn.example/base/OP01-001.png",
+const READY = {
+  id: "deck-1",
+  name: "Red Zoro",
+  leaderImageUrl: "/leader.png",
+  leaderColors: ["Red"],
+  // A dual-color card in the deck must not add a badge.
+  colors: ["Red", "Green"],
+  previewCards: [{ cardId: "A", name: "A", imageUrl: "/a.png", quantity: 4 }],
+  totalCards: 50,
+  problems: [],
+};
+const DRAFT = {
+  ...READY,
+  id: "deck-2",
+  name: "Draft",
+  totalCards: 38,
+  problems: [{ id: "deck-size", parts: [{ text: "Add 12 more cards." }] }],
 };
 
-function deckRecord(overrides: Record<string, unknown> = {}) {
-  return {
-    id: "deck-1",
-    name: "Straw Hat Aggro",
-    leaderId: "OP01-001",
-    leaderArtUrl: null,
-    updatedAt: new Date("2026-04-29T12:00:00.000Z"),
-    cards: [
-      { quantity: 4, card: { color: ["Red"] } },
-      { quantity: 3, card: { color: ["Green"] } },
-    ],
-    leader: LEADER,
-    ...overrides,
-  };
-}
-
-/** Renders the async server component's returned tree. */
-async function renderPage() {
-  render(await DecksPage());
-}
-
 beforeEach(() => {
-  authMock.mockReset();
-  deckFindManyMock.mockReset();
   authMock.mockResolvedValue({ user: { id: "user-1" } });
-  deckFindManyMock.mockResolvedValue([deckRecord()]);
+  listMock.mockResolvedValue([READY, DRAFT]);
 });
-
 afterEach(cleanup);
 
-describe("DecksPage", () => {
-  it("renders Decks as the single level-one heading", async () => {
-    await renderPage();
+it("puts New deck first and links every tile to its deck page", async () => {
+  render(await DecksPage());
 
-    const headings = screen.getAllByRole("heading", { level: 1 });
-    expect(headings).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1, name: "Decks" })).toBe(
-      headings[0]
-    );
-    expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "+ New Deck" })).toBeTruthy();
-  });
+  expect(listMock).toHaveBeenCalledWith("user-1");
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Your Decks" })
+  ).toBeTruthy();
+  expect(screen.getByText("2").textContent).toBe("2 decks");
+  expect(
+    screen
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")])
+  ).toEqual([
+    ["New deck", "/decks/new"],
+    ["Red Zoro", "/decks/deck-1"],
+    ["Draft", "/decks/deck-2"],
+  ]);
+});
 
-  it("loads the leader through the Deck.leader relation in one query", async () => {
-    await renderPage();
+it("shows the Leader's colors and whether the deck is ready", async () => {
+  render(await DecksPage());
+  const tile = within(screen.getAllByRole("listitem")[1]);
 
-    expect(deckFindManyMock).toHaveBeenCalledTimes(1);
-    const args = deckFindManyMock.mock.calls[0][0];
-    expect(args.where).toEqual({ userId: "user-1" });
-    // The tooltip needs the leader's rules text and stats, so they come down
-    // with the deck rather than through a second card.findMany.
-    expect(args.include.leader.select).toMatchObject({
-      life: true,
-      power: true,
-      effectText: true,
-      triggerText: true,
-      type: true,
-      color: true,
-    });
-  });
+  expect(tile.getByText("Red")).toBeTruthy();
+  expect(tile.queryByText("Green")).toBeNull();
+  expect(tile.getByText("Ready")).toBeTruthy();
+});
 
-  it("renders the leader's chosen art variant over the base printing", async () => {
-    deckFindManyMock.mockResolvedValue([
-      deckRecord({
-        leaderArtUrl: "https://cdn.example/variant/OP01-001_p2.png",
-      }),
-    ]);
+it("lists a deck's problems from a button outside the tile's link", async () => {
+  render(await DecksPage());
+  const badge = screen.getByRole("button", { name: /38\/50 cards/ });
 
-    await renderPage();
+  expect(badge.closest("a")).toBeNull();
+  await userEvent.click(badge);
+  expect(screen.getByText("Add 12 more cards.")).toBeTruthy();
+});
 
-    expect(screen.getByRole("listitem").querySelector("img")!.src).toBe(
-      "https://cdn.example/variant/OP01-001_p2.png"
-    );
-  });
+it("says so when there are no decks, with New deck alone", async () => {
+  listMock.mockResolvedValue([]);
+  render(await DecksPage());
 
-  it("falls back to the base printing when no variant is selected", async () => {
-    await renderPage();
+  expect(screen.getByText("You have no decks yet.")).toBeTruthy();
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+});
 
-    expect(screen.getByRole("listitem").querySelector("img")!.src).toBe(
-      "https://cdn.example/base/OP01-001.png"
-    );
-  });
+it("sends signed-out visitors to sign in", async () => {
+  authMock.mockResolvedValue(null);
 
-  it("counts the main deck and shows a leader-inclusive colour identity", async () => {
-    await renderPage();
-    const listItem = screen.getByRole("listitem");
-
-    expect(within(listItem).getByText("7/50")).toBeTruthy();
-    expect(
-      [
-        ...within(listItem)
-          .getByRole("group", { name: "Deck colors" })
-          .querySelectorAll('[role="img"]'),
-      ].map((node) => node.getAttribute("aria-label"))
-    ).toEqual(["Red deck color", "Green deck color"]);
-  });
-
-  it("shows the leader's colour on a deck with no main-deck cards yet", async () => {
-    deckFindManyMock.mockResolvedValue([deckRecord({ cards: [] })]);
-
-    await renderPage();
-
-    expect(
-      screen
-        .getByRole("group", { name: "Deck colors" })
-        .querySelectorAll('[role="img"]')
-    ).toHaveLength(1);
-    expect(screen.getByText("0/50")).toBeTruthy();
-  });
-
-  it("keeps the empty state when the user has no decks", async () => {
-    deckFindManyMock.mockResolvedValue([]);
-
-    await renderPage();
-
-    expect(screen.getByText("No decks yet")).toBeTruthy();
-    expect(screen.queryByRole("listitem")).toBeNull();
-    expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
-  });
-
-  it("redirects signed-out visitors to login", async () => {
-    authMock.mockResolvedValue(null);
-
-    await expect(DecksPage()).rejects.toThrow("redirect:/login");
-  });
+  await expect(DecksPage()).rejects.toThrow("redirect:/login");
 });
