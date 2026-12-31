@@ -6,6 +6,9 @@ import { validateStoredDeck, type DeckRuleCard } from "@/lib/decks/playable";
 
 const PREVIEW_CARD_COUNT = 4;
 
+/** OPT-199: caps what one API read returns. Your Decks loads every deck. */
+export const DECK_LIST_API_LIMIT = 200;
+
 /** Most copies first, ties to the higher cost, then card ID so it's stable. */
 function pickPreviewCards<
   T extends { cardId: string; quantity: number; card: DeckRuleCard },
@@ -21,20 +24,18 @@ function pickPreviewCards<
 }
 
 /**
- * Everything a deck tile shows, for all of a user's decks, last edited first.
+ * Everything a deck tile shows, for all of a user's decks (or the
+ * first `limit`), last edited first.
  *
  * Two queries however many decks there are: legality needs each card's rules
  * text and effect schema, so distinct cards load once instead of once per deck,
  * and none of that text is returned.
  */
-export async function listDeckSummaries(userId: string) {
-  // OPT-199 — cap defensive read size. A user has no UI path to >200 decks
-  // today; if that ever changes, switch to cursor pagination rather than
-  // raise this number.
+export async function listDeckSummaries(userId: string, limit?: number) {
   const decks = await prisma.deck.findMany({
     where: { userId },
     orderBy: { updatedAt: "desc" },
-    take: 200,
+    take: limit,
     // OPT-362 — one round trip via LATERAL JOIN instead of one per relation.
     relationLoadStrategy: "join",
     select: {

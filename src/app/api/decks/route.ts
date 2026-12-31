@@ -12,7 +12,7 @@ import { parseBody, isErrorResponse } from "@/lib/validators/helpers";
 import { apiLimiter } from "@/lib/rate-limit";
 import { findCopyLimitViolations } from "@/lib/decks/copy-limits";
 import { CARD_SELECT } from "@/lib/decks/card-select";
-import { listDeckSummaries } from "@/lib/decks/summaries";
+import { DECK_LIST_API_LIMIT, listDeckSummaries } from "@/lib/decks/summaries";
 
 export async function GET() {
   const authResult = await requireAuth();
@@ -20,7 +20,7 @@ export async function GET() {
   const { userId } = authResult;
 
   try {
-    return apiSuccess(await listDeckSummaries(userId));
+    return apiSuccess(await listDeckSummaries(userId, DECK_LIST_API_LIMIT));
   } catch (error) {
     console.error("[decks:list] failed", error);
     return apiError("Failed to list decks", 500);
