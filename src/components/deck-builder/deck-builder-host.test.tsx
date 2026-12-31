@@ -177,8 +177,8 @@ const art = async (name: string, where = "Find cards") =>
     "button",
     { name: new RegExp(`^${name}, `) }
   );
-const isOpen = () =>
-  screen.queryByRole("dialog", { name: "Deck builder", hidden: true }) !== null;
+/** By its title: under a prompt the dialog has no accessible name. */
+const isOpen = () => screen.queryByText("Deck builder") !== null;
 
 it("builds a new deck, saves it and keeps the builder open at its address", async () => {
   await open(newDeckAddress());
