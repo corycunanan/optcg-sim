@@ -172,8 +172,10 @@ export function DeckBuilderShell({ deckId }: DeckBuilderShellProps) {
       dispatch({ type: "SAVE_SUCCESS", id: data.id });
 
       if (!state.id) {
-        router.replace(`/decks/${data.id}`);
+        router.replace(`/decks/${data.id}/edit`);
       }
+      // The deck page and Your Decks may be cached; Back must show this save.
+      router.refresh();
     } catch (err) {
       dispatch({ type: "SAVE_ERROR" });
       toast.error(

@@ -52,12 +52,9 @@ never stacks lift + shadow + glow (see Anti-stacking, below).
   whole row is one object the user picks up, and it navigates somewhere as a unit. It is on
   the **card register**: `shadow-sm` at rest, `shadow-md` on hover, exactly as a card tile.
 
-The shipped instance is the `/decks` row (`src/app/decks/deck-list.tsx`): a borderless
-`ChamferFrame` (`edge="none"`, `cut="lg"`) whose surface is `bg-surface-1`
-(`--surface-panel`, 27%) stepping to `bg-surface-2` (`--surface-raised`, 32%) on hover,
-with `shadow="sm"` / `shadowHover="md"` on the frame. The skeleton that streams ahead of it
-(`src/app/decks/loading.tsx`) carries the resting `shadow="sm"` too, so the rows do not
-change altitude when the real list swaps in.
+The `/decks` row was the shipped instance until Your Decks became card-art tiles
+(`src/components/decks/deck-tile.tsx`). A tile sits flat on the page: hover darkens the art
+and nothing casts ([CARDS-AND-DECKS-SPEC.md](./CARDS-AND-DECKS-SPEC.md) §8).
 
 Adopting the register is a decision, not a default: a row that only happens to show a small
 avatar or a color chip is still structural. Ask whether the row is a _thing_ or a _band_.
@@ -70,7 +67,6 @@ called out rather than folded into a blanket rule:
 
 | Surface                                              | Site                                              | Hover                                                    |
 | ---------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
-| `/decks` art-bearing rows                            | `src/app/decks/deck-list.tsx`                     | `bg-surface-2` + `shadowHover="md"` on the `ChamferFrame` |
 | `/cards` grid tiles                                  | `src/components/cards/card-grid.tsx`              | `hover:shadow-md` + `motion-safe:hover:scale-[1.03]` (CSS, 200ms ease-out) |
 | `/sets` tiles¹                                       | `src/components/cards/set-browser.tsx`            | `hover:shadow-md` + `motion-safe:hover:lift` (§The standardized lift) |
 | Card-detail art-variant thumbnails²                  | `src/components/cards/card-image-gallery.tsx`     | `hover:shadow-md`, alongside the existing selected-state opacity cross-fade |
@@ -198,10 +194,7 @@ element finds only the first. When auditing this, check all four shapes.
 
 Reach for it when the parent already casts, not when a cast merely looks busy. `ghost` and
 `link` footer buttons and every icon button need no opt-out, because the register never
-reached them: the `/decks` row kebab (rendered at `src/app/decks/deck-list.tsx:208`, inside
-the `shadow="sm" shadowHover="md"` `ChamferFrame` at `deck-list.tsx:96-97`) is `ghost` at
-`size="icon"` (`src/components/deck-builder/deck-delete-button.tsx:70-71`) and is excluded
-twice over.
+reached them.
 
 `elevation="flat"` also answers the smaller case of a button that already carries an
 elevation statement of its own. The ornamental hero CTA
