@@ -136,6 +136,23 @@ describe("POST /api/decks", () => {
 });
 
 describe("GET /api/decks", () => {
+  const leaderCard = {
+    id: "OP01-001",
+    name: "Roronoa Zoro",
+    type: "Leader",
+    color: ["Red"],
+    imageUrl: "https://cdn.example/base/OP01-001.png",
+    banStatus: "LEGAL",
+    effectSchema: null,
+  };
+  const greenCard = {
+    ...leaderCard,
+    id: "OP01-016",
+    name: "Green card",
+    type: "Character",
+    color: ["Green"],
+  };
+
   function deckRecord(overrides: Record<string, unknown> = {}) {
     return {
       id: "deck-1",
@@ -145,16 +162,14 @@ describe("GET /api/decks", () => {
       format: "Standard",
       createdAt: new Date("2026-04-01T00:00:00.000Z"),
       updatedAt: new Date("2026-04-29T00:00:00.000Z"),
-      cards: [{ quantity: 4, card: { id: "OP01-016", color: ["Green"] } }],
-      leader: {
-        id: "OP01-001",
-        name: "Roronoa Zoro",
-        color: ["Red"],
-        imageUrl: "https://cdn.example/base/OP01-001.png",
-      },
+      cards: [{ cardId: "OP01-016", quantity: 4, selectedArtUrl: null }],
       ...overrides,
     };
   }
+
+  beforeEach(() => {
+    cardFindManyMock.mockResolvedValue([leaderCard, greenCard]);
+  });
 
   async function listColors(): Promise<string[]> {
     const res = await GET();
@@ -175,14 +190,16 @@ describe("GET /api/decks", () => {
     expect(await listColors()).toEqual(["Red"]);
   });
 
-  it("selects the leader color so the union can be computed", async () => {
-    deckFindManyMock.mockResolvedValue([]);
-
-    await GET();
-
-    expect(deckFindManyMock.mock.calls[0][0].include.leader.select.color).toBe(
-      true
+  it("loads cards once however many decks there are (OPT-1139)", async () => {
+    deckFindManyMock.mockResolvedValue(
+      Array.from({ length: 20 }, (_, n) => deckRecord({ id: `deck-${n}` }))
     );
+
+    const res = await GET();
+
+    expect((await res.json()).data).toHaveLength(20);
+    expect(deckFindManyMock).toHaveBeenCalledTimes(1);
+    expect(cardFindManyMock).toHaveBeenCalledTimes(1);
   });
 
   it("requires authentication", async () => {

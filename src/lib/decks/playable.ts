@@ -1,5 +1,6 @@
 import type { Card } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import type { CARD_SELECT } from "@/lib/decks/card-select";
 import {
   validateDeck,
   type DeckCard,
@@ -9,6 +10,9 @@ import {
 } from "@/lib/deck-builder/validation";
 
 export const DECK_INVALID_CODE = "DECK_INVALID";
+
+/** Card fields the deck rules read; `CARD_SELECT` loads exactly these. */
+export type DeckRuleCard = Pick<Card, keyof typeof CARD_SELECT>;
 
 type DeckCardRow = {
   cardId: string;
@@ -57,32 +61,28 @@ export class DeckInvalidError extends Error {
   }
 }
 
-function toValidationCard(row: DeckCardRow, card: Card): DeckCard {
+export function toRuleCard(card: DeckRuleCard): DeckCard["card"] {
   return {
-    cardId: row.cardId,
-    quantity: row.quantity,
-    card: {
-      id: card.id,
-      name: card.name,
-      color: card.color,
-      type: card.type,
-      cost: card.cost,
-      power: card.power,
-      counter: card.counter,
-      attribute: card.attribute,
-      effectText: card.effectText,
-      triggerText: card.triggerText,
-      imageUrl: card.imageUrl,
-      banStatus: card.banStatus,
-      blockNumber: card.blockNumber,
-      traits: card.traits,
-      rarity: card.rarity,
-      effectSchema: card.effectSchema,
-    },
+    id: card.id,
+    name: card.name,
+    color: card.color,
+    type: card.type,
+    cost: card.cost,
+    power: card.power,
+    counter: card.counter,
+    attribute: card.attribute,
+    effectText: card.effectText,
+    triggerText: card.triggerText,
+    imageUrl: card.imageUrl,
+    banStatus: card.banStatus,
+    blockNumber: card.blockNumber,
+    traits: card.traits,
+    rarity: card.rarity,
+    effectSchema: card.effectSchema,
   };
 }
 
-function toValidationLeader(card: Card): DeckLeader {
+export function toRuleLeader(card: DeckRuleCard): DeckLeader {
   return {
     id: card.id,
     name: card.name,
@@ -110,6 +110,69 @@ function failedResult(
     severity: "error",
     passed: false,
     ...(cardIds?.length ? { cardIds } : {}),
+  };
+}
+
+/**
+ * Full rule check for a deck as stored. `cardById` must hold every card the
+ * deck names; ones it doesn't are reported as missing.
+ */
+export function validateStoredDeck(
+  deck: {
+    leaderId: string;
+    cards: readonly { cardId: string; quantity: number }[];
+  },
+  cardById: ReadonlyMap<string, DeckRuleCard>
+): DeckValidation {
+  const leaderCard = cardById.get(deck.leaderId);
+  const leader =
+    leaderCard?.type === "Leader" ? toRuleLeader(leaderCard) : null;
+  const validationCards = deck.cards.flatMap((deckCard) => {
+    const card = cardById.get(deckCard.cardId);
+    return card
+      ? [
+          {
+            cardId: deckCard.cardId,
+            quantity: deckCard.quantity,
+            card: toRuleCard(card),
+          },
+        ]
+      : [];
+  });
+  const validation = validateDeck(leader, validationCards);
+  const results = [...validation.results];
+
+  if (leaderCard && leaderCard.type !== "Leader") {
+    results.push(
+      failedResult(
+        "leader-type",
+        "Leader",
+        `${leaderCard.name} is not a Leader card`,
+        [leaderCard.id]
+      )
+    );
+  }
+
+  const missingCardIds = deck.cards
+    .map((deckCard) => deckCard.cardId)
+    .filter((cardId) => !cardById.has(cardId));
+  if (missingCardIds.length > 0) {
+    results.push(
+      failedResult(
+        "missing-card",
+        "Card IDs",
+        `${missingCardIds.length} card ID(s) could not be found`,
+        missingCardIds
+      )
+    );
+  }
+
+  return {
+    ...validation,
+    results,
+    isValid: results.every(
+      (result) => result.passed || result.severity === "warning"
+    ),
   };
 }
 
@@ -154,47 +217,7 @@ export async function requirePlayableDeck(
   const cardById = new Map(cards.map((card) => [card.id, card]));
 
   const leaderCard = cardById.get(deck.leaderId);
-  const leader =
-    leaderCard?.type === "Leader" ? toValidationLeader(leaderCard) : null;
-  const validationCards = deck.cards.flatMap((deckCard) => {
-    const card = cardById.get(deckCard.cardId);
-    return card ? [toValidationCard(deckCard, card)] : [];
-  });
-  const validation = validateDeck(leader, validationCards);
-  const results = [...validation.results];
-
-  if (leaderCard && leaderCard.type !== "Leader") {
-    results.push(
-      failedResult(
-        "leader-type",
-        "Leader",
-        `${leaderCard.name} is not a Leader card`,
-        [leaderCard.id]
-      )
-    );
-  }
-
-  const missingCardIds = deck.cards
-    .map((deckCard) => deckCard.cardId)
-    .filter((cardId) => !cardById.has(cardId));
-  if (missingCardIds.length > 0) {
-    results.push(
-      failedResult(
-        "missing-card",
-        "Card IDs",
-        `${missingCardIds.length} card ID(s) could not be found`,
-        missingCardIds
-      )
-    );
-  }
-
-  const fullValidation: DeckValidation = {
-    ...validation,
-    results,
-    isValid: results.every(
-      (result) => result.passed || result.severity === "warning"
-    ),
-  };
+  const fullValidation = validateStoredDeck(deck, cardById);
 
   if (!fullValidation.isValid || !leaderCard || leaderCard.type !== "Leader") {
     throw new DeckInvalidError(fullValidation);

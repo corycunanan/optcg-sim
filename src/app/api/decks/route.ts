@@ -12,7 +12,7 @@ import { parseBody, isErrorResponse } from "@/lib/validators/helpers";
 import { apiLimiter } from "@/lib/rate-limit";
 import { findCopyLimitViolations } from "@/lib/decks/copy-limits";
 import { CARD_SELECT } from "@/lib/decks/card-select";
-import { collectDeckColors } from "@/lib/decks/colors";
+import { listDeckSummaries } from "@/lib/decks/summaries";
 
 export async function GET() {
   const authResult = await requireAuth();
@@ -20,64 +20,7 @@ export async function GET() {
   const { userId } = authResult;
 
   try {
-    // OPT-199 — cap defensive read size. A user has no UI path to >200 decks
-    // today; if that ever changes, switch to cursor pagination rather than
-    // raise this number.
-    const decks = await prisma.deck.findMany({
-      where: { userId },
-      orderBy: { updatedAt: "desc" },
-      take: 200,
-      // OPT-362 — single DB roundtrip via LATERAL JOIN. Without this,
-      // Prisma defaults to per-relation SELECTs (~4 statements) even with
-      // a nested `include`. Requires `relationJoins` preview feature in
-      // the generator block.
-      relationLoadStrategy: "join",
-      include: {
-        cards: {
-          include: {
-            card: {
-              select: {
-                id: true,
-                name: true,
-                color: true,
-                type: true,
-                imageUrl: true,
-              },
-            },
-          },
-        },
-        leader: {
-          select: { id: true, name: true, color: true, imageUrl: true },
-        },
-      },
-    });
-
-    // Transform to include computed fields
-    const data = decks.map((deck) => {
-      const totalCards = deck.cards.reduce((sum, dc) => sum + dc.quantity, 0);
-      // OPT-617 — leader-inclusive, shared with the /decks page so the dots
-      // there and the colours here can never disagree.
-      const colors = collectDeckColors(
-        deck.leader.color,
-        deck.cards.map((dc) => dc.card.color)
-      );
-
-      return {
-        id: deck.id,
-        name: deck.name,
-        leaderId: deck.leaderId,
-        leaderName: deck.leader.name,
-        leaderImageUrl: deck.leaderArtUrl ?? deck.leader.imageUrl,
-        format: deck.format,
-        totalCards,
-        colors,
-        coverImage: deck.cards[0]?.card.imageUrl ?? null,
-        createdAt: deck.createdAt,
-        updatedAt: deck.updatedAt,
-      };
-    });
-
-    return apiSuccess(data);
+    return apiSuccess(await listDeckSummaries(userId));
   } catch (error) {
     console.error("[decks:list] failed", error);
     return apiError("Failed to list decks", 500);
