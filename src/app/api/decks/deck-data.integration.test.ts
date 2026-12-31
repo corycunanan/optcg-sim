@@ -323,6 +323,39 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
     expect((await get("")).status).toBe(400);
   });
 
+  it("loads the read-only deck page for its owner only", async () => {
+    const { getDeckPage } = await import("@/lib/decks/deck-page");
+    const deck = await makeDeck(
+      "Deck",
+      [
+        ["DD-RED-2", 2],
+        ["DD-RED-1", 3, ART],
+        ["DD-RED-3", 1],
+      ],
+      { testOrder: { life: ["DD-RED-1"], hand: ["DD-RED-1"] } }
+    );
+    const theirs = await makeDeck("Theirs", [], { userId: OTHER });
+
+    const page = await getDeckPage(OWNER, deck.id);
+    expect(page?.leader).toMatchObject({
+      cardId: "DD-L1",
+      imageUrl: image("DD-L1"),
+    });
+    expect(
+      page?.cards.map((card) => [card.cardId, card.quantity, card.imageUrl])
+    ).toEqual([
+      ["DD-RED-1", 3, ART],
+      ["DD-RED-3", 1, image("DD-RED-3")],
+      ["DD-RED-2", 2, image("DD-RED-2")],
+    ]);
+    expect(page?.totalCards).toBe(6);
+    expect(page?.problems.map(deckProblemText)).toEqual(["Add 44 more cards."]);
+    expect(page?.testOrder).toEqual({ life: ["DD-RED-1"], hand: ["DD-RED-1"] });
+
+    expect(await getDeckPage(OWNER, theirs.id)).toBeNull();
+    expect(await getDeckPage(OWNER, "nope")).toBeNull();
+  });
+
   it("lists decks with preview cards, legality and problems", async () => {
     await makeDeck("Draft", [
       ["DD-RED-1", 5, ART],
