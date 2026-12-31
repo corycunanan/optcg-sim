@@ -25,12 +25,11 @@ export function Navbar() {
   const isRouteWithin = (route: string) =>
     pathname === route || pathname.startsWith(`${route}/`);
 
-  // Four plain links, no menus (OPT-680). The destinations the dropdowns used
+  // Three plain links, no menus (OPT-680). The destinations the dropdowns used
   // to list are reached from the pages themselves — /decks/new from the deck
   // list, /sets from the card browser — but they still light the section they
-  // belong to, so an active route never leaves the nav with nothing marked.
+  // belong to. The home page has no tab (OPT-1143): the logo is its link.
   const navLinks = [
-    { href: "/", label: "Home", isActive: pathname === "/" },
     {
       href: "/lobbies",
       label: "Play",
@@ -102,6 +101,24 @@ export function Navbar() {
             {/* No gap: adjacent sections have to touch, or the nav background
                 shows through between them as a seam. */}
             <NavigationMenuList className="h-full w-max justify-start">
+              <NavigationMenuItem className="h-full">
+                <NavigationMenuLink asChild>
+                  <DeckNavigationGuardLink
+                    href="/"
+                    aria-label="OPTCG Simulator home"
+                    aria-current={pathname === "/" ? "page" : undefined}
+                    // The wordmark is told apart from the tabs by its size and
+                    // gold text; it never takes the active tab's fill.
+                    className={cn(
+                      navigationMenuTriggerStyle(),
+                      navSlabStyles,
+                      "font-nav text-base text-gold-600 sm:text-xl hover:text-gold-600 focus:text-gold-600"
+                    )}
+                  >
+                    OPTCG
+                  </DeckNavigationGuardLink>
+                </NavigationMenuLink>
+              </NavigationMenuItem>
               {navLinks.map(({ href, label, isActive }) => (
                 <NavigationMenuItem key={href} className="h-full">
                   <NavigationMenuLink asChild>
