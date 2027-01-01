@@ -38,10 +38,10 @@ interface DirtyDeckEditor {
   name: string;
   clearSnapshot: () => void;
   snapshotDirtyState: () => void;
-  saving?: DeckSaving;
+  saving: DeckSaving;
 }
 
-/** Lets the unsaved-changes prompt save the deck instead of only leaving it. */
+/** How the unsaved-changes prompt saves the deck. */
 interface DeckSaving {
   canSave: boolean;
   /** Whether the deck was saved. */
@@ -252,7 +252,7 @@ export function DeckNavigationGuardProvider({
   };
 
   const saveAndLeave = async () => {
-    if (!pendingLeave || !editor?.saving) return;
+    if (!pendingLeave || !editor) return;
     const proceed = pendingLeave;
     setIsSavingToLeave(true);
     const saved = await editor.saving.save();
@@ -274,51 +274,32 @@ export function DeckNavigationGuardProvider({
           <AlertDialogHeader>
             <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
             <AlertDialogDescription>
-              {editor?.saving ? (
-                <>
-                  &ldquo;{editor.name}&rdquo; has changes you haven&rsquo;t
-                  saved.
-                </>
-              ) : (
-                <>
-                  &ldquo;{editor?.name}&rdquo; has unsaved changes. Leave anyway
-                  and discard them?
-                </>
-              )}
+              &ldquo;{editor?.name}&rdquo; has changes you haven&rsquo;t saved.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {editor?.saving ? (
-            <AlertDialogFooter>
-              <AlertDialogCancel autoFocus disabled={isSavingToLeave}>
-                Keep editing
-              </AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                disabled={isSavingToLeave}
-                onClick={confirmLeave}
-              >
-                Discard
-              </AlertDialogAction>
-              <AlertDialogAction
-                variant="gold"
-                disabled={!editor.saving.canSave || isSavingToLeave}
-                onClick={(event) => {
-                  // The prompt stays up until the save has worked or failed.
-                  event.preventDefault();
-                  void saveAndLeave();
-                }}
-              >
-                {isSavingToLeave ? "Saving…" : "Save"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          ) : (
-            <AlertDialogFooter>
-              <AlertDialogCancel>Stay</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={confirmLeave}>
-                Discard &amp; Leave
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel autoFocus disabled={isSavingToLeave}>
+              Keep editing
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isSavingToLeave}
+              onClick={confirmLeave}
+            >
+              Discard
+            </AlertDialogAction>
+            <AlertDialogAction
+              variant="gold"
+              disabled={!editor?.saving.canSave || isSavingToLeave}
+              onClick={(event) => {
+                // The prompt stays up until the save has worked or failed.
+                event.preventDefault();
+                void saveAndLeave();
+              }}
+            >
+              {isSavingToLeave ? "Saving…" : "Save"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog
@@ -359,7 +340,7 @@ interface DeckNavigationRecovery {
   deckId: string | null;
   dispatch: Dispatch<DeckBuilderAction>;
   state: DeckBuilderState;
-  saving?: DeckSaving;
+  saving: DeckSaving;
   /** Off when the editor starts from something else than the saved deck. */
   restoreSnapshot?: boolean;
 }
@@ -367,15 +348,16 @@ interface DeckNavigationRecovery {
 export function useRegisterDeckNavigationGuard(
   isDirty: boolean,
   name: string,
-  recovery?: DeckNavigationRecovery
+  recovery: DeckNavigationRecovery
 ) {
   const { requestSnapshotRecovery, setEditorState } = useDeckNavigationGuard();
-  const deckId = recovery?.deckId ?? null;
-  const dispatch = recovery?.dispatch;
-  const state = recovery?.state;
-  const canRestore = recovery?.restoreSnapshot ?? true;
-  const canSave = recovery?.saving?.canSave ?? false;
-  const save = recovery?.saving?.save;
+  const {
+    deckId,
+    dispatch,
+    state,
+    restoreSnapshot: canRestore = true,
+  } = recovery;
+  const { canSave, save } = recovery.saving;
   const storageKey = deckSnapshotStorageKey(deckId);
   const attemptedRestoreKey = useRef<string | null>(null);
   const wasDirty = useRef(isDirty);
@@ -389,7 +371,7 @@ export function useRegisterDeckNavigationGuard(
   }, [storageKey]);
 
   const snapshotDirtyState = useCallback(() => {
-    if (!state?.isDirty) return;
+    if (!state.isDirty) return;
     try {
       window.sessionStorage.setItem(
         storageKey,
@@ -406,7 +388,7 @@ export function useRegisterDeckNavigationGuard(
       name,
       clearSnapshot,
       snapshotDirtyState,
-      saving: save && { canSave, save },
+      saving: { canSave, save },
     });
   }, [
     canSave,
@@ -421,8 +403,6 @@ export function useRegisterDeckNavigationGuard(
   useEffect(() => {
     if (
       !canRestore ||
-      !state ||
-      !dispatch ||
       attemptedRestoreKey.current === storageKey ||
       state.id !== deckId ||
       state.isDirty

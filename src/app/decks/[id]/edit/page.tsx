@@ -1,21 +1,21 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { DeckBuilderShell } from "@/components/deck-builder/deck-builder-shell";
+import DeckPage from "../page";
 
 export const metadata = {
   title: "Edit Deck — OPTCG Simulator",
 };
 
-export default async function DeckBuilderEditPage({
+/** The deck page, with the builder over it; see ../../new/page.tsx. */
+export default async function EditDeckPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const session = await auth();
   if (!session?.user?.id) {
-    redirect("/login");
+    const address = `/decks/${encodeURIComponent((await params).id)}/edit`;
+    redirect(`/login?callbackUrl=${encodeURIComponent(address)}`);
   }
-
-  const { id } = await params;
-  return <DeckBuilderShell deckId={id} />;
+  return <DeckPage params={params} />;
 }

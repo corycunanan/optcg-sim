@@ -65,7 +65,7 @@ describe("deckBuilderReducer copy limits", () => {
   it("preserves over-four quantities when importing unlimited-copy cards", () => {
     const card = makeCard("OP08-072", copyLimitOverrideSchema);
     const state = deckBuilderReducer(createInitialState(), {
-      type: "IMPORT_CARDS",
+      type: "REPLACE_CARDS",
       leader: null,
       cards: [
         {
@@ -188,7 +188,7 @@ describe("deckBuilderReducer deck customization", () => {
   });
 });
 
-describe("new builder actions", () => {
+describe("deckBuilderReducer Leader and import", () => {
   const leader = (id: string, color: string) => ({
     ...makeCard(id),
     type: "Leader",
