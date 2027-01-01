@@ -16,7 +16,7 @@ import {
   resolveCardWhereClause,
   type CardSearchParams,
 } from "@/lib/cards/search";
-import type { CardBrowserProps } from "@/components/cards/card-browser";
+import type { CardBrowserProps } from "@/components/admin/card-browser/card-browser";
 
 export type CardBrowserSearchParams = Record<
   string,

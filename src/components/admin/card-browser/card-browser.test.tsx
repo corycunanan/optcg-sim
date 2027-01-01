@@ -58,7 +58,7 @@ const noFilters = {
 
 async function renderBrowser(
   currentFilters: Partial<typeof noFilters> = {},
-  overrides: { totalPages?: number; setsPath?: string } = {}
+  overrides: { totalPages?: number } = {}
 ) {
   await act(async () => {
     renderer = create(
@@ -70,7 +70,6 @@ async function renderBrowser(
         sets={sets}
         currentFilters={{ ...noFilters, ...currentFilters }}
         routePath="/cards"
-        setsPath={overrides.setsPath}
       />
     );
   });
@@ -261,49 +260,6 @@ describe("CardBrowser zero results", () => {
   });
 });
 
-describe("CardBrowser set-browser wayfinding", () => {
-  // The navbar's Cards dropdown was the only inbound link to /sets (OPT-680);
-  // SetBrowser links outward only, so without this the set browser is
-  // unreachable from anywhere in the product.
-  it("links to the set browser from the page header", async () => {
-    await renderBrowser({}, { setsPath: "/sets" });
-
-    const header = renderer!.root.findByType("header");
-    expect(setsAnchors(header)).toHaveLength(1);
-
-    const actionsRow = header.find((node) =>
-      classList(node).includes("flex-wrap")
-    );
-    const contentColumn = header.find((node) =>
-      classList(node).includes("min-w-0")
-    );
-    const actionsLinks = setsAnchors(actionsRow);
-
-    expect(actionsLinks).toHaveLength(1);
-    expect(actionsLinks[0].type).toBe("a");
-    expect(actionsLinks[0].props.href).toBe("/sets");
-    expect(actionsLinks[0].props["data-variant"]).toBe("default");
-    expect(setsAnchors(contentColumn)).toHaveLength(0);
-    expect(
-      actionsRow.findAllByProps({ "aria-controls": "card-filters" }).length
-    ).toBeGreaterThan(0);
-  });
-
-  it("omits the link where no set browser is configured", async () => {
-    await renderBrowser();
-
-    const header = renderer!.root.findByType("header");
-    const actionsRow = header.find((node) =>
-      classList(node).includes("flex-wrap")
-    );
-
-    expect(setsAnchors(actionsRow)).toHaveLength(0);
-    expect(
-      actionsRow.findByProps({ "aria-controls": "card-filters" })
-    ).toBeDefined();
-  });
-});
-
 describe("CardBrowser layout", () => {
   it("aligns every content section to the app-wide container", async () => {
     await renderBrowser({ set: "OP15" }, { totalPages: 3 });
@@ -350,14 +306,6 @@ describe("CardBrowser layout", () => {
     expect(classList(skeletonHeader)).not.toContain("bg-navy-900");
   });
 });
-
-/** Rendered `<a href="/sets">` elements, not the `next/link` wrappers. */
-function setsAnchors(scope: ReactTestInstance): ReactTestInstance[] {
-  return scope.findAll(
-    (node) => node.type === "a" && node.props.href === "/sets",
-    { deep: true }
-  );
-}
 
 function classList(node: ReactTestInstance): string[] {
   return String(node.props.className ?? "").split(/\s+/);

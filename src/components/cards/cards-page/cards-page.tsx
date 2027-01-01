@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ListFilter } from "lucide-react";
-import { CardFiltersDialog } from "@/components/cards/card-filters-dialog";
 import { CardSearchBar } from "@/components/cards/card-search-bar";
 import { NumberBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +13,6 @@ import {
 } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { CardFilterDraft } from "@/lib/cards/browser-params";
 import type { CardsPageData } from "@/lib/cards/cards-page-data";
 import {
   countFilters,
@@ -133,15 +131,7 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
           className="min-w-0 flex-1 overflow-y-auto"
         >
           <header className="border-border bg-background z-10 flex flex-col gap-4 border-b p-4 @min-[640px]/cards:p-8 @min-[1024px]/cards:sticky @min-[1024px]/cards:top-0">
-            <div className="flex items-center justify-between gap-4">
-              <h1 className="font-display text-3xl">Cards</h1>
-              <OldFilters
-                sets={sets}
-                pickedSets={pickedSets}
-                query={query}
-                onChange={changeQuery}
-              />
-            </div>
+            <h1 className="font-display text-3xl">Cards</h1>
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-3">
                 <CardSearchBar
@@ -247,67 +237,5 @@ export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
         />
       )}
     </TooltipProvider>
-  );
-}
-
-/**
- * The dialog from the old page. Its block and printing filters have no control
- * on this page, so it stays reachable until OPT-1162 removes it.
- */
-function OldFilters({
-  sets,
-  pickedSets,
-  query,
-  onChange,
-}: {
-  sets: CardsPageData["sets"];
-  pickedSets: string[];
-  query: ReturnType<typeof useCardsQuery>["query"];
-  onChange: ReturnType<typeof useCardsQuery>["changeQuery"];
-}) {
-  const [open, setOpen] = useState(false);
-  const apply = (draft: CardFilterDraft) => {
-    setOpen(false);
-    onChange(({ linkOnly }) => {
-      const kept = { ...linkOnly };
-      delete kept.block;
-      delete kept.originOnly;
-      return {
-        sets: draft.sets,
-        picks: { color: draft.colors, type: draft.types },
-        linkOnly: {
-          ...kept,
-          ...(draft.blocks.length > 0 && { block: draft.blocks.join(",") }),
-          ...(draft.originOnly && { originOnly: "true" }),
-        },
-      };
-    });
-  };
-
-  return (
-    <>
-      <Button
-        type="button"
-        size="md"
-        elevation="flat"
-        onClick={() => setOpen(true)}
-      >
-        More filters
-      </Button>
-      <CardFiltersDialog
-        open={open}
-        onOpenChange={setOpen}
-        sets={sets}
-        filters={{
-          q: query.q,
-          color: query.picks.color.join(","),
-          type: query.picks.type.join(","),
-          set: pickedSets.join(","),
-          block: query.linkOnly.block ?? "",
-          originOnly: query.linkOnly.originOnly ?? "",
-        }}
-        onApply={apply}
-      />
-    </>
   );
 }

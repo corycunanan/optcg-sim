@@ -738,8 +738,8 @@ describe("deck builder navigation guard", () => {
 
     const links = renderer!.root.findAllByType("a");
     // The logo and three plain nav links, plus the account menu's Profile row — OPT-680
-    // retired the Decks and Cards dropdowns that also listed /decks/new and
-    // /sets, and every remaining destination still routes through the guard.
+    // retired the Decks and Cards dropdowns that also listed /decks/new, and
+    // every remaining destination still routes through the guard.
     expect(links.map((link) => link.props.href)).toEqual([
       "/",
       "/lobbies",
@@ -768,8 +768,8 @@ describe("deck builder navigation guard", () => {
 
     const links = renderer!.root.findAllByType("a");
     // The logo and three plain nav links, plus the account menu's Profile row — OPT-680
-    // retired the Decks and Cards dropdowns that also listed /decks/new and
-    // /sets, and every remaining destination still routes through the guard.
+    // retired the Decks and Cards dropdowns that also listed /decks/new, and
+    // every remaining destination still routes through the guard.
     expect(links.map((link) => link.props.href)).toEqual([
       "/",
       "/lobbies",
@@ -781,7 +781,6 @@ describe("deck builder navigation guard", () => {
 
   it.each([
     ["/cards/OP01-001", "Cards"],
-    ["/sets/OP01", "Cards"],
     ["/admin/cards/new", "Cards"],
     ["/admin/sets", "Cards"],
     ["/lobbies/lobby-1", "Play"],
@@ -793,8 +792,8 @@ describe("deck builder navigation guard", () => {
     await renderGuard(<Navbar />, false);
 
     // Every nav item is a plain link now, so `aria-current` is the single
-    // active marker — the routes the retired dropdowns used to own (/sets,
-    // /admin/*, /decks/new) still light their section.
+    // active marker — the routes the retired dropdowns used to own
+    // (/admin/*, /decks/new) still light their section.
     const item = renderer!.root
       .findAllByType("a")
       .find((candidate) => candidate.children.includes(label));

@@ -51,7 +51,7 @@ One Piece Trading Card Game simulator — deck builder, card database, and game 
 | `src/auth.ts` | NextAuth v5 config — Google OAuth + email/password, JWT/session callbacks |
 | `src/lib/db.ts` | Prisma client singleton — import `{ prisma }` from here |
 | `src/lib/utils.ts` | `cn()` class merger + card ID helpers (`cardIdToOriginSet`, `stripVariantSuffix`) |
-| `src/proxy.ts` | Next.js proxy: auth guards for `/admin` and `/onboarding`, plus public `/cards` and `/sets` page rate limiting |
+| `src/proxy.ts` | Next.js proxy: auth guards for `/admin` and `/onboarding`, plus public `/cards` page rate limiting |
 | `src/lib/deck-builder/state.ts` | Deck builder state types, `deckBuilderReducer`, `createInitialState` |
 | `src/lib/deck-builder/validation.ts` | OPTCG deck validation rules engine (`validateDeck`) |
 | `src/types/index.ts` | Shared types: `CardColor`, `CardRarity`, `CardSearchParams`, pipeline types |
@@ -129,7 +129,7 @@ Client code should use `apiGet`/`apiPost`/`apiPut`/`apiPatch`/`apiDelete` from `
 
 Auth.js configuration lives in `src/auth.ts`; `auth()` is the server session primitive and sessions include `user.id`, `user.username`, and `user.isAdmin`. API routes normally use `requireAuth()` or `requireAdmin()` from `src/lib/api-response.ts`, returning their `Response` immediately. `requireAuth()` yields `401`; `requireAdmin()` distinguishes `401` from `403`. Public card/set reads, Auth.js, registration, the authenticated worker callbacks, and cron routes use their own guards—verify the target route rather than assuming all `/api/*` routes share one policy.
 
-`src/proxy.ts` matches `/admin/:path*`, `/onboarding`, `/cards`, and `/sets`. It redirects signed-out users only for the protected admin/onboarding pages; `/cards` and `/sets` take the public-card rate-limit branch before rendering. API authorization remains route-local and is not supplied by the proxy.
+`src/proxy.ts` matches `/admin/:path*`, `/onboarding`, and `/cards`. It redirects signed-out users only for the protected admin/onboarding pages; `/cards` takes the public-card rate-limit branch before rendering. `/sets` and `/sets/{set}` redirect to `/cards` in `next.config.ts`, before the proxy runs. API authorization remains route-local and is not supplied by the proxy.
 
 `hasAuthSecret()` accepts `AUTH_SECRET` with `NEXTAUTH_SECRET` as fallback. When neither exists, `auth()` with no arguments resolves to `null`, the session endpoint returns a signed-out session, proxy-protected pages behave signed out, and auth mutations return `503` with `{ message: "Authentication is temporarily unavailable." }` through `authUnavailableResponse()`. Preserve the site-specific `[AUTH_CONFIG]` degradation log contract in `src/auth.ts`, `src/proxy.ts`, and `src/lib/auth-configuration.ts`.
 
