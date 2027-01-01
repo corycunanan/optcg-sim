@@ -188,6 +188,7 @@ function PlaygroundScenarioBody({ scenario }: { scenario: Scenario }) {
   const session = useSandboxEngineSession({
     initialState: scenario.initialState,
     cardDb: cardDbMap,
+    opponentAutoplay: scenario.opponentAutoplay,
   });
   const battlePreview = useMemo(
     () =>

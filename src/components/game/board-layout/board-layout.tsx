@@ -17,6 +17,7 @@ import type {
   TurnState,
 } from "@shared/game-types";
 import { DndContext, MeasuringStrategy } from "@dnd-kit/core";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { pickScrimFade } from "@/lib/motion";
 import { TooltipProvider } from "@/components/ui";
@@ -78,6 +79,7 @@ import type {
 import { ActionFeedbackProvider } from "./action-feedback";
 import { useCardSpotlight } from "@/hooks/use-card-spotlight";
 import { useEventPlayback } from "@/hooks/use-event-playback";
+import { useAmbientSetting } from "@/hooks/use-ambient-setting";
 import { useDeckLook } from "@/hooks/use-deck-look";
 import { collectDeckLooks, indexDeckLooks } from "@/lib/game/deck-look";
 import { DeckLookFan } from "./deck-look-fan";
@@ -92,6 +94,13 @@ import { useRefreshWave } from "@/hooks/use-refresh-wave";
 import { SpotlightOverlay } from "../spotlight-overlay";
 import { useBoardDragState } from "./use-board-drag-state";
 import { BoardDragOverlay } from "./board-drag-overlay";
+
+// Battle effects (OPT-1172..1174) load with the game page, off the first
+// paint's critical path.
+const BattleFxLayer = dynamic(() => import("./battle-fx-layer"), {
+  ssr: false,
+});
+const AmbientLayer = dynamic(() => import("./ambient-layer"), { ssr: false });
 import { useBoardModalRouting } from "./use-board-modal-routing";
 import { mergeDonCountAdjustments } from "./don-count-adjustments";
 import { BoardEffectModal } from "../effect-modal/board-effect-modal";
@@ -285,6 +294,7 @@ function BoardLayoutInner({
   });
   // OPT-1040: prompts and board input wait for the update's effects to play.
   const effectsPlaying = useEventPlayback(eventLog);
+  const ambient = useAmbientSetting();
   const boardBlocked = spotlight.isBlockingPrompt || effectsPlaying;
   const dispatchBoardAction = useCallback(
     (action: GameAction) => {
@@ -984,15 +994,17 @@ function BoardLayoutInner({
     },
     [refreshWave, removeTransition],
   );
-  const restedFieldIds = useMemo(() => {
-    const ids = new Set<string>();
+  const [restedFieldIds, activeFieldIds] = useMemo(() => {
+    const rested = new Set<string>();
+    const active = new Set<string>();
     for (const player of [displayBottomPlayer, displayTopPlayer]) {
       if (!player) continue;
       for (const card of [player.leader, ...player.characters]) {
-        if (card?.state === "RESTED") ids.add(card.instanceId);
+        if (!card) continue;
+        (card.state === "RESTED" ? rested : active).add(card.instanceId);
       }
     }
-    return ids;
+    return [rested, active] as const;
   }, [displayBottomPlayer, displayTopPlayer]);
 
   const counterPulseIds = useCounterPulse(eventLog, bs.battle);
@@ -1167,6 +1179,12 @@ function BoardLayoutInner({
               : "opponent"
         }
       />
+
+      {/* Ambient drift (OPT-1175): after the vignette, so its back
+          leaves pass behind every zone. */}
+      {ambient.setting !== "off" && (
+        <AmbientLayer theme={ambient.setting} boardScale={boardScale} />
+      )}
 
       {/* ── Navbar ──────────────────────────────────────────────────── */}
       <BoardNavbar
@@ -1490,6 +1508,14 @@ function BoardLayoutInner({
         </div>
       </div>
 
+      {/* ── Battle effects (OPT-1172..1174): arrow, strike ───────────── */}
+      <BattleFxLayer
+        eventLog={eventLog}
+        battle={bs.battle}
+        boardScale={boardScale}
+        restedInstanceIds={restedFieldIds}
+      />
+
       {/* ── Buff and debuff diamonds (OPT-1088): top-left corner ────── */}
       <EffectDiamonds
         effects={boardEffects}
@@ -1796,6 +1822,7 @@ function BoardLayoutInner({
       boardScale={boardScale}
       onLookDeparture={deckLook.markDeparted}
       restedInstanceIds={restedFieldIds}
+      activeInstanceIds={activeFieldIds}
     />
 
     </DndContext>

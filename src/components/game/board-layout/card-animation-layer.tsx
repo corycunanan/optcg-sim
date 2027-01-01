@@ -21,6 +21,7 @@ import {
   planFlight,
 } from "@/lib/game/card-motion";
 import {
+  cardBattleKO,
   cardFizzle,
   cardFizzleReduced,
   cardTransitions,
@@ -61,9 +62,27 @@ interface CardAnimationLayerProps {
   /** Field cards shown rested. A DON!! token hides under the card's real
    *  footprint, which turns sideways when the card is rested (OPT-1058). */
   restedInstanceIds?: ReadonlySet<string>;
+  /** Field cards shown standing. With `restedInstanceIds` the layer keeps
+   *  each field card's last shown state after it leaves, so a K.O.'d
+   *  defender fades out turned and dimmed the way it stood (OPT-1174). */
+  activeInstanceIds?: ReadonlySet<string>;
   /** A card leaves a look fan slot (OPT-1056). Keep it stable: the layer
    *  is memoized. */
   onLookDeparture?: (zoneKey: string) => void;
+}
+
+/** A rested field card's turn and dimming (the Card "rest" preset). */
+const RESTED_ROTATE = 90;
+const RESTED_BRIGHTNESS = 0.6;
+
+/** The battle K.O. filter keyframes, starting from a card's own brightness:
+ *  the flare is relative, so a dimmed rested card brightens as much. */
+function battleKoFilterFrom(base: number): string[] {
+  const flare = 1.8;
+  return [
+    `brightness(${base}) blur(0px)`,
+    `brightness(${Math.round(base * flare * 100) / 100}) blur(3px)`,
+  ];
 }
 
 interface GhostBox {
@@ -518,6 +537,8 @@ interface FlyingCardProps {
   reducedMotion: boolean;
   boardScale: number;
   restedInstanceIds?: ReadonlySet<string>;
+  /** Field cards last shown rested, kept after they leave the board. */
+  lastRestedIds?: ReadonlySet<string>;
   /** A card leaves a look fan slot (OPT-1056): the slot hides it. */
   onLookDeparture?: (zoneKey: string) => void;
 }
@@ -571,6 +592,7 @@ function FlyingCardNow({
   reducedMotion,
   boardScale,
   restedInstanceIds,
+  lastRestedIds,
   onLookDeparture,
 }: FlyingCardProps) {
   const zonePos = useZonePosition();
@@ -584,10 +606,20 @@ function FlyingCardNow({
   // out of them take the slot's own footprint.
   const isFromLook = isLookSlotZoneKey(transition.fromZoneKey);
   const isLookBound = isLookSlotZoneKey(transition.toZoneKey);
+  // A battle K.O.'d defender (OPT-1174) fades where it stood: turned and
+  // dimmed when it was rested, as the board showed it.
+  const [battleKoRested] = React.useState(
+    () =>
+      !!transition.battleKo &&
+      !!transition.fxInstanceId &&
+      !!lastRestedIds?.has(transition.fxInstanceId),
+  );
   const [fromRotate] = React.useState(() =>
-    isFromLook
-      ? lookSlotRotate(transition.fromZoneKey)
-      : lifeZoneRotate(transition.fromZoneKey),
+    battleKoRested
+      ? RESTED_ROTATE
+      : isFromLook
+        ? lookSlotRotate(transition.fromZoneKey)
+        : lifeZoneRotate(transition.fromZoneKey),
   );
   // A given DON!! lands in, and a returning one leaves, its own place in its
   // card's given stack, turned the way the stack draws it (OPT-1069).
@@ -915,15 +947,34 @@ function FlyingCardNow({
 
   // Transform-class cards dissolve at the source. Destination pile receipt
   // is owned by the pile components after this transition completes.
-  const fizzle = reducedMotion ? cardFizzleReduced : cardFizzle;
-  const animateTarget = {
-    x: fromX,
-    y: reducedMotion ? fromY : cardFizzle.y.map((offset) => fromY + offset),
-    width: fromW,
-    height: fromH,
-    scale: reducedMotion ? 1 : [...cardFizzle.scale],
-    opacity: [...fizzle.opacity],
-  };
+  // A battle K.O. (OPT-1174) brightens, blurs and sinks after the strike;
+  // every other dissolve keeps the effect fizzle.
+  const battleKo = !!transition.battleKo && !reducedMotion;
+  const fizzle = reducedMotion
+    ? cardFizzleReduced
+    : battleKo
+      ? cardBattleKO
+      : cardFizzle;
+  const animateTarget = battleKo
+    ? {
+        x: fromX,
+        y: cardBattleKO.y.map((offset) => fromY + offset * boardScale),
+        width: fromW,
+        height: fromH,
+        scale: [...cardBattleKO.scale],
+        opacity: [...cardBattleKO.opacity],
+        filter: battleKoRested
+          ? battleKoFilterFrom(RESTED_BRIGHTNESS)
+          : [...cardBattleKO.filter],
+      }
+    : {
+        x: fromX,
+        y: reducedMotion ? fromY : cardFizzle.y.map((offset) => fromY + offset),
+        width: fromW,
+        height: fromH,
+        scale: reducedMotion ? 1 : [...cardFizzle.scale],
+        opacity: [...fizzle.opacity],
+      };
   const transitionConfig = { ...fizzle.transition, delay };
 
   const isFaceDown = !transition.cardId || transition.cardId === "hidden";
@@ -938,11 +989,16 @@ function FlyingCardNow({
         height: fromH,
         opacity: 1,
         scale: 1,
+        ...(battleKo
+          ? { filter: battleKoFilterFrom(battleKoRested ? RESTED_BRIGHTNESS : 1)[0] }
+          : {}),
       }}
       animate={animateTarget}
       exit={{ opacity: 0 }}
       transition={transitionConfig}
       onAnimationComplete={onComplete}
+      // The strike's shake and flash find a K.O.'d defender's ghost here.
+      data-fx-card={transition.fxInstanceId}
       style={{
         position: "fixed",
         pointerEvents: "none",
@@ -965,6 +1021,23 @@ function FlyingCardNow({
       />
     </motion.div>
   );
+}
+
+/**
+ * Field cards last shown rested, kept after they leave the board (a card
+ * that stands up is dropped). A K.O.'d card has left the board by the time
+ * its ghost mounts, so the ghost reads its last shown state from here.
+ */
+function useLastRestedIds(
+  rested: ReadonlySet<string> | undefined,
+  active: ReadonlySet<string> | undefined,
+): ReadonlySet<string> {
+  const [known] = React.useState(() => new Set<string>());
+  React.useLayoutEffect(() => {
+    rested?.forEach((id) => known.add(id));
+    active?.forEach((id) => known.delete(id));
+  }, [known, rested, active]);
+  return known;
 }
 
 /** The board navbar's bottom edge in viewport px, measured while flights
@@ -998,9 +1071,11 @@ export const CardAnimationLayer = React.memo(function CardAnimationLayer({
   donBackUrls,
   boardScale = 1,
   restedInstanceIds,
+  activeInstanceIds,
   onLookDeparture,
 }: CardAnimationLayerProps) {
   const reducedMotion = useReducedMotion();
+  const lastRestedIds = useLastRestedIds(restedInstanceIds, activeInstanceIds);
   const readyTransitions = transitions.filter(
     (transition) => transition.waitForSpotlightId === undefined
   );
@@ -1041,6 +1116,7 @@ export const CardAnimationLayer = React.memo(function CardAnimationLayer({
             reducedMotion={reducedMotion ?? false}
             boardScale={boardScale}
             restedInstanceIds={restedInstanceIds}
+            lastRestedIds={lastRestedIds}
             onLookDeparture={onLookDeparture}
           />
         ))}

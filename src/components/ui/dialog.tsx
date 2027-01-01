@@ -68,14 +68,18 @@ function DialogContent({
   children,
   size = "default",
   showCloseButton = true,
+  backdrop,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   size?: keyof typeof sizeClasses
   showCloseButton?: boolean
+  /** Drawn over the dimmed page and under the dialog (victory confetti). */
+  backdrop?: React.ReactNode
 }) {
   return (
     <DialogPortal>
       <DialogOverlay />
+      {backdrop}
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui";
 import { GameButton } from "../game-button";
 import { PregameOverlay } from "./pregame-overlay";
+import { VictoryConfetti } from "../victory-confetti";
 
 interface GameOverlayGateProps {
   viewerRole: "player" | "spectator";
@@ -95,6 +96,10 @@ export function GameOverlayGate({
         <DialogContent
           aria-describedby="match-complete-dialog-description"
           showCloseButton={false}
+          // OPT-1176: the winner's confetti, behind the dialog.
+          backdrop={
+            myIndex !== null && winner === myIndex ? <VictoryConfetti /> : null
+          }
           className="bg-gb-surface border-gb-border-strong text-gb-text text-center sm:max-w-[400px]"
           onInteractOutside={(event) => event.preventDefault()}
         >

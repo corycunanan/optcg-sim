@@ -22,6 +22,11 @@ import {
 } from "@/components/ui";
 import { useAnimationSpeed } from "@/hooks/use-animation-speed";
 import {
+  AMBIENT_LABELS,
+  useAmbientSetting,
+} from "@/hooks/use-ambient-setting";
+import { isAmbientSetting, type AmbientSetting } from "@/lib/game/ambient-drift";
+import {
   ANIMATION_SPEEDS,
   ANIMATION_SPEED_LABELS,
   resolveAnimationSpeed,
@@ -42,6 +47,7 @@ export function NavMenu({
 }) {
   const [concedeOpen, setConcedeOpen] = useState(false);
   const animationSpeed = useAnimationSpeed();
+  const ambient = useAmbientSetting();
 
   const menu = (
     <DropdownMenu>
@@ -107,6 +113,29 @@ export function NavMenu({
             >
               {ANIMATION_SPEED_LABELS[speed]}
               <span className="text-gb-text-subtle ml-auto">{speed}×</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        {/* OPT-1175: drifting leaves or petals over the board. Saved on
+            this device. */}
+        <DropdownMenuLabel className="text-gb-text-subtle">
+          Board ambience
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={ambient.setting}
+          onValueChange={(value) => {
+            if (isAmbientSetting(value)) ambient.choose(value);
+          }}
+        >
+          {(["leaves", "petals", "off"] as AmbientSetting[]).map((setting) => (
+            <DropdownMenuRadioItem
+              key={setting}
+              value={setting}
+              onSelect={(event) => event.preventDefault()}
+              className="text-gb-text focus:bg-gb-surface-raised"
+            >
+              {AMBIENT_LABELS[setting]}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

@@ -438,3 +438,59 @@ describe("Counter reveal beat (OPT-1103)", () => {
     expect(eventOffsetMs(timeline, events[1])).toBe(0);
   });
 });
+
+describe("strike beat (OPT-1174)", () => {
+  const victory = () =>
+    at({
+      type: "COMBAT_VICTORY",
+      playerIndex: 0,
+      payload: { cardInstanceId: "attacker", targetInstanceId: "defender" },
+    });
+  const battleKo = () =>
+    at({
+      type: "CARD_KO",
+      playerIndex: 1,
+      payload: {
+        cardId: "OP01-002",
+        cardInstanceId: "defender",
+        cause: "BATTLE",
+        preKO_donCount: 0,
+      },
+    });
+  const damage = (first = true) =>
+    at({
+      type: "DAMAGE_DEALT",
+      playerIndex: 0,
+      payload: { amount: 1, attackerInstanceId: "attacker", firstDamageOfAttack: first },
+    });
+
+  it("plays the strike before a battle K.O., which starts 200ms after the lunge", () => {
+    const events = [victory(), battleKo()];
+    const timeline = buildEventTimeline(events);
+    expect(timeline.strikeAtMs).toBe(0);
+    // The winner glow lands with the lunge's return, not as its own beat.
+    expect(eventOffsetMs(timeline, events[0])).toBe(700);
+    expect(eventOffsetMs(timeline, events[1])).toBe(900);
+    expect(timeline.beatCount).toBe(2);
+    expect(timeline.holdMs).toBe(900 + FIZZLE_MS);
+  });
+
+  it("strikes once for a Leader hit, before the Life card moves", () => {
+    const events = [damage(), damage(false)];
+    const timeline = buildEventTimeline(events);
+    expect(timeline.strikeAtMs).toBe(0);
+    expect(eventOffsetMs(timeline, events[0])).toBe(900);
+  });
+
+  it("does not strike for effect K.O.s", () => {
+    expect(buildEventTimeline([ko()]).strikeAtMs).toBeNull();
+  });
+
+  it("plays everything at once under reduced motion", () => {
+    const timeline = buildEventTimeline([victory(), battleKo()], {
+      reducedMotion: true,
+    });
+    expect(timeline.strikeAtMs).toBeNull();
+    expect(timeline.durationMs).toBe(0);
+  });
+});

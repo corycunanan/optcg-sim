@@ -111,6 +111,15 @@ export interface Scenario {
    *  the runner sets `pregame` to MULLIGAN_DECISIONS, records each answer,
    *  swaps in `redrawHand` on a Mulligan, and starts the game once both
    *  players have decided. */
+  /** Playground only (OPT-1172): the engine answers the opponent's side of
+   *  the viewer's attacks, one step at a time, so a battle plays out on the
+   *  board. In the Block Step it blocks with `blockWith` when that
+   *  Character can, else passes; in the Counter Step it passes. */
+  opponentAutoplay?: {
+    blockWith?: string;
+    /** Pause before each reply, like a player reading the board. */
+    delayMs: number;
+  };
   mulligan?: {
     /** True when the viewer decides first; false = the opponent does. */
     viewerFirst: boolean;

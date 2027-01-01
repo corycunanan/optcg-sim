@@ -58,11 +58,25 @@ describe("NavMenu animation speed (OPT-1126)", () => {
     const items = renderer!.root
       .findAll((node) => node.props["data-radio-item"] !== undefined)
       .map((node) => node.props["data-radio-item"]);
-    expect(items).toEqual(["0.75", "1", "1.5", "2"]);
+    expect(items.slice(0, 4)).toEqual(["0.75", "1", "1.5", "2"]);
     expect(
-      renderer!.root.find((node) => node.props["data-radio-value"] !== undefined)
+      renderer!.root.findAll((node) => node.props["data-radio-value"] !== undefined)[0]
         .props["data-radio-value"]
     ).toBe("1");
+  });
+
+  it("offers board ambience with Leaves chosen by default (OPT-1175)", () => {
+    act(() => {
+      renderer = create(<NavMenu onLeave={vi.fn()} matchClosed={false} />);
+    });
+    const items = renderer!.root
+      .findAll((node) => node.props["data-radio-item"] !== undefined)
+      .map((node) => node.props["data-radio-item"]);
+    expect(items.slice(4)).toEqual(["leaves", "petals", "off"]);
+    expect(
+      renderer!.root.findAll((node) => node.props["data-radio-value"] !== undefined)[1]
+        .props["data-radio-value"]
+    ).toBe("leaves");
   });
 });
 

@@ -6,7 +6,7 @@ import {
   LIFE_DAMAGE_PULSE_DURATION_MS,
   useLifeDamagePulse,
 } from "./use-life-damage-pulse";
-import { BEAT_GAP_MS } from "@/lib/game/event-timeline";
+import { BEAT_GAP_MS, strikeGapMs, strikeMs } from "@/lib/game/event-timeline";
 import { cardFizzle } from "@/lib/motion";
 
 const FIZZLE_MS = Math.round(cardFizzle.transition.duration * 1000);
@@ -36,6 +36,14 @@ function damageEvent(
 }
 
 let renderer: ReactTestRenderer | null = null;
+
+/** Battle damage waits for the strike beat to land (OPT-1174). */
+async function passStrike() {
+  await act(async () => {
+    vi.advanceTimersByTime(strikeMs() + strikeGapMs());
+    await Promise.resolve();
+  });
+}
 
 function Probe({ eventLog }: { eventLog: GameEvent[] }) {
   const activePlayers = useLifeDamagePulse(eventLog);
@@ -81,6 +89,8 @@ describe("useLifeDamagePulse", () => {
   it("pulses the life owner opposite the battle attacker", async () => {
     await render([]);
     await render([damageEvent(1, 0)]);
+    expect(readActivePlayers().size).toBe(0);
+    await passStrike();
     expect(readActivePlayers()).toEqual(new Map([[1, 1]]));
 
     act(() => {
@@ -103,6 +113,7 @@ describe("useLifeDamagePulse", () => {
   it("emits two observable pulses for Double Attack damage in one update", async () => {
     await render([]);
     await render([damageEvent(1, 0), damageEvent(2, 0)]);
+    await passStrike();
     expect(readActivePlayers()).toEqual(new Map([[1, 1]]));
 
     act(() => {
@@ -136,6 +147,8 @@ describe("useLifeDamagePulse", () => {
       vi.advanceTimersByTime(FIZZLE_MS + BEAT_GAP_MS);
       await Promise.resolve();
     });
+    expect(readActivePlayers().size).toBe(0);
+    await passStrike();
     expect(readActivePlayers()).toEqual(new Map([[1, 1]]));
   });
 

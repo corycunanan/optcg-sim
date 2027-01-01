@@ -108,6 +108,12 @@ export interface CardTransition {
    *  trash, lands enlarged, holds so both players can read it, then settles
    *  onto the pile. Reduced motion skips the flight but keeps the hold. */
   counterReveal?: boolean;
+  /** A Character K.O.'d in battle (OPT-1174): it takes the strike's hit
+   *  where it stood, then plays the battle K.O. (`cardBattleKO`) instead of
+   *  the effect dissolve. `fxInstanceId` is the card's field instance, which
+   *  the strike finds the ghost by. */
+  battleKo?: boolean;
+  fxInstanceId?: string;
 }
 
 export type ReceivedHands = readonly [
@@ -845,6 +851,9 @@ function eventToTransition(
     destinationFaceDown: zoneFaceDown(to, { handFaceDown, lifeFaceDown }),
     playedRested: event.type === "CARD_PLAYED" ? event.payload.playedRested : undefined,
     ...(counterReveal ? { counterReveal: true } : {}),
+    ...(event.type === "CARD_KO" && event.payload.cause === "BATTLE"
+      ? { battleKo: true, fxInstanceId: event.payload.cardInstanceId }
+      : {}),
     waitForSpotlightId: spotlightCard ? spotlight!.id : undefined,
     spotlightSourceSize: spotlightCard
       ? spotlight!.cards.length === 1
