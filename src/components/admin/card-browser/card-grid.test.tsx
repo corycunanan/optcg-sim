@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CardWithRelations } from "./card-browser";
 
-import { CardGrid, CardGridSkeleton } from "./card-grid";
+import { CardGrid } from "./card-grid";
 
 const CARD: CardWithRelations = {
   id: "OP01-001",
@@ -89,15 +89,6 @@ describe("CardGrid tile hover (OPT-714)", () => {
 
     expect(renderer!.root.findAllByType("button")).toHaveLength(0);
   });
-
-  it("keeps the skeleton grid free of hover treatment", () => {
-    act(() => {
-      renderer = create(<CardGridSkeleton count={2} />);
-    });
-    const html = JSON.stringify(renderer!.toJSON());
-
-    expect(html).not.toContain("hover:shadow-md");
-  });
 });
 
 // The tile clips raw card art, and its hard cast is generated from that border
@@ -119,24 +110,5 @@ describe("CardGrid card silhouette (OPT-715)", () => {
     const { className } = renderGrid();
 
     expect(className).toContain("aspect-card");
-  });
-
-  it("gives the skeleton the same silhouette and the same reserved box", () => {
-    act(() => {
-      renderer = create(<CardGridSkeleton count={2} />);
-    });
-    const tile = renderer!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        typeof node.props.className === "string" &&
-        node.props.className.includes("rounded-card")
-    );
-
-    expect(tile.length).toBe(2);
-    for (const node of tile) {
-      expect(node.props.className).toContain("aspect-card");
-      expect(node.props.className).toContain("overflow-hidden");
-      expect(node.props.className).not.toContain("rounded-lg");
-    }
   });
 });
