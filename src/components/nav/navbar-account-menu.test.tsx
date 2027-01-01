@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ComponentProps } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -54,6 +54,31 @@ describe("NavbarAccountMenu", () => {
 
     await user.click(screen.getByRole("button", { name: "Sign Out" }));
     expect(mocks.signOut).toHaveBeenCalledWith({ callbackUrl: "/" });
+  });
+
+  it("turns banned cards on and off in Settings, and keeps the choice", async () => {
+    const user = userEvent.setup();
+    render(<NavbarAccountMenu user={{ username: "luffy" }} />);
+    const trigger = screen.getByRole("button", {
+      name: "Account menu for luffy",
+    });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+
+    const checkbox = screen.getByRole("checkbox", {
+      name: "Show banned cards",
+    });
+    expect(checkbox.getAttribute("aria-checked")).toBe("false");
+    await user.click(checkbox);
+    expect(checkbox.getAttribute("aria-checked")).toBe("true");
+    expect(document.cookie).toContain("optcg-show-banned=1");
+    await user.click(checkbox);
+    expect(document.cookie).not.toContain("optcg-show-banned");
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   it("defaults partial user and theme data without crashing", async () => {

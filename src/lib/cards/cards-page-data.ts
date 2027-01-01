@@ -12,6 +12,8 @@ import type { SetOption } from "@/lib/cards/set-options";
 
 export interface CardsPageData {
   latestSet: string;
+  /** The "Show banned cards" setting as the server read it. */
+  showBanned: boolean;
   sets: SetOption[];
   /** The first cards of the address by search. One that couldn't be read is
    *  missing: the page then asks for it itself, and can say so and try again. */
@@ -52,12 +54,13 @@ async function loadFirstCards(search: string): Promise<CardResults | null> {
 }
 
 export async function getCardsPageData(
-  searchParams: Record<string, string | string[] | undefined>
+  searchParams: Record<string, string | string[] | undefined>,
+  showBanned: boolean
 ): Promise<CardsPageData> {
   const latestSet = await getLatestBoosterSet();
   const query = parseCardsQuery(toParamsReader(searchParams));
   // By type starts with two sections: a set's Leaders don't fill the screen.
-  const searches = toSections(query, latestSet)
+  const searches = toSections(query, latestSet, showBanned)
     .slice(0, 2)
     .map(({ search }) => search);
   const [sets, ...results] = await Promise.all([
@@ -69,5 +72,5 @@ export async function getCardsPageData(
     const found = results[i];
     if (found) initial[search] = found;
   });
-  return { latestSet, sets, initial };
+  return { latestSet, showBanned, sets, initial };
 }

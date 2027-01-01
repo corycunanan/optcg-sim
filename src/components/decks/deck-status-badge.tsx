@@ -7,7 +7,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import type { DeckProblem } from "@/lib/deck-builder/deck-problems";
+import {
+  breaksBanList,
+  type DeckProblem,
+} from "@/lib/deck-builder/deck-problems";
 import { MAIN_DECK_SIZE } from "@/lib/deck-builder/validation";
 
 interface DeckStatusBadgeProps {
@@ -23,7 +26,9 @@ interface DeckStatusBadgeProps {
 
 /**
  * Whether a deck can be played (docs/design/CARDS-AND-DECKS-SPEC.md §4.3):
- * "Ready", or a yellow card count that opens the list of what's wrong.
+ * "Ready", or a yellow card count that opens the list of what's wrong. A deck
+ * with banned cards or a banned pair reads "Not legal" in red, and keeps its
+ * count beside that until it has 50 cards.
  *
  * On a deck tile, place it beside the tile's link rather than inside it: a
  * button can't sit in a link. Its events don't reach a clickable parent.
@@ -65,19 +70,32 @@ function DeckProblemsBadge({
   const selectedCard = useRef<string | null>(null);
   const count = `${totalCards}/${MAIN_DECK_SIZE} cards`;
 
+  const notLegal = breaksBanList(problems);
+  const showsCount = !notLegal || totalCards !== MAIN_DECK_SIZE;
+  const label = [notLegal && "Not legal", showsCount && count]
+    .filter(Boolean)
+    .join(", ");
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Badge variant="attention" asChild>
-        <PopoverTrigger
-          type="button"
-          aria-label={`${count}. Show deck problems.`}
-          {...contained}
-          // The ::after grows the touch target to 40px without changing the look.
-          className="focus-visible:outline-border-focus relative cursor-pointer tabular-nums after:absolute after:-inset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {count}
-        </PopoverTrigger>
-      </Badge>
+      <PopoverTrigger
+        type="button"
+        aria-label={`${label}. Show deck problems.`}
+        {...contained}
+        // The ::after grows the touch target to 40px without changing the look.
+        className="focus-visible:outline-border-focus relative flex cursor-pointer gap-2 rounded after:absolute after:-inset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        {notLegal && (
+          <Badge variant="error" className="h-6">
+            Not legal
+          </Badge>
+        )}
+        {showsCount && (
+          <Badge variant="attention" className="tabular-nums">
+            {count}
+          </Badge>
+        )}
+      </PopoverTrigger>
       <PopoverContent
         align="start"
         sideOffset={8}
@@ -93,7 +111,7 @@ function DeckProblemsBadge({
         className="border-border-strong w-80 gap-3 p-4"
       >
         <h2 id={headingId} className="text-sm font-semibold">
-          Not ready yet
+          {notLegal ? "Not legal" : "Not ready yet"}
         </h2>
         <ul className="flex flex-col gap-3">
           {problems.map((problem) => (

@@ -243,6 +243,14 @@ describe("requirePlayableDeck", () => {
     await expectInvalidDetail("ban-status");
   });
 
+  it("rejects a banned Leader", async () => {
+    const rows = mainDeckRows(50);
+    mockDeck(rows);
+    mockCards([{ ...leader, banStatus: "BANNED" }, ...mainDeckCards(rows)]);
+
+    await expectInvalidDetail("ban-status");
+  });
+
   it("rejects a banned pair with the Leader before game start (OPT-1038)", async () => {
     const luffy = makeCard({
       id: "OP11-040_p1",

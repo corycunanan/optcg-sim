@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe("getCardsPageData", () => {
   it("opens on the latest booster set", async () => {
-    const data = await getCardsPageData({});
+    const data = await getCardsPageData({}, true);
     expect(findCards).toHaveBeenCalledWith({
       where: { cardSets: { some: { setLabel: "OP-18" } } },
       orderBy: [{ id: "asc" }],
@@ -36,7 +36,10 @@ describe("getCardsPageData", () => {
   });
 
   it("reads the first two sections of By type, sorted", async () => {
-    const data = await getCardsPageData({ display: "type", sort: "cost:desc" });
+    const data = await getCardsPageData(
+      { display: "type", sort: "cost:desc" },
+      true
+    );
     expect(Object.keys(data.initial)).toEqual([
       "set=OP-18&type=Leader&sort=cost%3Adesc",
       "set=OP-18&type=Character&sort=cost%3Adesc",
@@ -49,18 +52,30 @@ describe("getCardsPageData", () => {
   });
 
   it("reads the filters of an old link", async () => {
-    await getCardsPageData({ costMin: "3", powerMax: "5000", page: "4" });
+    await getCardsPageData({ costMin: "3", powerMax: "5000", page: "4" }, true);
     expect(countCards).toHaveBeenCalledWith({
       where: { cost: { gte: 3 }, power: { lte: 5000 } },
     });
+  });
+
+  it("leaves banned cards out unless they are shown", async () => {
+    const data = await getCardsPageData({}, false);
+    expect(countCards).toHaveBeenCalledWith({
+      where: {
+        cardSets: { some: { setLabel: "OP-18" } },
+        banStatus: { in: ["LEGAL", "RESTRICTED"] },
+      },
+    });
+    expect(data.showBanned).toBe(false);
   });
 
   it("still opens when the cards or sets can't be read", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     findCards.mockRejectedValue(new Error("down"));
     findSets.mockRejectedValue(new Error("down"));
-    expect(await getCardsPageData({})).toEqual({
+    expect(await getCardsPageData({}, true)).toEqual({
       latestSet: "OP-18",
+      showBanned: true,
       sets: [],
       initial: {},
     });

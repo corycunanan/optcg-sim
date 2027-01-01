@@ -125,6 +125,18 @@ describeWithDatabase("card pool PostgreSQL integration", () => {
     ]);
   });
 
+  it("includes banned cards and Leaders when asked", async () => {
+    expect(await ids("leader=CP-L1&cost=1&showBanned=1")).toEqual([
+      "CP-R3",
+      "CP-R4",
+    ]);
+    const response = await leaders.GET(
+      new NextRequest("http://localhost/api/cards/leaders?showBanned=1")
+    );
+    const { data } = LeaderListResponseSchema.parse(await response.json());
+    expect(data.map((card) => card.id)).toContain("CP-L3");
+  });
+
   it("applies the Leader's own deck rules to rows and count", async () => {
     const { data, pagination } = await search("leader=CP-L2&limit=1");
     expect(data.map((card) => card.id)).toEqual(["CP-R3"]);

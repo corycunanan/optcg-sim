@@ -24,10 +24,18 @@ function toPoolCard(row: PoolRow) {
   return { ...row, effectSchema: keepDeckRules(row.effectSchema) };
 }
 
+/** Which cards a deck may be offered: banned ones only when asked for. */
+function banFilter(showBanned: boolean): Prisma.CardWhereInput {
+  return showBanned ? {} : { banStatus: { not: BanStatus.BANNED } };
+}
+
 /** Every Leader a deck can have, newest set first. */
-export async function listLeaders(prisma: Pick<PrismaClient, "card">) {
+export async function listLeaders(
+  prisma: Pick<PrismaClient, "card">,
+  { showBanned = false }: { showBanned?: boolean } = {}
+) {
   const rows = await prisma.card.findMany({
-    where: { type: "Leader", banStatus: { not: BanStatus.BANNED } },
+    where: { type: "Leader", ...banFilter(showBanned) },
     orderBy: { id: "asc" },
     select: POOL_SELECT,
   });
@@ -60,7 +68,8 @@ export async function searchCardPool(
   params: Pick<
     CardSearchParams,
     "q" | "set" | "type" | "color" | "cost" | "page" | "limit"
-  >
+  >,
+  { showBanned = false }: { showBanned?: boolean } = {}
 ) {
   const leader = await prisma.card.findUnique({
     where: { id: leaderId },
@@ -74,7 +83,7 @@ export async function searchCardPool(
     color: narrow(params.color, leader.color),
   });
   const where: Prisma.CardWhereInput = {
-    AND: [matches, { banStatus: { not: BanStatus.BANNED } }],
+    AND: [matches, banFilter(showBanned)],
   };
 
   // A Leader's own deck rules are effect data, which SQL can't judge. Only a

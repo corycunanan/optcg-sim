@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useShowBanned } from "@/hooks/use-show-banned";
 import type { CardsPageData } from "@/lib/cards/cards-page-data";
 import {
   countFilters,
@@ -44,17 +45,23 @@ const DISPLAY_OPTIONS: { value: CardsDisplay; label: string }[] = [
 ];
 
 /** The Cards page (docs/design/CARDS-AND-DECKS-SPEC.md §5). */
-export function CardsPage({ latestSet, sets, initial }: CardsPageData) {
+export function CardsPage({
+  latestSet,
+  showBanned: initialShowBanned,
+  sets,
+  initial,
+}: CardsPageData) {
   const pageRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const openedHere = useRef(false);
 
+  const showBanned = useShowBanned(initialShowBanned);
   const { query, onPage, changeQuery, newViewRef } = useCardsQuery(latestSet);
-  const facets = useCardFacets();
+  const facets = useCardFacets(showBanned);
   const [folded, setFolded] = useState<ReadonlySet<CardTypeName>>(new Set());
   const sections = useMemo(
-    () => toSections(query, latestSet),
-    [query, latestSet]
+    () => toSections(query, latestSet, showBanned),
+    [query, latestSet, showBanned]
   );
   const view = useCardResults(
     toViewKey(query, latestSet),

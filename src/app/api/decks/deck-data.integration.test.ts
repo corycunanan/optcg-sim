@@ -43,6 +43,7 @@ const CARDS: Partial<Prisma.CardCreateManyInput>[] = [
   { id: "DD-RED-4", cost: null },
   { id: "DD-RED-5", cost: 9 },
   { id: "DD-BLUE-1", cost: 2, color: ["Blue"] },
+  { id: "DD-BAN", cost: 1, banStatus: "BANNED" },
   {
     id: "DD-ANY",
     cost: 1,
@@ -144,11 +145,17 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
   }
 
   const context = <T>(params: T) => ({ params: Promise.resolve(params) });
-  const add = (id: string, cardId: string, body: unknown = {}) =>
+  const add = (
+    id: string,
+    cardId: string,
+    body: unknown = {},
+    headers: Record<string, string> = {}
+  ) =>
     copies.POST(
       new NextRequest("http://localhost/x", {
         method: "POST",
         body: JSON.stringify(body),
+        headers,
       }),
       context({ id, cardId })
     );
@@ -235,6 +242,28 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
     });
     const after = await db.deck.findUniqueOrThrow({ where: { id: deck.id } });
     expect(after.updatedAt).toEqual(deck.updatedAt);
+  });
+
+  it("takes banned cards only with the setting on", async () => {
+    const deck = await makeDeck("Deck", []);
+    const Cookie = "optcg-show-banned=1";
+    const decksFor = async (headers = {}) => {
+      const response = await forCard.GET(
+        new NextRequest("http://localhost/x", { headers }),
+        context({ id: "DD-BAN" })
+      );
+      return DecksForCardResponseSchema.parse(await response.json()).data;
+    };
+
+    expect(await (await add(deck.id, "DD-BAN")).json()).toMatchObject({
+      code: "BANNED",
+    });
+    expect(await decksFor()).toEqual([]);
+
+    expect((await add(deck.id, "DD-BAN", {}, { Cookie })).status).toBe(200);
+    expect(await decksFor({ Cookie })).toMatchObject([
+      { name: "Deck", copies: 1, canAdd: true },
+    ]);
   });
 
   it("clears a test order only when a removal takes a card it deals", async () => {

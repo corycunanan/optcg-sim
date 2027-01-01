@@ -75,7 +75,8 @@ export async function addCardCopy(
   userId: string,
   deckId: string,
   cardId: string,
-  artUrl: string | null
+  artUrl: string | null,
+  rules: { allowBanned?: boolean } = {}
 ): Promise<DeckCardChangeResult> {
   return prisma.$transaction(async (tx) => {
     if (!(await lockOwnedDeck(tx, deckId, userId))) return DECK_NOT_FOUND;
@@ -106,7 +107,8 @@ export async function addCardCopy(
     const check = checkCardAddition(
       toRuleLeader(deck.leader),
       deck.cards,
-      toRuleCard(card)
+      toRuleCard(card),
+      rules
     );
     if (!check.allowed) {
       return {
@@ -198,7 +200,11 @@ export async function removeCardCopy(
  * at the copy limit is listed with `canAdd` false and `blockedMessage` saying
  * why (CARDS-AND-DECKS-SPEC §6.4). Returns null for an unknown card.
  */
-export async function listDecksForCard(userId: string, cardId: string) {
+export async function listDecksForCard(
+  userId: string,
+  cardId: string,
+  rules: { allowBanned?: boolean } = {}
+) {
   const [card, decks] = await Promise.all([
     prisma.card.findUnique({ where: { id: cardId }, select: CARD_SELECT }),
     prisma.deck.findMany({
@@ -230,7 +236,8 @@ export async function listDecksForCard(userId: string, cardId: string) {
     const check = checkCardAddition(
       toRuleLeader(deck.leader),
       deck.cards,
-      toRuleCard(card)
+      toRuleCard(card),
+      rules
     );
     if (!canDeckUseCard(check)) return [];
 

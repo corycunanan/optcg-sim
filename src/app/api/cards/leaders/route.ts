@@ -1,9 +1,11 @@
 /**
- * GET /api/cards/leaders — Every Leader, for the deck builder's Leader pick
+ * GET /api/cards/leaders — Every Leader, for the deck builder's Leader pick.
+ * Banned ones only with `showBanned=1`.
  */
 
 import { NextRequest } from "next/server";
 import { apiError, apiSuccess } from "@/lib/api-response";
+import { asksForBanned } from "@/lib/cards/banned-cards";
 import { prisma } from "@/lib/db";
 import { listLeaders } from "@/lib/decks/card-pool";
 import { searchLimiter } from "@/lib/rate-limit";
@@ -18,7 +20,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    return apiSuccess(await listLeaders(prisma), 200, {
+    const leaders = await listLeaders(prisma, {
+      showBanned: asksForBanned(request.nextUrl.searchParams),
+    });
+    return apiSuccess(leaders, 200, {
       "Cache-Control": CACHE_CONTROL,
     });
   } catch (error) {

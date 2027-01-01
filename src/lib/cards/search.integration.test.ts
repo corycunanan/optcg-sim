@@ -4,6 +4,7 @@ import {
   createTestPrisma,
   describeWithDatabase,
 } from "@/test/database/harness";
+import { NOT_BANNED_FILTER } from "./banned-cards";
 import { CARD_EFFECTS } from "./card-effect-list";
 import { getFacetVocabulary } from "./facet-vocabulary";
 import {
@@ -202,6 +203,7 @@ const searchFixtures = [
     power: 7000,
     counter: 1000,
     traits: ["Zebra"],
+    banStatus: "BANNED" as const,
   },
 ];
 const searchFixtureIds = searchFixtures.map(({ id }) => id);
@@ -290,35 +292,42 @@ describeWithDatabase("redesigned card search PostgreSQL integration", () => {
     expect(pages.join("")).toBe("123564");
   });
 
-  it("gives every sidebar option the total you get by picking only it", async () => {
-    await prisma.$transaction(
-      async (tx) => {
-        const { counts } = await getFacetVocabulary(tx);
-        const total = async (params: CardSearchParams) =>
-          tx.card.count({ where: buildCardFilterClause(params) });
+  it.each([
+    [true, 6],
+    [false, 5],
+  ])(
+    "totals match picking only that option, banned cards shown: %s",
+    async (showBanned, rares) => {
+      await prisma.$transaction(
+        async (tx) => {
+          const { counts } = await getFacetVocabulary(tx, { showBanned });
+          const ban = showBanned ? undefined : NOT_BANNED_FILTER;
+          const total = async (params: CardSearchParams) =>
+            tx.card.count({ where: buildCardFilterClause({ ...params, ban }) });
 
-        expect(counts.effects.map(({ label }) => label)).toEqual(
-          CARD_EFFECTS.map(({ label }) => label)
-        );
-        for (const { value, count } of counts.effects) {
-          expect([value, count]).toEqual([
-            value,
-            await total({ effects: value }),
-          ]);
-        }
-        expect(counts.effects.at(-1)?.count).toBeGreaterThanOrEqual(3);
+          expect(counts.effects.map(({ label }) => label)).toEqual(
+            CARD_EFFECTS.map(({ label }) => label)
+          );
+          for (const { value, count } of counts.effects) {
+            expect([value, count]).toEqual([
+              value,
+              await total({ effects: value }),
+            ]);
+          }
+          expect(counts.effects.at(-1)?.count).toBeGreaterThanOrEqual(2);
 
-        const rarity = counts.rarities.find(
-          ({ value }) => value === "Srch Rare"
-        );
-        expect(rarity?.count).toBe(6);
-        expect(await total({ rarity: "Srch Rare" })).toBe(6);
+          const rarity = counts.rarities.find(
+            ({ value }) => value === "Srch Rare"
+          );
+          expect(rarity?.count).toBe(rares);
+          expect(await total({ rarity: "Srch Rare" })).toBe(rares);
 
-        const trait = counts.traits.find(({ value }) => value === "Zebra");
-        expect(trait?.count).toBe(1);
-        expect(await total({ traits: "Zebra" })).toBe(1);
-      },
-      { isolationLevel: "RepeatableRead", timeout: 20_000 }
-    );
-  });
+          const trait = counts.traits.find(({ value }) => value === "Zebra");
+          expect(trait?.count).toBe(showBanned ? 1 : undefined);
+          expect(await total({ traits: "Zebra" })).toBe(showBanned ? 1 : 0);
+        },
+        { isolationLevel: "RepeatableRead", timeout: 20_000 }
+      );
+    }
+  );
 });

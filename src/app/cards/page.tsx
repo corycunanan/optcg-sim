@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { CardsPage } from "@/components/cards/cards-page/cards-page";
 import { CardBrowseRateLimitFallback } from "@/app/cards/rate-limit-fallback";
+import { readShowBanned } from "@/lib/cards/banned-cards";
 import { getCardsPageData } from "@/lib/cards/cards-page-data";
 import { checkPublicCardBrowseRateLimit } from "@/lib/cards/public-rate-limit";
 
@@ -21,5 +22,8 @@ export default async function CardsRoute({
   const { limited } = await checkPublicCardBrowseRateLimit(await headers());
   if (limited) return <CardBrowseRateLimitFallback />;
 
-  return <CardsPage {...await getCardsPageData(await searchParams)} />;
+  const showBanned = readShowBanned(await cookies());
+  return (
+    <CardsPage {...await getCardsPageData(await searchParams, showBanned)} />
+  );
 }

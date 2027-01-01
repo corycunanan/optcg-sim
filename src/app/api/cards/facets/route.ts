@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { apiError, apiSuccess } from "@/lib/api-response";
+import { asksForBanned } from "@/lib/cards/banned-cards";
 import { getFacetVocabulary } from "@/lib/cards/facet-vocabulary";
 import { consumePublicCardBrowseRateLimit } from "@/lib/cards/public-rate-limit";
 import { prisma } from "@/lib/db";
@@ -14,7 +15,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const vocabulary = await getFacetVocabulary(prisma);
+    const vocabulary = await getFacetVocabulary(prisma, {
+      showBanned: asksForBanned(request.nextUrl.searchParams),
+    });
     return apiSuccess(vocabulary, 200, {
       "Cache-Control": FACET_CACHE_CONTROL,
     });

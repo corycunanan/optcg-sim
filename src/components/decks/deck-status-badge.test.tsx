@@ -21,7 +21,9 @@ const problems: DeckProblem[] = [
 ];
 
 const trigger = () =>
-  screen.getByRole("button", { name: "38/50 cards. Show deck problems." });
+  screen.getByRole("button", {
+    name: "Not legal, 38/50 cards. Show deck problems.",
+  });
 
 describe("DeckStatusBadge", () => {
   it("is plain text once the deck is legal", () => {
@@ -31,8 +33,30 @@ describe("DeckStatusBadge", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("stays a yellow count for a 50-card deck that breaks a rule", () => {
-    render(<DeckStatusBadge totalCards={50} problems={[problems[1]]} />);
+  it("reads Not legal for a ban, with the count until there are 50", async () => {
+    const { rerender } = render(
+      <DeckStatusBadge totalCards={38} problems={problems} />
+    );
+    expect(screen.getByText("Not legal")).toBeDefined();
+    expect(screen.getByText("38/50 cards")).toBeDefined();
+
+    rerender(
+      <DeckStatusBadge
+        totalCards={50}
+        problems={[{ id: "banned-pair", parts: [{ text: "Nami and Usopp" }] }]}
+      />
+    );
+    expect(screen.queryByText("50/50 cards")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Not legal. Show deck problems." })
+    );
+    expect(screen.getByRole("dialog", { name: "Not legal" })).toBeDefined();
+  });
+
+  it("stays a yellow count for a 50-card deck that breaks another rule", () => {
+    const tooMany = { id: "copy-limit", parts: [{ text: "Too many copies" }] };
+    render(<DeckStatusBadge totalCards={50} problems={[tooMany]} />);
+    expect(screen.queryByText("Not legal")).toBeNull();
 
     expect(screen.getByText("50/50 cards").className).toContain(
       "bg-card-yellow"
@@ -50,7 +74,7 @@ describe("DeckStatusBadge", () => {
     );
 
     await user.click(trigger());
-    const list = screen.getByRole("dialog", { name: "Not ready yet" });
+    const list = screen.getByRole("dialog", { name: "Not legal" });
     expect(list.textContent).toContain("Add 12 more cards.");
     await user.click(screen.getByText("Add 12 more cards."));
     await user.keyboard("{Escape}");

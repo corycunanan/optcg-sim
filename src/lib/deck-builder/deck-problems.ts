@@ -39,6 +39,16 @@ interface NamedCard {
 const MAX_NAMES = 5;
 const MAX_PAIRS = 2;
 
+const BAN_PROBLEMS: ReadonlySet<string> = new Set([
+  "ban-status",
+  "banned-pair",
+]);
+
+/** Whether the ban list forbids the deck, however complete it is. */
+export function breaksBanList(problems: readonly DeckProblem[]): boolean {
+  return problems.some(({ id }) => BAN_PROBLEMS.has(id));
+}
+
 export function deckProblemText(problem: DeckProblem): string {
   return problem.parts.map((part) => part.text).join("");
 }
@@ -81,7 +91,10 @@ function wordProblem(
     case "color-affinity":
       return listCards("Doesn't match your Leader's color: ", cards);
     case "leader-deck-restriction":
-      return listCards(`${deck.leader?.name ?? "Your Leader"} can't use: `, cards);
+      return listCards(
+        `${deck.leader?.name ?? "Your Leader"} can't use: `,
+        cards
+      );
     case "ban-status":
       return listCards("Banned: ", cards);
     case "banned-pair":

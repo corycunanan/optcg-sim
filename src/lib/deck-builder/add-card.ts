@@ -69,11 +69,15 @@ export function maxCopiesInDeck(
  * Only the added card is judged: a deck that already breaks some other rule can
  * still take a legal card. The rules themselves come from `validateDeck`, so
  * this can't disagree with the legality shown on the deck.
+ *
+ * `allowBanned` is the "Show banned cards" setting: the deck may then become
+ * illegal through a banned card or pair, but through nothing else.
  */
 export function checkCardAddition(
   leader: DeckLeader,
   rows: readonly DeckRow[],
-  card: DeckCard["card"]
+  card: DeckCard["card"],
+  { allowBanned = false }: { allowBanned?: boolean } = {}
 ): CardAdditionCheck {
   const refuse = (
     reason: CardAdditionRefusal,
@@ -105,12 +109,13 @@ export function checkCardAddition(
       `${leader.name}'s deck rules don't allow ${card.name}.`
     );
   }
-  if (failed.has("ban-status")) {
+  // Not `ban-status`, which a banned Leader also fails.
+  if (!allowBanned && card.banStatus === "BANNED") {
     return refuse("BANNED", `${card.name} is banned.`);
   }
 
   const pairs = validateBannedPairs(leader, [...rows, added]);
-  if (pairs.cardIds?.includes(card.id)) {
+  if (!allowBanned && pairs.cardIds?.includes(card.id)) {
     return refuse(
       "BANNED_PAIR",
       `${card.name} is banned alongside a card already in this deck.`

@@ -9,7 +9,10 @@ function CardsPageMock() {
   return null;
 }
 
-vi.mock("next/headers", () => ({ headers: headersMock }));
+vi.mock("next/headers", () => ({
+  headers: headersMock,
+  cookies: async () => ({ get: () => undefined }),
+}));
 vi.mock("@/lib/cards/public-rate-limit", () => ({
   checkPublicCardBrowseRateLimit: rateLimitMock,
 }));
@@ -52,7 +55,7 @@ describe("public card browse rate limiting", () => {
     });
 
     expect(rateLimitMock).toHaveBeenCalledWith(expect.any(Headers));
-    expect(pageDataMock).toHaveBeenCalledWith(searchParams);
+    expect(pageDataMock).toHaveBeenCalledWith(searchParams, false);
     expect(result.type).toBe(CardsPageMock);
   });
 });

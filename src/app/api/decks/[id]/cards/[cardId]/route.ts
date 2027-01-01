@@ -7,6 +7,7 @@
 
 import { NextRequest } from "next/server";
 import { requireAuth, apiSuccess, apiError } from "@/lib/api-response";
+import { readShowBanned } from "@/lib/cards/banned-cards";
 import {
   addCardCopy,
   removeCardCopy,
@@ -44,7 +45,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     if (isErrorResponse(parsed)) return parsed;
 
     return toResponse(
-      await addCardCopy(userId, id, cardId, parsed.selectedArtUrl ?? null)
+      await addCardCopy(userId, id, cardId, parsed.selectedArtUrl ?? null, {
+        allowBanned: readShowBanned(request.cookies),
+      })
     );
   } catch (error) {
     console.error("[decks:card-add] failed", error);

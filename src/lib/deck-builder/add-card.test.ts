@@ -130,6 +130,26 @@ describe("checkCardAddition", () => {
     );
   });
 
+  it("takes banned cards and pairs when they are allowed, and nothing else", () => {
+    const allowed = (rows: DeckRow[], added: RuleCard, forLeader = leader) =>
+      checkCardAddition(forLeader, rows, added, { allowBanned: true });
+    const banned = card("OP01-015", { banStatus: "BANNED" });
+    expect(allowed([], banned)).toEqual({ allowed: true });
+    expect(allowed([row(card("OP07-115"), 1)], card("EB04-058"))).toEqual({
+      allowed: true,
+    });
+    expect(allowed([row(banned, 4)], banned)).toMatchObject({
+      reason: "COPY_LIMIT",
+    });
+    expect(
+      allowed([], card("OP01-017", { banStatus: "BANNED", color: ["Blue"] }))
+    ).toMatchObject({ reason: "COLOR" });
+  });
+
+  it("takes a legal card into a deck whose Leader is banned", () => {
+    expect(reasonFor([], target, { ...leader, banStatus: "BANNED" })).toBeNull();
+  });
+
   it("still takes a legal card into a deck that breaks another rule", () => {
     const offColor = card("OP01-020", { color: ["Blue"] });
     expect(reasonFor([row(offColor, 6)], target)).toBeNull();
