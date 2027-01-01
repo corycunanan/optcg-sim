@@ -147,4 +147,28 @@ describe("holdings", () => {
     await store.loadHoldings(["C"]);
     expect(api.apiGet).toHaveBeenCalledTimes(3);
   });
+
+  it("ignores an older answer about which decks hold a card", async () => {
+    const answers: ((copies: number) => void)[] = [];
+    api.apiGet.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          answers.push((copies) =>
+            resolve({
+              data: [{ cardId: "D", decks: [{ id: "a", name: "A", copies }] }],
+            })
+          )
+        )
+    );
+    void store.loadHoldings(["D"]);
+    store.forgetHoldings();
+    void store.loadHoldings(["D"]);
+
+    answers[1](3);
+    await settle();
+    answers[0](1);
+    await settle();
+
+    expect(store.getHoldings("D")).toMatchObject([{ copies: 3 }]);
+  });
 });

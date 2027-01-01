@@ -50,7 +50,7 @@ export function createCardDecksStore() {
   const options = new Map<string, DeckOptions>();
   const listeners = new Set<() => void>();
   /** Cards whose holdings are known or on their way. */
-  const asked = new Set<string>();
+  let asked = new Set<string>();
   /** Goes up with every press, so an answer from before it isn't used. */
   const presses = new Map<string, number>();
   const unsaved = new Map<string, number[]>();
@@ -194,8 +194,9 @@ export function createCardDecksStore() {
 
     /** Finds out which decks hold these cards, if that isn't known yet. */
     async loadHoldings(cardIds: readonly string[]) {
-      const missing = cardIds.filter((id) => !asked.has(id));
-      missing.forEach((id) => asked.add(id));
+      const askedIn = asked;
+      const missing = cardIds.filter((id) => !askedIn.has(id));
+      missing.forEach((id) => askedIn.add(id));
       for (let i = 0; i < missing.length; i += HOLDINGS_PER_REQUEST) {
         const ids = missing.slice(i, i + HOLDINGS_PER_REQUEST);
         const asOf = ids.map(pressesOf);
@@ -204,6 +205,8 @@ export function createCardDecksStore() {
             `/api/decks/holdings?cardIds=${ids.map(encodeURIComponent).join(",")}`,
             DeckHoldingsResponseSchema
           );
+          // Forgotten meanwhile, so a newer request has the right answer.
+          if (askedIn !== asked) return;
           const found = new Map(
             data.map(({ cardId, decks }) => [cardId, decks])
           );
@@ -216,14 +219,14 @@ export function createCardDecksStore() {
         } catch {
           // The buttons keep saying "Add to deck", which still works. Asked
           // again with the next cards.
-          missing.slice(i).forEach((id) => asked.delete(id));
+          missing.slice(i).forEach((id) => askedIn.delete(id));
           return;
         }
       }
     },
     /** Decks may have changed on another page: ask again. */
     forgetHoldings() {
-      asked.clear();
+      asked = new Set();
     },
 
     /** Adds or removes one copy. `artUrl` counts only for a card that is new to
