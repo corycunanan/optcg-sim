@@ -172,12 +172,13 @@ async function open(address: string) {
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const save = () => button("Save");
-const art = (name: string, where = "Find cards") =>
-  within(screen.getByRole("region", { name: where })).findByRole("button", {
-    name: new RegExp(`^${name}, `),
-  });
-const isOpen = () =>
-  screen.queryByRole("dialog", { name: "Deck builder", hidden: true }) !== null;
+const art = async (name: string, where = "Find cards") =>
+  within(await screen.findByRole("region", { name: where })).findByRole(
+    "button",
+    { name: new RegExp(`^${name}, `) }
+  );
+/** By its title: under a prompt the dialog has no accessible name. */
+const isOpen = () => screen.queryByText("Deck builder") !== null;
 
 it("builds a new deck, saves it and keeps the builder open at its address", async () => {
   await open(newDeckAddress());
@@ -249,6 +250,7 @@ it("asks before closing with unsaved changes, and can save on the way out", asyn
   await waitFor(() =>
     expect(mocks.error.mock.calls[0]?.[0]).toBe("Save failed: Down")
   );
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(isOpen()).toBe(true);
 
   replies["PATCH /api/decks/deck-1"] = { body: { data: { id: "deck-1" } } };
