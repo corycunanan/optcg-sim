@@ -2,7 +2,10 @@
  * Deck Builder State Types
  */
 
-import { createLeaderFit, getAllowedCopies } from "@/lib/deck-builder/leader-fit";
+import {
+  createLeaderFit,
+  getAllowedCopies,
+} from "@/lib/deck-builder/leader-fit";
 import { getDeckCardCopyLimit } from "@/lib/deck-builder/validation";
 
 export interface TestDeckOrder {
@@ -70,20 +73,13 @@ export interface DeckBuilderState {
 
 export type DeckBuilderAction =
   | { type: "SET_NAME"; name: string }
-  | { type: "SET_FORMAT"; format: string }
-  | { type: "SET_LEADER"; leader: DeckLeaderEntry }
   /** Sets the Leader and takes out the cards it can't use. */
   | { type: "PICK_LEADER"; leader: DeckLeaderEntry; artUrl: string | null }
   | { type: "SET_LEADER_ART"; artUrl: string | null }
-  | { type: "REMOVE_LEADER" }
   /** `artUrl` is used only when the card is new to the deck. */
   | { type: "ADD_CARD"; card: DeckCardEntry["card"]; artUrl?: string | null }
-  | { type: "REMOVE_CARD"; cardId: string }
-  | { type: "SET_QUANTITY"; cardId: string; quantity: number }
-  | { type: "INCREMENT_CARD"; cardId: string }
   | { type: "DECREMENT_CARD"; cardId: string }
   | { type: "SET_ART_VARIANT"; cardId: string; artUrl: string | null }
-  | { type: "CLEAR_DECK" }
   | {
       type: "LOAD_DECK";
       state: Omit<
@@ -91,12 +87,7 @@ export type DeckBuilderAction =
         "isDirty" | "isSaving" | "editRevision" | "saveRevision"
       >;
     }
-  | {
-      type: "IMPORT_CARDS";
-      leader: DeckLeaderEntry | null;
-      cards: DeckCardEntry[];
-    }
-  /** Replaces the main deck, where IMPORT_CARDS adds to it. */
+  /** Replaces the main deck with an imported list. */
   | {
       type: "REPLACE_CARDS";
       leader: DeckLeaderEntry | null;
@@ -105,12 +96,10 @@ export type DeckBuilderAction =
   | { type: "SAVE_START" }
   | { type: "SAVE_SUCCESS"; id: string }
   | { type: "SAVE_ERROR" }
-  | { type: "MARK_CLEAN" }
   | { type: "RESTORE_SNAPSHOT"; state: DeckBuilderState }
   | { type: "SET_SLEEVE"; sleeveUrl: string | null }
   | { type: "SET_DON_ART"; donArtUrl: string | null }
-  | { type: "SET_DON_BACK"; donBackUrl: string | null }
-  | { type: "SET_TEST_ORDER"; testOrder: TestDeckOrder | null };
+  | { type: "SET_DON_BACK"; donBackUrl: string | null };
 
 export function createInitialState(): DeckBuilderState {
   return {
@@ -182,18 +171,6 @@ export function deckBuilderReducer(
     case "SET_NAME":
       return { ...state, name: action.name, ...markDirty(state) };
 
-    case "SET_FORMAT":
-      return { ...state, format: action.format, ...markDirty(state) };
-
-    case "SET_LEADER":
-      return {
-        ...state,
-        leader: action.leader,
-        leaderArtUrl: artForLeader(state, action.leader),
-        ...clearTestOrder(state),
-        ...markDirty(state),
-      };
-
     case "PICK_LEADER": {
       const { leader, artUrl } = action;
       if (leader.id === state.leader?.id) {
@@ -213,15 +190,6 @@ export function deckBuilderReducer(
       if (action.artUrl === state.leaderArtUrl) return state;
       return { ...state, leaderArtUrl: action.artUrl, ...markDirty(state) };
 
-    case "REMOVE_LEADER":
-      return {
-        ...state,
-        leader: null,
-        leaderArtUrl: null,
-        ...clearTestOrder(state),
-        ...markDirty(state),
-      };
-
     case "ADD_CARD": {
       const newCards = new Map(state.cards);
       const existing = newCards.get(action.card.id);
@@ -234,49 +202,6 @@ export function deckBuilderReducer(
           selectedArtUrl: action.artUrl ?? null,
           card: action.card,
         });
-      }
-      return {
-        ...state,
-        cards: newCards,
-        ...clearTestOrder(state),
-        ...markDirty(state),
-      };
-    }
-
-    case "REMOVE_CARD": {
-      const newCards = new Map(state.cards);
-      newCards.delete(action.cardId);
-      return {
-        ...state,
-        cards: newCards,
-        ...clearTestOrder(state),
-        ...markDirty(state),
-      };
-    }
-
-    case "SET_QUANTITY": {
-      const newCards = new Map(state.cards);
-      const entry = newCards.get(action.cardId);
-      if (entry) {
-        if (action.quantity <= 0) {
-          newCards.delete(action.cardId);
-        } else {
-          setClampedQuantity(newCards, entry, action.quantity);
-        }
-      }
-      return {
-        ...state,
-        cards: newCards,
-        ...clearTestOrder(state),
-        ...markDirty(state),
-      };
-    }
-
-    case "INCREMENT_CARD": {
-      const newCards = new Map(state.cards);
-      const entry = newCards.get(action.cardId);
-      if (entry) {
-        setClampedQuantity(newCards, entry, entry.quantity + 1);
       }
       return {
         ...state,
@@ -319,19 +244,6 @@ export function deckBuilderReducer(
       return { ...state, cards: newCards, ...markDirty(state) };
     }
 
-    case "CLEAR_DECK":
-      return {
-        ...state,
-        leader: null,
-        leaderArtUrl: null,
-        cards: new Map(),
-        sleeveUrl: state.sleeveUrl,
-        donArtUrl: state.donArtUrl,
-        donBackUrl: state.donBackUrl,
-        testOrder: null,
-        ...markDirty(state),
-      };
-
     case "LOAD_DECK": {
       return {
         ...action.state,
@@ -343,36 +255,6 @@ export function deckBuilderReducer(
         isSaving: false,
         editRevision: 0,
         saveRevision: null,
-      };
-    }
-
-    case "IMPORT_CARDS": {
-      const newCards = new Map(state.cards);
-      for (const entry of action.cards) {
-        const existing = newCards.get(entry.cardId);
-        if (existing) {
-          setClampedQuantity(
-            newCards,
-            existing,
-            existing.quantity + entry.quantity
-          );
-        } else {
-          setClampedQuantity(
-            newCards,
-            { ...entry, selectedArtUrl: entry.selectedArtUrl ?? null },
-            entry.quantity
-          );
-        }
-      }
-      return {
-        ...state,
-        leader: action.leader ?? state.leader,
-        leaderArtUrl: action.leader
-          ? artForLeader(state, action.leader)
-          : state.leaderArtUrl,
-        cards: newCards,
-        ...clearTestOrder(state),
-        ...markDirty(state),
       };
     }
 
@@ -419,9 +301,6 @@ export function deckBuilderReducer(
     case "SAVE_ERROR":
       return { ...state, isSaving: false, saveRevision: null };
 
-    case "MARK_CLEAN":
-      return { ...state, isDirty: false, saveRevision: null };
-
     case "RESTORE_SNAPSHOT":
       return {
         ...action.state,
@@ -442,9 +321,6 @@ export function deckBuilderReducer(
 
     case "SET_DON_BACK":
       return { ...state, donBackUrl: action.donBackUrl, ...markDirty(state) };
-
-    case "SET_TEST_ORDER":
-      return { ...state, testOrder: action.testOrder, ...markDirty(state) };
 
     default:
       return state;

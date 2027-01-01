@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, ChevronLeft, Eye } from "lucide-react";
 import { DropdownMenu as Menu } from "radix-ui";
 import { ColorBadge } from "@/components/cards/color-badge";
+import { DeckBuilderLink } from "@/components/deck-builder/deck-builder-link";
 import { DeckStatusBadge } from "@/components/decks/deck-status-badge";
 import {
   Button,
@@ -15,6 +16,7 @@ import {
   DropdownMenuTrigger,
   SegmentedControl,
 } from "@/components/ui";
+import { editDeckAddress } from "@/lib/deck-builder/builder-address";
 import type { DeckPageData } from "@/lib/decks/deck-page";
 import {
   DECK_LAYOUTS,
@@ -89,7 +91,9 @@ export function DeckPageHeader({
       <PreviewMenu preview={preview} onPreviewChange={onPreviewChange} />
       {settings}
       <Button asChild variant="gold" size="md" elevation="flat">
-        <Link href={`/decks/${deck.id}/edit`}>Edit deck</Link>
+        <DeckBuilderLink href={editDeckAddress(deck.id)}>
+          Edit deck
+        </DeckBuilderLink>
       </Button>
     </header>
   );

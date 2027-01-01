@@ -70,8 +70,6 @@ called out rather than folded into a blanket rule:
 | `/admin/cards` grid tiles                            | `src/components/admin/card-browser/card-grid.tsx`              | `hover:shadow-md` + `motion-safe:hover:scale-[1.03]` (CSS, 200ms ease-out) |
 | `/admin/sets` tiles¹                                 | `src/components/admin/card-browser/set-browser.tsx`            | `hover:shadow-md` + `motion-safe:hover:lift` (§The standardized lift) |
 | Card-detail art-variant thumbnails²                  | `src/components/cards/card-image-gallery.tsx`     | `hover:shadow-md`, alongside the existing selected-state opacity cross-fade |
-| Deck-builder search tiles                            | `src/components/deck-builder/deck-builder-search.tsx` | `hover:shadow-md`                                     |
-| Deck-builder deck-list fan stacks                    | `src/components/deck-builder/deck-builder-list.tsx`   | `group-hover/stack:shadow-md` + `-translate-y-2`      |
 | Lobby deck-preview fan stacks                        | `src/components/lobbies/deck-card-grid.tsx`       | `hover:shadow-md` + `hover:-translate-y-2`, per card       |
 | Lobby seat leader art                                | `src/components/lobbies/lobby-seat-card.tsx`      | `hover:shadow-md` + `hover:-translate-y-1`                |
 
@@ -84,7 +82,7 @@ it leads with art.
 thumbnails cross-fade from `opacity-70` to `opacity-100` on hover, and the `shadow-sm` →
 `shadow-md` step rides alongside that, not in place of it.
 
-Non-interactive card grids (the deck builder's Backs and DON tabs) are deliberately not in
+Non-interactive card grids are deliberately not in
 this table — see §Non-interactive card previews below.
 
 **What each member's cast traces (OPT-715).** `box-shadow` is generated from the border box, so
@@ -92,12 +90,12 @@ the silhouette a surface casts is decided by what that surface is clipped at, no
 token. The register's `shadow-sm` → `shadow-md` step is unchanged; which corner it draws is not,
 and it is not the same answer for every row:
 
-- **The cast is the card's own corner** at the four members whose casting box *is* a card:
-  `/cards` grid tiles, the deck-builder deck-list fan, the lobby deck-preview fan, and the lobby
+- **The cast is the card's own corner** at the three members whose casting box *is* a card:
+  `/cards` grid tiles, the lobby deck-preview fan, and the lobby
   seat leader art. Each takes `rounded-card` ([SHAPE-LANGUAGE.md](./SHAPE-LANGUAGE.md) §The card
   radius).
-- **The cast stays the frame's corner** at the two members that are a framed panel *around* a
-  card: the deck-builder search tile and the card-detail art-variant thumbnails both add a caption
+- **The cast stays the frame's corner** at the member that is a framed panel *around* a
+  card: the card-detail art-variant thumbnails add a caption
   strip below the art, so the tile is chrome, keeps its 2px corner, and casts that. The card
   silhouette sits on the art crop inside — which is the figure-ground rule working, not a
   compromise: a rounded card in an angular frame.
@@ -113,7 +111,7 @@ Two rules the table encodes:
   resting on a card — §The principle, literally. A `box-shadow` on the stack's wrapper would
   paint a rectangle behind a fanned, rotated silhouette, the same mismatch §Casting from a
   clipped surface describes. Where the lift is per card (the lobby fan) the shadow step is
-  per card too; where the whole stack lifts (the deck-builder fan) the whole stack steps.
+  per card too; where the whole stack lifts, the whole stack steps.
 - **The lift and the shadow must share a transition.** Tailwind v4 compiles `-translate-y-*`
   to the standalone `translate` property, which `transition-shadow` does not cover and
   `transition-transform` covers without carrying `box-shadow`. Name both:
@@ -123,10 +121,7 @@ Two rules the table encodes:
 
 A grid of card art you cannot click, focus, or tooltip is still a card object, so it keeps
 the resting `shadow-sm` — but it takes **no hover step**. A lift on something that does not
-respond is a promise the surface never keeps. The shipped pair is the deck builder's Backs
-and DON tabs (`src/components/deck-builder/deck-builder-backs.tsx`,
-`deck-builder-don.tsx`): both are read-only sleeve/DON!! previews, both rest at `shadow-sm`,
-neither moves on hover.
+respond is a promise the surface never keeps.
 
 ### The solid-button register
 

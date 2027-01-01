@@ -580,13 +580,11 @@ New text and fill pairs, such as white on the number badge, go into `scripts/con
 | `/admin/cards` sharing `CardBrowser` | Its own copy with today's design |
 | Tile that grows on hover, "+N" art badge | §6 |
 | Deck rows, search, color filter and delete on `/decks` | §8, §9.4 |
-| Builder pages `/decks/new` and `/decks/[id]` | §10 (switched over in OPT-1161) |
+| Builder pages `/decks/new` and `/decks/[id]` | §10, at `/decks/new` and `/decks/[id]/edit` |
 | Backs, DON and DON Backs tabs | §10.6 |
 | Rule check badges | The problem list, §4.3 |
 | Clear button, "Saved {time}" | Removed; Save turning off shows that the deck is saved |
 | Test Order tab, Export button | Deck page settings menu |
-
-The old builder stays reachable until OPT-1161 lands, so nothing goes missing in between.
 
 For these pages this document also replaces the 1.03 card hover scale in [Branding Guidelines](./BRANDING-GUIDELINES.md): tiles darken and tilt, and never grow. Everything else there still applies.
 

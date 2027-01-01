@@ -135,7 +135,7 @@ Auth.js configuration lives in `src/auth.ts`; `auth()` is the server session pri
 
 ## Naming Conventions
 
-- Files and directories are predominantly lowercase kebab-case: `deck-builder-shell.tsx`, `use-game-session.ts`, and `effect-resolver/`. Next.js reserved files remain `page.tsx`, `layout.tsx`, `route.ts`, and dynamic segments use brackets. Preserve established legacy names such as `src/components/home/CardColumns.tsx`; do not rename them incidentally.
+- Files and directories are predominantly lowercase kebab-case: `deck-builder-dialog.tsx`, `use-game-session.ts`, and `effect-resolver/`. Next.js reserved files remain `page.tsx`, `layout.tsx`, `route.ts`, and dynamic segments use brackets. Preserve established legacy names such as `src/components/home/CardColumns.tsx`; do not rename them incidentally.
 - React components, classes, exported types/interfaces, and Zod schemas use PascalCase. Hooks begin with `use`. Functions and local variables use camelCase. True module constants use UPPER_SNAKE_CASE; component-adjacent timing/config constants may follow the existing descriptive uppercase form.
 - Tests are `*.test.ts` or `*.test.tsx`. Colocate new component, hook, and route tests with their source. Existing cross-cutting and integration suites live in `src/__tests__/`; check there before creating new coverage. Worker engine tests live in `workers/game/src/__tests__/`. Storybook stories use `*.stories.tsx` under `__stories__/` where that feature already uses stories.
 - API directories describe plural resources in kebab-case and dynamic parameters in brackets. Route handlers export uppercase HTTP verbs.

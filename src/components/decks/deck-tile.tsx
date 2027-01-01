@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { ColorBadge } from "@/components/cards/color-badge";
+import { DeckBuilderLink } from "@/components/deck-builder/deck-builder-link";
 import { DeckStatusBadge } from "@/components/decks/deck-status-badge";
+import { newDeckAddress } from "@/lib/deck-builder/builder-address";
 import type { listDeckSummaries } from "@/lib/decks/summaries";
 import { cn } from "@/lib/utils";
 
@@ -111,15 +113,15 @@ export function NewDeckTile() {
       >
         <Plus className="size-9" />
       </div>
-      <Link
-        href="/decks/new"
+      <DeckBuilderLink
+        href={newDeckAddress()}
         className={cn(
           TILE_LINK,
           "text-content-primary text-base font-semibold"
         )}
       >
         New deck
-      </Link>
+      </DeckBuilderLink>
     </div>
   );
 }

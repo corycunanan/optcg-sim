@@ -241,6 +241,8 @@ function installNavigationApi() {
   return navigation;
 }
 
+const saving = { canSave: true, save: async () => true };
+
 function EditorRegistration({
   isDirty,
   name = "Straw Hat Deck",
@@ -248,7 +250,17 @@ function EditorRegistration({
   isDirty: boolean;
   name?: string;
 }) {
-  useRegisterDeckNavigationGuard(isDirty, name);
+  const [state, dispatch] = useReducer(
+    deckBuilderReducer,
+    undefined,
+    createInitialState
+  );
+  useRegisterDeckNavigationGuard(isDirty, name, {
+    state,
+    dispatch,
+    deckId: null,
+    saving,
+  });
   return null;
 }
 
@@ -258,7 +270,12 @@ function SaveRevisionHarness() {
     undefined,
     createInitialState
   );
-  useRegisterDeckNavigationGuard(state.isDirty, state.name);
+  useRegisterDeckNavigationGuard(state.isDirty, state.name, {
+    state,
+    dispatch,
+    deckId: null,
+    saving,
+  });
 
   return (
     <>
@@ -302,6 +319,7 @@ function SnapshotHarness({
     state,
     dispatch,
     deckId,
+    saving,
   });
 
   return (
@@ -477,7 +495,7 @@ describe("deck builder navigation guard", () => {
 
     expect(event.defaultPrevented).toBe(true);
     expect(navigation.traverseTo).not.toHaveBeenCalled();
-    expect(button("Stay")).toBeDefined();
+    expect(button("Keep editing")).toBeDefined();
   });
 
   it("re-performs the blocked traversal after discard is confirmed", async () => {
@@ -488,7 +506,7 @@ describe("deck builder navigation guard", () => {
     await act(async () => {
       navigation.dispatchEvent(event);
     });
-    await act(async () => button("Discard & Leave")?.props.onClick());
+    await act(async () => button("Discard")?.props.onClick());
 
     expect(navigation.traverseTo).toHaveBeenCalledOnce();
     expect(navigation.traverseTo).toHaveBeenCalledWith("back-entry");
@@ -503,7 +521,7 @@ describe("deck builder navigation guard", () => {
     await act(async () => {
       navigation.dispatchEvent(navigateEvent({ key: "first-back" }));
     });
-    expect(button("Stay")).toBeDefined();
+    expect(button("Keep editing")).toBeDefined();
 
     await act(async () => {
       navigation.dispatchEvent(
@@ -511,7 +529,7 @@ describe("deck builder navigation guard", () => {
       );
     });
 
-    expect(button("Stay")).toBeUndefined();
+    expect(button("Keep editing")).toBeUndefined();
     const snapshot = window.sessionStorage.getItem(
       deckSnapshotStorageKey("deck-1")
     );
@@ -622,7 +640,7 @@ describe("deck builder navigation guard", () => {
     await act(async () =>
       renderer!.root.findByType("a").props.onClick(clickEvent())
     );
-    await act(async () => button("Discard & Leave")?.props.onClick());
+    await act(async () => button("Discard")?.props.onClick());
 
     expect(
       window.sessionStorage.getItem(deckSnapshotStorageKey("deck-1"))
@@ -640,10 +658,10 @@ describe("deck builder navigation guard", () => {
     await act(async () => {
       navigation.dispatchEvent(navigateEvent({ key: "disposed-entry" }));
     });
-    await act(async () => button("Discard & Leave")?.props.onClick());
+    await act(async () => button("Discard")?.props.onClick());
     await act(async () => Promise.resolve());
 
-    expect(button("Stay")).toBeUndefined();
+    expect(button("Keep editing")).toBeUndefined();
     expect(mocks.toastError).toHaveBeenCalledOnce();
 
     const retry = navigateEvent({ key: "disposed-entry" });
@@ -662,7 +680,7 @@ describe("deck builder navigation guard", () => {
     await act(async () => {
       navigation.dispatchEvent(navigateEvent());
     });
-    await act(async () => button("Stay")?.props.onClick());
+    await act(async () => button("Keep editing")?.props.onClick());
 
     expect(navigation.traverseTo).not.toHaveBeenCalled();
     expect(window.location.href).toBe(originalUrl);
@@ -679,7 +697,7 @@ describe("deck builder navigation guard", () => {
     });
 
     expect(event.defaultPrevented).toBe(false);
-    expect(button("Stay")).toBeUndefined();
+    expect(button("Keep editing")).toBeUndefined();
   });
 
   it("removes the traversal guard when dirty state clears or the editor unmounts", async () => {
@@ -717,7 +735,7 @@ describe("deck builder navigation guard", () => {
     for (const event of events) navigation.dispatchEvent(event);
 
     expect(events.every((event) => !event.defaultPrevented)).toBe(true);
-    expect(button("Stay")).toBeUndefined();
+    expect(button("Keep editing")).toBeUndefined();
   });
 
   it("keeps OPT-490 behavior when the Navigation API is unavailable", async () => {
@@ -730,7 +748,7 @@ describe("deck builder navigation guard", () => {
     await act(async () => renderer!.root.findByType("a").props.onClick(event));
 
     expect(event.preventDefault).toHaveBeenCalledOnce();
-    expect(button("Stay")).toBeDefined();
+    expect(button("Keep editing")).toBeDefined();
   });
 
   it("guards every global Navbar destination while the editor is dirty", async () => {
@@ -754,9 +772,9 @@ describe("deck builder navigation guard", () => {
 
       expect(event.preventDefault).toHaveBeenCalledOnce();
       expect(mocks.push).not.toHaveBeenCalled();
-      expect(button("Stay")).toBeDefined();
+      expect(button("Keep editing")).toBeDefined();
 
-      await act(async () => button("Stay")?.props.onClick());
+      await act(async () => button("Keep editing")?.props.onClick());
       expect(
         renderer!.root.findAllByProps({ role: "alertdialog" })
       ).toHaveLength(0);
@@ -808,11 +826,11 @@ describe("deck builder navigation guard", () => {
     const link = renderer!.root.findByType("a");
 
     await act(async () => link.props.onClick(clickEvent()));
-    await act(async () => button("Stay")?.props.onClick());
+    await act(async () => button("Keep editing")?.props.onClick());
     expect(mocks.push).not.toHaveBeenCalled();
 
     await act(async () => link.props.onClick(clickEvent()));
-    await act(async () => button("Discard & Leave")?.props.onClick());
+    await act(async () => button("Discard")?.props.onClick());
     expect(mocks.push).toHaveBeenCalledOnce();
     expect(mocks.push).toHaveBeenCalledWith("/decks");
   });
@@ -872,9 +890,9 @@ describe("deck builder navigation guard", () => {
     await act(async () => button("Join")?.props.onClick());
     expect(mocks.apiPost).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
-    expect(button("Stay")).toBeDefined();
+    expect(button("Keep editing")).toBeDefined();
 
-    await act(async () => button("Discard & Leave")?.props.onClick());
+    await act(async () => button("Discard")?.props.onClick());
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
@@ -977,7 +995,7 @@ describe("deck builder navigation guard", () => {
     await act(async () => leave.props.onClick(event));
 
     expect(event.preventDefault).toHaveBeenCalledOnce();
-    expect(button("Stay")).toBeDefined();
+    expect(button("Keep editing")).toBeDefined();
     expect(mocks.push).not.toHaveBeenCalled();
   });
 });
