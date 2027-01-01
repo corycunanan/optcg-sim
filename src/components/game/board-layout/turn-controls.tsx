@@ -3,7 +3,6 @@
 import React from "react";
 import type { GameAction, PromptOptions } from "@shared/game-types";
 import { cn } from "@/lib/utils";
-import { FIELD_W, MID_ZONE_H } from "./constants";
 import { GameButton } from "../game-button";
 
 export interface BattleInfo {
@@ -21,11 +20,11 @@ export interface BattleInfo {
  *  Chrome consumers (modals) keep the primitive's `text-sm`/`ring-2`. */
 const IN_BOARD_BTN = "text-base focus-visible:ring-4";
 
-/** In-board overline (TYPOGRAPHY.md): every turn bar label shares it. */
-const BAR_LABEL = "text-base font-semibold tracking-wider uppercase";
+/** In-board overline (TYPOGRAPHY.md): every turn label shares it. */
+const TURN_LABEL = "text-base font-semibold tracking-wider uppercase";
 
 /**
- * The phase the turn bar names (OPT-1070): the battle step while a battle
+ * The phase the turn controls name (OPT-1070): the battle step while a battle
  * runs ("COUNTER STEP"), else the turn phase ("MAIN PHASE").
  */
 export function turnBarPhaseLabel(
@@ -47,13 +46,13 @@ function titleCase(label: string): string {
 export interface TurnSides {
   /** The bottom side (the viewer, or Player 1 for a spectator) is active. */
   bottomActive: boolean;
-  /** The switch's two labels, bottom side first. */
+  /** The badge's two possible labels, bottom side first. */
   labels: [string, string];
   /** Whose turn, for screen readers: "Your turn". */
   whose: string;
 }
 
-/** The switch's sides (OPT-1070). A spectator sees the two players by
+/** The turn badge's sides (OPT-1070). A spectator sees the two players by
  *  number, the bottom one first. */
 export function turnSides({
   spectator,
@@ -103,51 +102,6 @@ export function turnBarLabel({
     .join(", ");
 }
 
-/**
- * Whose turn it is, as a two-sided switch (OPT-1070): the thumb sits under
- * YOUR TURN (green) or OPPONENT'S TURN (red) and slides when the turn
- * passes. It reports state; it is not a control.
- */
-function TurnSwitch({ sides }: { sides: TurnSides }) {
-  const { bottomActive: isMyTurn, labels } = sides;
-  return (
-    <div
-      aria-hidden="true"
-      data-testid="turn-switch"
-      data-side={isMyTurn ? "you" : "opponent"}
-      className="bg-gb-surface-raised relative grid grid-cols-2 rounded-md"
-    >
-      <span
-        data-testid="turn-switch-thumb"
-        className={cn(
-          "absolute inset-y-0 left-0 w-1/2 rounded-md border transition-transform duration-300 ease-out motion-reduce:transition-none",
-          isMyTurn
-            ? "bg-gb-accent-green/20 border-gb-accent-green/50 translate-x-0"
-            : "bg-gb-accent-red/20 border-gb-accent-red/50 translate-x-full"
-        )}
-      />
-      <span
-        className={cn(
-          BAR_LABEL,
-          "relative px-3 py-1 text-center whitespace-nowrap transition-colors duration-300",
-          isMyTurn ? "text-gb-accent-green" : "text-gb-text-dim"
-        )}
-      >
-        {labels[0]}
-      </span>
-      <span
-        className={cn(
-          BAR_LABEL,
-          "relative px-3 py-1 text-center whitespace-nowrap transition-colors duration-300",
-          isMyTurn ? "text-gb-text-dim" : "text-gb-accent-red"
-        )}
-      >
-        {labels[1]}
-      </span>
-    </div>
-  );
-}
-
 export interface BlockerMode {
   selectedBlockerId: string | null;
   onBlock: () => void;
@@ -187,13 +141,14 @@ export function getPromptAnnouncement(
 }
 
 /**
- * The middle strip (OPT-1070, PROMPT-SPEC §2 "Turn bar"): one full-width
- * bar, whose-turn switch on the left, phase in the center, turn number on
- * the right. The board has no top banner. The turn's own actions (Undo,
- * End phase) sit just left of the turn number.
+ * The turn's readouts and actions, at the board's two side edges at mid
+ * height. There is no middle strip. Left: a badge naming whose turn it is
+ * (green for the viewer, yellow for the opponent) and the turn number.
+ * Right, between the two match stat columns: the phase name above the End
+ * phase button, which is there only in the viewer's Main Phase. The button's
+ * slot keeps its height when empty, so the phase name never moves.
  */
-export const MidZone = React.memo(function MidZone({
-  top,
+export const TurnControls = React.memo(function TurnControls({
   sides,
   turnNumber,
   phase,
@@ -206,7 +161,6 @@ export const MidZone = React.memo(function MidZone({
   canUndo,
   onAction,
 }: {
-  top: number;
   sides: TurnSides;
   turnNumber: number | null;
   phase: string;
@@ -229,21 +183,7 @@ export const MidZone = React.memo(function MidZone({
   const label = turnBarLabel({ whose: sides.whose, phaseLabel, turnNumber });
 
   return (
-    <div
-      className="absolute flex items-center"
-      style={{
-        left: 0,
-        top,
-        width: FIELD_W,
-        height: MID_ZONE_H,
-      }}
-    >
-    <div
-      role="group"
-      aria-label={label}
-      data-testid="turn-bar"
-      className="bg-gb-surface border-gb-border grid h-12 w-full grid-cols-[1fr_auto_1fr] items-center gap-4 rounded-md border px-2"
-    >
+    <div role="group" aria-label={label} data-testid="turn-controls">
       <p
         className="sr-only"
         role="status"
@@ -253,96 +193,110 @@ export const MidZone = React.memo(function MidZone({
         {promptAnnouncement}
       </p>
 
-      <div className="flex min-w-0 items-center justify-self-start">
-        <TurnSwitch sides={sides} />
-      </div>
-
-      <span
+      <div
         aria-hidden="true"
-        data-testid="turn-bar-phase"
-        className={cn(BAR_LABEL, "text-gb-text-bright whitespace-nowrap")}
+        className="pointer-events-none absolute top-1/2 left-6 z-20 flex -translate-y-1/2 items-center gap-3"
       >
-        {phaseLabel}
-      </span>
-
-      <div className="flex min-w-0 items-center justify-end gap-2 justify-self-end">
-        {rejectionReason && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex min-w-0 items-center gap-2 text-base"
-          >
-            <span className="text-gb-accent-amber font-semibold" aria-hidden>
-              &#x26A1;
-            </span>
-            <span className="text-gb-text-dim truncate">
-              Not available &mdash; {rejectionReason}
-            </span>
-          </div>
-        )}
-
-        {/* Hidden modal prompt indicator */}
-        {activePrompt && isPromptHidden && (
-          <GameButton
-            variant="green"
-            size="sm"
-            className={IN_BOARD_BTN}
-            onClick={onShowPrompt ?? (() => {})}
-          >
-            Show Prompt
-          </GameButton>
-        )}
-
-        {/* A prompt the effect modal does not carry yet keeps its Skip. */}
-        {activePrompt &&
-          !isPromptHidden &&
-          activePrompt.promptType !== "REVEAL_TRIGGER" &&
-          "optional" in activePrompt &&
-          activePrompt.optional && (
-            <GameButton
-              variant="secondary"
-              size="sm"
-              className={IN_BOARD_BTN}
-              onClick={() => onAction({ type: "PASS" })}
-            >
-              Skip
-            </GameButton>
-          )}
-
-        {canUndo && (
-          <GameButton
-            variant="secondary"
-            size="sm"
-            className={IN_BOARD_BTN}
-            onClick={() => onAction({ type: "UNDO" })}
-          >
-            Undo
-          </GameButton>
-        )}
-
-        {canEndPhase && (
-          <GameButton
-            variant="green"
-            size="sm"
-            className={IN_BOARD_BTN}
-            onClick={() => onAction({ type: "ADVANCE_PHASE" })}
-          >
-            End {phase} &rarr;
-          </GameButton>
-        )}
-
         <span
-          aria-hidden="true"
-          data-testid="turn-bar-number"
+          data-testid="turn-badge"
+          data-side={sides.bottomActive ? "you" : "opponent"}
           className={cn(
-            BAR_LABEL,
-            "text-gb-text-dim shrink-0 whitespace-nowrap tabular-nums"
+            TURN_LABEL,
+            "rounded border px-3 py-1 whitespace-nowrap",
+            sides.bottomActive
+              ? "bg-gb-accent-green/20 border-gb-accent-green/50 text-gb-accent-green"
+              : "bg-gb-accent-amber/20 border-gb-accent-amber/50 text-gb-accent-amber"
+          )}
+        >
+          {sides.bottomActive ? sides.labels[0] : sides.labels[1]}
+        </span>
+        <span
+          data-testid="turn-number"
+          className={cn(
+            TURN_LABEL,
+            "text-gb-text-dim whitespace-nowrap tabular-nums"
           )}
         >
           Turn {turnNumber ?? "\u2014"}
         </span>
       </div>
-    </div>
+
+      <div className="pointer-events-none absolute top-1/2 right-6 z-20 flex h-10 -translate-y-1/2 items-center justify-end">
+        <div className="absolute right-0 bottom-full mb-1 flex flex-col items-end gap-2">
+          {rejectionReason && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-auto flex max-w-64 items-start gap-2 text-right text-base"
+            >
+              <span className="text-gb-accent-amber font-semibold" aria-hidden>
+                &#x26A1;
+              </span>
+              <span className="text-gb-text-dim">
+                Not available &mdash; {rejectionReason}
+              </span>
+            </div>
+          )}
+          <span
+            aria-hidden="true"
+            data-testid="turn-phase"
+            className={cn(TURN_LABEL, "text-gb-text-bright whitespace-nowrap")}
+          >
+            {phaseLabel}
+          </span>
+        </div>
+
+        {canEndPhase && (
+          <GameButton
+            variant="green"
+            size="sm"
+            className={cn(IN_BOARD_BTN, "pointer-events-auto whitespace-nowrap")}
+            onClick={() => onAction({ type: "ADVANCE_PHASE" })}
+          >
+            End {phase} &rarr;
+          </GameButton>
+        )}
+        <div className="pointer-events-auto absolute top-full right-0 mt-2 flex items-center gap-2">
+          {/* Hidden modal prompt indicator */}
+          {activePrompt && isPromptHidden && (
+            <GameButton
+              variant="green"
+              size="sm"
+              className={IN_BOARD_BTN}
+              onClick={onShowPrompt ?? (() => {})}
+            >
+              Show Prompt
+            </GameButton>
+          )}
+
+          {/* A prompt the effect modal does not carry yet keeps its Skip. */}
+          {activePrompt &&
+            !isPromptHidden &&
+            activePrompt.promptType !== "REVEAL_TRIGGER" &&
+            "optional" in activePrompt &&
+            activePrompt.optional && (
+              <GameButton
+                variant="secondary"
+                size="sm"
+                className={IN_BOARD_BTN}
+                onClick={() => onAction({ type: "PASS" })}
+              >
+                Skip
+              </GameButton>
+            )}
+
+          {canUndo && (
+            <GameButton
+              variant="secondary"
+              size="sm"
+              className={IN_BOARD_BTN}
+              onClick={() => onAction({ type: "UNDO" })}
+            >
+              Undo
+            </GameButton>
+          )}
+        </div>
+      </div>
     </div>
   );
 });

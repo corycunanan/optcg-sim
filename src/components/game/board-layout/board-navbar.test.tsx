@@ -69,7 +69,7 @@ describe("BoardNavbar accessibility", () => {
     expect(root.findByType("nav").props["aria-label"]).toBe(
       "Game board status and controls"
     );
-    // Turn and phase moved to the middle strip's turn bar (OPT-1070).
+    // Turn and phase left the navbar (OPT-1070).
     expect(
       root.findAllByProps({ role: "group", "aria-label": "Turn and phase status" })
     ).toHaveLength(0);
