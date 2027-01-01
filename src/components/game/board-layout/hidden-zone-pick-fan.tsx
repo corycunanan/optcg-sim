@@ -294,8 +294,8 @@ export function PickFanCard({
         // 2026-12-08): the ring and label mark the eligible ones.
         y: 0,
         // A card that cannot be picked darkens rather than turning
-        // see-through: the fan sits over the turn bar, whose phase name
-        // would otherwise show through it.
+        // see-through: the fan floats over the board, which would
+        // otherwise show through it.
         filter: ineligible ? pickCardFilter.ineligible : pickCardFilter.eligible,
         scale: dragging || grabbed ? 1.06 : 1,
       }}

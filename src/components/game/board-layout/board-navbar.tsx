@@ -76,8 +76,9 @@ export function BoardNavbar({
         OPTCG SIM
       </span>
 
-      {/* Turn, whose turn and phase live in the middle strip's turn bar
-          (OPT-1070); the navbar keeps only their live announcement. */}
+      {/* Turn, whose turn and phase live at the board's side edges
+          (turn-controls.tsx); the navbar keeps only their live
+          announcement. */}
       <div className="flex-1" />
 
       <div

@@ -42,7 +42,8 @@ import { BoardModals } from "./board-modals";
 import { HandLayer } from "./hand-layer";
 import { fieldArrivingInstanceIds } from "@/lib/game/card-motion";
 import { grantsStageCounter } from "@/lib/game/counter-eligibility";
-import { MidZone, turnSides } from "./mid-zone";
+import { TurnControls, turnSides } from "./turn-controls";
+import { TurnVignette } from "./turn-vignette";
 import { CardAnimationLayer } from "./card-animation-layer";
 import { BoardNavbar } from "./board-navbar";
 import { OpponentField } from "./opponent-field";
@@ -993,15 +994,17 @@ function BoardLayoutInner({
     },
     [refreshWave, removeTransition],
   );
-  const restedFieldIds = useMemo(() => {
-    const ids = new Set<string>();
+  const [restedFieldIds, activeFieldIds] = useMemo(() => {
+    const rested = new Set<string>();
+    const active = new Set<string>();
     for (const player of [displayBottomPlayer, displayTopPlayer]) {
       if (!player) continue;
       for (const card of [player.leader, ...player.characters]) {
-        if (card?.state === "RESTED") ids.add(card.instanceId);
+        if (!card) continue;
+        (card.state === "RESTED" ? rested : active).add(card.instanceId);
       }
     }
-    return ids;
+    return [rested, active] as const;
   }, [displayBottomPlayer, displayTopPlayer]);
 
   const counterPulseIds = useCounterPulse(eventLog, bs.battle);
@@ -1134,7 +1137,7 @@ function BoardLayoutInner({
     ? [bottomPlayer?.donBackUrl ?? null, topPlayer?.donBackUrl ?? null]
     : [topPlayer?.donBackUrl ?? null, bottomPlayer?.donBackUrl ?? null];
 
-  // The turn bar in the middle strip (OPT-1070).
+  // The turn badge and controls at the board edges.
   const turnBarSides = turnSides({
     spectator: interactionMode === "spectator",
     isMyTurn,
@@ -1166,11 +1169,23 @@ function BoardLayoutInner({
       onDragCancel={drag.handleDragCancel}
     >
     <div ref={boardRootRef} className="relative h-full w-full overflow-hidden bg-gb-board">
-      {/* Ambient drift (OPT-1175): first, so its back leaves pass behind
-          every zone. */}
+      {/* ── Turn vignette: first, so everything paints over it ──────── */}
+      <TurnVignette
+        side={
+          !turn || pregame || matchClosed
+            ? null
+            : turnBarSides.bottomActive
+              ? "you"
+              : "opponent"
+        }
+      />
+
+      {/* Ambient drift (OPT-1175): after the vignette, so its back
+          leaves pass behind every zone. */}
       {ambient.setting !== "off" && (
         <AmbientLayer theme={ambient.setting} boardScale={boardScale} />
       )}
+
       {/* ── Navbar ──────────────────────────────────────────────────── */}
       <BoardNavbar
         turnNumber={turn?.number ?? null}
@@ -1250,30 +1265,6 @@ function BoardLayoutInner({
             arrivingInstanceIds={fieldArrivingIds}
             targetSelectionById={targetSelectionById}
             onTargetToggle={handleFieldTargetToggle}
-          />
-
-          <MidZone
-            top={midTop}
-            sides={turnBarSides}
-            turnNumber={turn?.number ?? null}
-            phase={bs.phase}
-            battleSubPhase={bs.inBattle ? battlePhase : null}
-            canEndPhase={
-              boardInputEnabled &&
-              bs.canEndPhase &&
-              !boardPrompt &&
-              !boardBlocked
-            }
-            // A hidden-zone pick's cards sit over the strip (OPT-1093).
-            activePrompt={centerPick ? null : boardPrompt}
-            rejectionReason={actionRejection?.reason ?? null}
-            // The effect modal carries its own "Show prompt" button.
-            isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
-            onShowPrompt={modalRouting.showPrompt}
-            canUndo={
-              boardInputEnabled && canUndo && !boardBlocked
-            }
-            onAction={dispatchBoardAction}
           />
 
           <DeckLookFan
@@ -1553,6 +1544,30 @@ function BoardLayoutInner({
         />
       )}
 
+      {/* ── Turn badge and End phase: side edges at mid height ─────── */}
+      <TurnControls
+        sides={turnBarSides}
+        turnNumber={turn?.number ?? null}
+        phase={bs.phase}
+        battleSubPhase={bs.inBattle ? battlePhase : null}
+        canEndPhase={
+          boardInputEnabled &&
+          bs.canEndPhase &&
+          !boardPrompt &&
+          !boardBlocked
+        }
+        // A hidden-zone pick's cards sit over the middle (OPT-1093).
+        activePrompt={centerPick ? null : boardPrompt}
+        rejectionReason={actionRejection?.reason ?? null}
+        // The effect modal carries its own "Show prompt" button.
+        isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
+        onShowPrompt={modalRouting.showPrompt}
+        canUndo={
+          boardInputEnabled && canUndo && !boardBlocked
+        }
+        onAction={dispatchBoardAction}
+      />
+
       {interactiveBoardOverlaysEnabled && (
         <>
           {/* ── Effect modal (top center, Prompt Spec §2) ──────────────── */}
@@ -1807,6 +1822,7 @@ function BoardLayoutInner({
       boardScale={boardScale}
       onLookDeparture={deckLook.markDeparted}
       restedInstanceIds={restedFieldIds}
+      activeInstanceIds={activeFieldIds}
     />
 
     </DndContext>

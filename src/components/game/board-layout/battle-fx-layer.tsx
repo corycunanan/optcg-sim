@@ -403,7 +403,7 @@ export default function BattleFxLayer({
       const defenderEl = cardElement(defenderId);
       if (reducedRef.current) {
         fadeArrow(100);
-        defenderEl?.animate([...FLASH_KEYFRAMES], { duration: 100 });
+        defenderEl?.animate([...FLASH_KEYFRAMES], { duration: 100, composite: "add" });
         return;
       }
       const attacker = cardBox(attackerId);
@@ -444,7 +444,12 @@ export default function BattleFxLayer({
             duration: motionTime(SHAKE_MS),
             easing: "ease-out",
           });
-          el?.animate([...FLASH_KEYFRAMES], { duration: motionTime(FLASH_MS) });
+          // Added to the card's own filter, so a dimmed rested card keeps
+          // its dimming under the flash.
+          el?.animate([...FLASH_KEYFRAMES], {
+            duration: motionTime(FLASH_MS),
+            composite: "add",
+          });
         });
         later(motionTime(SLASH_MS + BURST_AFTER_SLASH_MS + BURST_RING2_DELAY_MS + BURST_RING2_MS), () =>
           setHits((current) => current.filter((hit) => hit.id !== id))
