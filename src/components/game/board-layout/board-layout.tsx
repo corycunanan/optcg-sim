@@ -42,6 +42,7 @@ import { HandLayer } from "./hand-layer";
 import { fieldArrivingInstanceIds } from "@/lib/game/card-motion";
 import { grantsStageCounter } from "@/lib/game/counter-eligibility";
 import { TurnControls, turnSides } from "./turn-controls";
+import { TurnVignette } from "./turn-vignette";
 import { CardAnimationLayer } from "./card-animation-layer";
 import { BoardNavbar } from "./board-navbar";
 import { OpponentField } from "./opponent-field";
@@ -1156,6 +1157,17 @@ function BoardLayoutInner({
       onDragCancel={drag.handleDragCancel}
     >
     <div ref={boardRootRef} className="relative h-full w-full overflow-hidden bg-gb-board">
+      {/* ── Turn vignette: first, so everything paints over it ──────── */}
+      <TurnVignette
+        side={
+          !turn || pregame || matchClosed
+            ? null
+            : turnBarSides.bottomActive
+              ? "you"
+              : "opponent"
+        }
+      />
+
       {/* ── Navbar ──────────────────────────────────────────────────── */}
       <BoardNavbar
         turnNumber={turn?.number ?? null}
