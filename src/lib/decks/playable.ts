@@ -91,6 +91,7 @@ export function toRuleLeader(card: DeckRuleCard): DeckLeader {
     life: card.life,
     power: card.power,
     imageUrl: card.imageUrl,
+    banStatus: card.banStatus,
     traits: card.traits,
     effectText: card.effectText,
     effectSchema: card.effectSchema,

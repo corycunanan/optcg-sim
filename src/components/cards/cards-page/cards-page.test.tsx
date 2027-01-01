@@ -12,6 +12,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setShowBanned } from "@/hooks/use-show-banned";
 import { ApiError } from "@/lib/api-client";
 import { newDeckAddress } from "@/lib/deck-builder/builder-address";
 import type { CardSearchResult } from "@/lib/validators/cards";
@@ -94,6 +95,7 @@ let decks: object[];
 let heldIn: Record<string, object[]>;
 
 beforeEach(() => {
+  setShowBanned(true);
   answers = {};
   decks = [];
   heldIn = {};
@@ -110,7 +112,7 @@ beforeEach(() => {
     }
   );
   apiGetMock.mockImplementation(async (url: string) => {
-    if (url === "/api/cards/facets") return FACETS;
+    if (url.startsWith("/api/cards/facets")) return FACETS;
     if (url.endsWith("/decks")) return { data: decks };
     if (url.startsWith("/api/decks/holdings")) {
       return {
@@ -151,6 +153,7 @@ function open(search: string, ids: string[] | null, total = ids?.length ?? 0) {
   return render(
     <CardsPage
       latestSet="OP-18"
+      showBanned
       sets={SETS}
       initial={ids ? { [key]: { cards: ids.map(card), total } } : {}}
     />
@@ -162,6 +165,26 @@ const shown = () =>
     .map((tile) => tile.getAttribute("aria-label")?.split(", ")[1]);
 
 describe("CardsPage", () => {
+  it("follows the banned cards setting, also when it changes", async () => {
+    answers = {
+      "set=all&q=ban": { ids: ["OP01-001", "OP01-002"] },
+      "set=all&q=ban&ban=LEGAL,RESTRICTED": { ids: ["OP01-001"] },
+    };
+    setShowBanned(false);
+    open("set=all&q=ban", null);
+    await waitFor(() => expect(shown()).toEqual(["OP01-001"]));
+    expect(apiGetMock.mock.calls.map(([url]) => url)).toContain(
+      "/api/cards/facets"
+    );
+    expect(window.location.search).not.toContain("ban=");
+
+    act(() => setShowBanned(true));
+    await waitFor(() => expect(shown()).toEqual(["OP01-001", "OP01-002"]));
+    expect(apiGetMock.mock.calls.map(([url]) => url)).toContain(
+      "/api/cards/facets?showBanned=1"
+    );
+  });
+
   it("filters from the first visit, keeps the set, and goes back", async () => {
     const user = userEvent.setup();
     open("", ["A-1", "A-2"]);
@@ -363,6 +386,7 @@ describe("CardsPage", () => {
     const { container } = render(
       <CardsPage
         latestSet="OP-18"
+        showBanned
         sets={SETS}
         initial={{ "set=all&q=arts": { cards: [twoArts], total: 1 } }}
       />
@@ -393,6 +417,7 @@ describe("CardsPage", () => {
     render(
       <CardsPage
         latestSet="OP-18"
+        showBanned
         sets={SETS}
         initial={{ "set=all&q=effect": { cards: [banned], total: 1 } }}
       />
@@ -475,6 +500,7 @@ describe("CardsPage", () => {
     render(
       <CardsPage
         latestSet="OP-18"
+        showBanned
         sets={SETS}
         initial={{ "set=all&q=leader": { cards: [leader], total: 1 } }}
       />

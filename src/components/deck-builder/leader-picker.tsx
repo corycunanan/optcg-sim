@@ -6,8 +6,10 @@ import { CardArtMenu } from "@/components/cards/card-art-menu";
 import { CardSearchBar } from "@/components/cards/card-search-bar";
 import { CardTile } from "@/components/cards/card-tile";
 import { Button, Tooltip } from "@/components/ui";
+import { useShowBanned } from "@/hooks/use-show-banned";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 import { apiGet } from "@/lib/api-client";
+import { SHOW_BANNED_PARAM } from "@/lib/cards/banned-cards";
 import { COLORS, COLOR_SWATCH_CLASSES } from "@/lib/cards/colors-ui";
 import { cn } from "@/lib/utils";
 import {
@@ -44,6 +46,7 @@ export function LeaderPicker({
   const [leaders, setLeaders] = useState<PoolCard[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const showBanned = useShowBanned();
   const [query, setQuery] = useState("");
   const [colors, setColors] = useState<readonly string[]>([]);
   const [arts, setArts] = useState<ReadonlyMap<string, string | null>>(
@@ -52,16 +55,18 @@ export function LeaderPicker({
 
   useEffect(() => {
     const controller = new AbortController();
-    apiGet("/api/cards/leaders", LeaderListResponseSchema, {
-      signal: controller.signal,
-    }).then(
+    apiGet(
+      `/api/cards/leaders${showBanned ? `?${SHOW_BANNED_PARAM}=1` : ""}`,
+      LeaderListResponseSchema,
+      { signal: controller.signal }
+    ).then(
       ({ data }) => setLeaders(data),
       () => {
         if (!controller.signal.aborted) setFailed(true);
       }
     );
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, showBanned]);
 
   const shown = useMemo(
     () =>

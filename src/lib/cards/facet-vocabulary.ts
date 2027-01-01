@@ -6,7 +6,7 @@ import { EFFECT_FACET_GROUPS } from "@shared/effect-facets";
 type FacetRow = { value: string };
 type FacetCountRow = { value: string; count: number };
 
-/** One filter option with its fixed total across every card and set. */
+/** One filter option with its fixed total across every set. */
 export interface FacetCount {
   value: string;
   label: string;
@@ -54,8 +54,13 @@ function rarityCounts(rows: FacetCountRow[]): FacetCount[] {
 }
 
 export async function getFacetVocabulary(
-  prisma: Pick<PrismaClient, "$queryRaw">
+  prisma: Pick<PrismaClient, "$queryRaw">,
+  { showBanned = false }: { showBanned?: boolean } = {}
 ) {
+  // The totals count the cards that search shows.
+  const counted = showBanned
+    ? Prisma.sql`TRUE`
+    : Prisma.sql`"banStatus" <> 'BANNED'`;
   const effectColumns = CARD_EFFECTS.map(
     (effect) =>
       Prisma.sql`(COUNT(*) FILTER (WHERE ${cardEffectSql(effect)}))::int AS ${Prisma.raw(`"${effect.id}"`)}`
@@ -67,19 +72,23 @@ export async function getFacetVocabulary(
       prisma.$queryRaw<FacetCountRow[]>`
         SELECT trait AS "value", COUNT(DISTINCT "id")::int AS "count"
         FROM "cards", unnest("traits") AS trait
+        WHERE ${counted}
         GROUP BY trait
       `,
       prisma.$queryRaw<FacetRow[]>`
         SELECT DISTINCT unnest("effectTraits") AS "value"
         FROM "cards"
+        WHERE ${counted}
       `,
       prisma.$queryRaw<FacetCountRow[]>`
         SELECT "rarity" AS "value", COUNT(*)::int AS "count"
         FROM "cards"
+        WHERE ${counted}
         GROUP BY "rarity"
       `,
       prisma.$queryRaw<Record<string, number>[]>`
         SELECT ${Prisma.join(effectColumns)} FROM "cards"
+        WHERE ${counted}
       `,
     ]);
 

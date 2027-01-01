@@ -131,8 +131,8 @@ describe("sorting", () => {
 });
 
 describe("By type", () => {
-  const searches = (search: string) =>
-    toSections(parse(search), LATEST).map(({ search }) => search);
+  const searches = (search: string, showBanned = true) =>
+    toSections(parse(search), LATEST, showBanned).map(({ search }) => search);
 
   it("searches each type, on the latest set of a first visit", () => {
     expect(searches("display=type")).toEqual([
@@ -140,6 +140,18 @@ describe("By type", () => {
       "set=OP-18&type=Character",
       "set=OP-18&type=Event",
       "set=OP-18&type=Stage",
+    ]);
+  });
+
+  it("leaves banned cards out, unless shown or asked for by name", () => {
+    expect(searches("set=all", false)).toEqual([
+      "set=all&ban=LEGAL%2CRESTRICTED",
+    ]);
+    expect(searches("set=all&display=type&type=Event", false)).toEqual([
+      "set=all&type=Event&ban=LEGAL%2CRESTRICTED",
+    ]);
+    expect(searches("set=all&ban=BANNED", false)).toEqual([
+      "set=all&ban=BANNED",
     ]);
   });
 

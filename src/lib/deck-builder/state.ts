@@ -47,6 +47,8 @@ export interface DeckLeaderEntry {
   life: number | null;
   power: number | null;
   imageUrl: string;
+  /** Missing on a deck kept in the browser from before it was recorded. */
+  banStatus?: string;
   traits: string[];
   effectText: string;
   attribute: string[];

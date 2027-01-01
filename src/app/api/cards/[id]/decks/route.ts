@@ -4,11 +4,12 @@
 
 import { NextRequest } from "next/server";
 import { requireAuth, apiList, apiError } from "@/lib/api-response";
+import { readShowBanned } from "@/lib/cards/banned-cards";
 import { listDecksForCard } from "@/lib/decks/card-copies";
 import { searchLimiter } from "@/lib/rate-limit";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const authResult = await requireAuth();
@@ -23,7 +24,9 @@ export async function GET(
   const { id } = await params;
 
   try {
-    const decks = await listDecksForCard(userId, id);
+    const decks = await listDecksForCard(userId, id, {
+      allowBanned: readShowBanned(request.cookies),
+    });
     return decks ? apiList(decks) : apiError("Card not found", 404);
   } catch (error) {
     console.error("[cards:decks] failed", error);

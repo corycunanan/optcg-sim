@@ -6,8 +6,10 @@ import { CardSearchBar } from "@/components/cards/card-search-bar";
 import { CardTile } from "@/components/cards/card-tile";
 import { useLoadMore } from "@/hooks/use-load-more";
 import { usePagedList } from "@/hooks/use-paged-list";
+import { useShowBanned } from "@/hooks/use-show-banned";
 import { useStableCallback } from "@/hooks/use-stable-callback";
 import { apiGet } from "@/lib/api-client";
+import { SHOW_BANNED_PARAM } from "@/lib/cards/banned-cards";
 import type { SetOption } from "@/lib/cards/set-options";
 import type { DeckCardEntry, DeckLeaderEntry } from "@/lib/deck-builder/state";
 import { cn } from "@/lib/utils";
@@ -57,6 +59,7 @@ export function CardFinder({
   const [picks, setPicks] = useState<CardFilters>(NO_FILTERS);
   const [sets, setSets] = useState<readonly string[]>([]);
   const setOptions = useSetOptions();
+  const showBanned = useShowBanned();
   /** Art picked on cards that aren't in the deck yet. */
   const [arts, setArts] = useState<ReadonlyMap<string, string | null>>(
     new Map()
@@ -79,6 +82,7 @@ export function CardFinder({
   if (filters.types.length > 0) params.set("type", filters.types.join(","));
   if (filters.colors.length > 0) params.set("color", filters.colors.join(","));
   if (filters.costs.length > 0) params.set("cost", filters.costs.join(","));
+  if (showBanned) params.set(SHOW_BANNED_PARAM, "1");
   const url = `/api/cards/pool?${params}`;
 
   const list = usePagedList(url, CardPoolResponseSchema);

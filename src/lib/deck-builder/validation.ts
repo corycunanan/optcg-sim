@@ -133,6 +133,7 @@ export interface DeckCard {
 
 export interface DeckLeader {
   id: string;
+  banStatus?: string;
   name: string;
   color: string[];
   type: string;
@@ -514,7 +515,12 @@ export function validateDeck(
   }
 
   // Rule 5: Ban status
-  const bannedCards = cards.filter((dc) => dc.card.banStatus === "BANNED");
+  const bannedCards = [
+    ...(leader?.banStatus === "BANNED"
+      ? [{ cardId: leader.id, card: leader }]
+      : []),
+    ...cards.filter((dc) => dc.card.banStatus === "BANNED"),
+  ];
   results.push({
     id: "ban-status",
     rule: "Ban List",

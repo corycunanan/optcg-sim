@@ -1,12 +1,15 @@
 /**
  * GET /api/cards/pool?leader=ID — Search the cards a Leader can use
  *
+ * With `showBanned=1` banned cards are in it too.
+ *
  * The deck builder's search. Unlike GET /api/cards it leaves out what the deck
  * can't hold, and returns what adding a card needs: art and deck rules.
  */
 
 import { NextRequest } from "next/server";
 import { apiError, apiList } from "@/lib/api-response";
+import { asksForBanned } from "@/lib/cards/banned-cards";
 import { prisma } from "@/lib/db";
 import { searchCardPool } from "@/lib/decks/card-pool";
 import { searchLimiter } from "@/lib/rate-limit";
@@ -28,7 +31,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const { leader, ...params } = parsed.data;
-    const pool = await searchCardPool(prisma, leader, params);
+    const pool = await searchCardPool(prisma, leader, params, {
+      showBanned: asksForBanned(request.nextUrl.searchParams),
+    });
     if (!pool) return apiError("Leader not found", 404);
     return apiList(pool.cards, pool.pagination);
   } catch (error) {

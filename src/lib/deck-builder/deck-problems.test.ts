@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deckProblemText, describeDeckProblems } from "./deck-problems";
+import {
+  breaksBanList,
+  deckProblemText,
+  describeDeckProblems,
+} from "./deck-problems";
 import { validateDeck, type DeckCard, type DeckLeader } from "./validation";
 
 const leader = {
@@ -127,6 +131,16 @@ describe("describeDeckProblems", () => {
     expect(
       texts([...filler, row("OP11-067", 2, { name: "Katakuri" })], paired)
     ).toEqual(["Can't be in the same deck: Luffy and Katakuri."]);
+  });
+
+  it("names a banned Leader", () => {
+    const found = problems([...filler, row("OP01-030", 2)], {
+      ...leader,
+      banStatus: "BANNED",
+    });
+    expect(found.map(deckProblemText)).toEqual(["Banned: Roronoa Zoro."]);
+    expect(breaksBanList(found)).toBe(true);
+    expect(breaksBanList(problems([]))).toBe(false);
   });
 
   it("stops at five names", () => {

@@ -5,6 +5,7 @@
  */
 
 import { ALL_CARD_SETS_FILTER } from "@/lib/cards/browser-params";
+import { NOT_BANNED_FILTER } from "@/lib/cards/banned-cards";
 import {
   isSubstringSearchQueryTooShort,
   normalizeSubstringSearchQuery,
@@ -267,16 +268,23 @@ export interface CardsSection {
 
 /**
  * The searches behind what is on screen. By type runs one per card type, so
- * each section has its own total and its own next cards.
+ * each section has its own total and its own next cards. Banned cards are left
+ * out unless the visitor's setting shows them; that stays out of the page's
+ * address, so a shared link follows the settings of whoever opens it.
  */
 export function toSections(
   query: CardsQuery,
-  latestSet: string
+  latestSet: string,
+  showBanned: boolean
 ): CardsSection[] {
+  const toSearch = (shown: CardsQuery) => {
+    const params = toSearchParams(shown, latestSet);
+    // A link that asks for banned cards by name still gets them.
+    if (!showBanned && !params.has("ban")) params.set("ban", NOT_BANNED_FILTER);
+    return params.toString();
+  };
   if (query.display !== "type") {
-    return [
-      { type: null, search: toSearchParams(query, latestSet).toString() },
-    ];
+    return [{ type: null, search: toSearch(query) }];
   }
   const { type: picked } = query.picks;
   const sets = effectiveSets(query, latestSet);
@@ -284,8 +292,7 @@ export function toSections(
     (type) => picked.length === 0 || picked.includes(type)
   ).map((type) => {
     const picks = { ...query.picks, type: [type] };
-    const params = toSearchParams({ ...query, sets, picks }, latestSet);
-    return { type, search: params.toString() };
+    return { type, search: toSearch({ ...query, sets, picks }) };
   });
 }
 

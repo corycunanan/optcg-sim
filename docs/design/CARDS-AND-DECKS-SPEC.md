@@ -56,6 +56,8 @@ Cory's answers from 2026-12-31. They override the canvas.
 | First view of Cards | Latest booster set, as today | §5.1 |
 | Browse sets page | Retired; its address leads to Cards | §14 |
 | Small screens | Built for 1280px and wider; below that, columns stack and the builder fills the screen | §12 |
+| Banned cards | Hidden in card search and the builder; a checkbox in Settings shows them and lets decks take them (2027-01-01) | §4.6 |
+| Decks with a ban | A red "Not legal" badge (2027-01-01) | §4.3 |
 
 Three points were not asked and follow today: the home page stays reachable from the logo, search needs 3 characters, and old deck links keep working.
 
@@ -151,12 +153,13 @@ Both are 24 px high, 12px/500, padding 0 8, 4px corner, 8 apart.
 
 | Deck | Badge |
 |---|---|
-| Any rule broken, including the wrong count | Yellow, "38/50 cards" |
+| A banned card, a banned Leader or a banned pair | Red, "Not legal"; with other than 50 cards, the yellow count follows it |
+| Any other rule broken, including the wrong count | Yellow, "38/50 cards" |
 | Legal | Dark, "Ready" |
 
-A deck with 50 cards that breaks a rule reads "50/50 cards" in yellow. The same text is used on tiles, the deck page and the builder header (the canvas's "38 / 50" in the builder is replaced).
+A deck with 50 cards that breaks a rule other than the ban list reads "50/50 cards" in yellow. The same text is used on tiles, the deck page and the builder header (the canvas's "38 / 50" in the builder is replaced).
 
-**Problem list.** The yellow badge is a button. It opens a 320px popover **(proposed layout)**, 8px below the badge, padding 16: heading "Not ready yet" (14/600), then one row per broken rule, 12 apart, in this order. "Ready" is plain text, not a button. Accessible name: "38/50 cards. Show deck problems."
+**Problem list.** The red and yellow badges are one button. It opens a 320px popover **(proposed layout)**, 8px below the badge, padding 16: heading "Not ready yet", or "Not legal" (14/600), then one row per broken rule, 12 apart, in this order. "Ready" is plain text, not a button. Accessible name: "38/50 cards. Show deck problems.", or "Not legal, 38/50 cards. Show deck problems."
 
 | Rule in `validation.ts` | Text **(proposed)** |
 |---|---|
@@ -166,7 +169,7 @@ A deck with 50 cards that breaks a rule reads "50/50 cards" in yellow. The same 
 | `copy-limit` | Too many copies (limit 4): Nami (5). |
 | `color-affinity` | Doesn't match your Leader's color: Nami, Usopp. |
 | `leader-deck-restriction` | {Leader} can't use: Nami, Usopp. |
-| `ban-status` | Banned: Nami. |
+| `ban-status`, the Leader included | Banned: Nami. |
 | `banned-pair` | Can't be in the same deck: Nami and Usopp. |
 | `restricted` | Restricted to 1 copy: Nami (2). |
 | `no-leaders-in-deck` | Leaders can't be in the main deck: Nami. |
@@ -191,6 +194,18 @@ One bar, 36 high, inset fill, one border around the whole bar: set button (120 w
 - Typing ignores dashes, spaces and case, so "op1" finds OP-01 and OP-10 to OP-19. "Select all" then acts on the listed sets only.
 - No match: "No sets match". There is no Clear button.
 - No sets picked and all sets picked both mean "All sets".
+
+### 4.6 Settings and banned cards
+
+**Settings** is a row in the account menu that opens a small dialog **(proposed place)**. It has one checkbox, "Show banned cards", off by default and remembered per browser. Signed-out visitors have no account menu.
+
+| | Off | On |
+|---|---|---|
+| Cards page, its totals and sidebar counts | Without banned cards | With them |
+| Builder search and Leader pick | Without banned cards and Leaders | With them |
+| Add to deck | Refuses a banned card, or the second half of a banned pair | Takes both; the deck turns "Not legal" |
+
+The setting only changes what is offered. A banned card already in a deck stays there, its card dialog still opens, importing a list takes what the list says, and a deck with a ban can't start a game either way. A link that filters by ban status itself (`ban=BANNED`) still shows what it asks for. The admin card browser always shows every card.
 
 ## 5. Cards page (`/cards`) [DB2]
 
@@ -261,7 +276,7 @@ Below it, three lists are always open: **Trait, Card effect, Rarity.** They shar
 - its own scroll area with 32px rows, padding 0 20: 16px checkbox, 12 gap, name, and the number of cards at the right in tertiary text;
 - "No matches" when nothing fits the typing.
 
-Counts are fixed totals over all cards. Picks move to the top only when the list's search text changes, so rows never jump under the pointer.
+Counts are fixed totals over all cards, banned ones only when they are shown (§4.6). Picks move to the top only when the list's search text changes, so rows never jump under the pointer.
 
 - **Trait:** alphabetical.
 - **Rarity:** Leader, Common, Uncommon, Rare, Super Rare, Secret Rare, Special, Treasure Rare, Promo.
@@ -337,7 +352,7 @@ Both are 32 high, padding 0 8, 8px in from the card's edges: white on the darken
 
 Rules:
 
-- A deck can take a card when color, the Leader's own deck rules and bans allow it. A full deck that qualifies is listed with + off.
+- A deck can take a card when color, the Leader's own deck rules and bans allow it. Settings can lift the bans (§4.6). A full deck that qualifies is listed with + off.
 - + turns off at the card's copy limit or at 50 cards, and stays visible in disabled text. Cards the rules allow in any number stop only at 50.
 - The order stays put while the menu is open, even though each change makes a deck the last edited.
 - Every press saves right away. The number changes at once, and one toast confirms it, "{Deck} now has 3 copies" or "Removed from {Deck}"; more presses update that toast instead of adding new ones. If saving fails the number goes back and the toast says "Couldn't update {Deck}." and why **(proposed copy)**. Quick presses are never lost or counted twice.

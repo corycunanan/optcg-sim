@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { apiGet } from "@/lib/api-client";
+import { SHOW_BANNED_PARAM } from "@/lib/cards/banned-cards";
 import {
   CardFacetVocabularySchema,
   type CardFacetVocabulary,
@@ -16,14 +17,17 @@ export interface CardFacets {
 }
 
 /** The sidebar's options with their fixed totals. */
-export function useCardFacets(): CardFacets {
+export function useCardFacets(showBanned: boolean): CardFacets {
   const [counts, setCounts] = useState<FacetCounts | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
-    apiGet("/api/cards/facets", CardFacetVocabularySchema)
+    apiGet(
+      `/api/cards/facets${showBanned ? `?${SHOW_BANNED_PARAM}=1` : ""}`,
+      CardFacetVocabularySchema
+    )
       .then(({ data }) => {
         if (current) setCounts(data.counts);
       })
@@ -33,7 +37,7 @@ export function useCardFacets(): CardFacets {
     return () => {
       current = false;
     };
-  }, [attempt]);
+  }, [attempt, showBanned]);
 
   const retry = useCallback(() => {
     setFailed(false);
