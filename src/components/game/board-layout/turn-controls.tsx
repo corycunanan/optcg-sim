@@ -146,7 +146,8 @@ export function getPromptAnnouncement(
  * (green for the viewer, yellow for the opponent) and the turn number.
  * Right, between the two match stat columns: the phase name above the End
  * phase button, which is there only in the viewer's Main Phase. The button's
- * slot keeps its height when empty, so the phase name never moves.
+ * slot keeps its height when empty, so the phase name never moves. Undo,
+ * Skip and Show prompt sit to the button's left.
  */
 export const TurnControls = React.memo(function TurnControls({
   sides,
@@ -221,7 +222,7 @@ export const TurnControls = React.memo(function TurnControls({
         </span>
       </div>
 
-      <div className="pointer-events-none absolute top-1/2 right-6 z-20 flex h-10 -translate-y-1/2 items-center justify-end">
+      <div className="pointer-events-none absolute top-1/2 right-6 z-20 flex h-10 -translate-y-1/2 items-center justify-end gap-2">
         <div className="absolute right-0 bottom-full mb-1 flex flex-col items-end gap-2">
           {rejectionReason && (
             <div
@@ -246,17 +247,7 @@ export const TurnControls = React.memo(function TurnControls({
           </span>
         </div>
 
-        {canEndPhase && (
-          <GameButton
-            variant="green"
-            size="sm"
-            className={cn(IN_BOARD_BTN, "pointer-events-auto whitespace-nowrap")}
-            onClick={() => onAction({ type: "ADVANCE_PHASE" })}
-          >
-            End {phase} &rarr;
-          </GameButton>
-        )}
-        <div className="pointer-events-auto absolute top-full right-0 mt-2 flex items-center gap-2">
+        <div className="pointer-events-auto flex items-center gap-2 whitespace-nowrap">
           {/* Hidden modal prompt indicator */}
           {activePrompt && isPromptHidden && (
             <GameButton
@@ -296,6 +287,16 @@ export const TurnControls = React.memo(function TurnControls({
             </GameButton>
           )}
         </div>
+        {canEndPhase && (
+          <GameButton
+            variant="green"
+            size="sm"
+            className={cn(IN_BOARD_BTN, "pointer-events-auto whitespace-nowrap")}
+            onClick={() => onAction({ type: "ADVANCE_PHASE" })}
+          >
+            End {phase} &rarr;
+          </GameButton>
+        )}
       </div>
     </div>
   );

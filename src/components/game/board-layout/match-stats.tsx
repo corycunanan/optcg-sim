@@ -43,11 +43,16 @@ export function matchStatValues(player: PlayerState): MatchStatValues {
 const MATCH_STATS_TOP = 72;
 /** Each column keeps to its own half of the board; rows shrink to fit on
  *  short viewports instead of running into the other player's column. */
+/** Half-heights the End phase control needs between the two columns: the
+ *  phase name and button reach this far above and below the middle. Only
+ *  short boards feel it; the rows shrink to stay clear. */
+const CONTROL_ABOVE = 60;
+const CONTROL_BELOW = 32;
 const TOP_COLUMN_STYLE = {
   top: MATCH_STATS_TOP,
-  maxHeight: `calc(50% - ${MATCH_STATS_TOP + 4}px)`,
+  maxHeight: `calc(50% - ${MATCH_STATS_TOP + CONTROL_ABOVE}px)`,
 };
-const BOTTOM_COLUMN_STYLE = { maxHeight: "calc(50% - 28px)" };
+const BOTTOM_COLUMN_STYLE = { maxHeight: `calc(50% - ${24 + CONTROL_BELOW}px)` };
 
 const ICON_CLASS = "size-7 max-h-full";
 
