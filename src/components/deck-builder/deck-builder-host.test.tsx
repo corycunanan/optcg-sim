@@ -276,6 +276,78 @@ it("offers to sign in again and keeps the changes", async () => {
   expect(sessionStorage).toHaveLength(1);
 });
 
+it("recovers a new deck started from a card, but only as that deck", async () => {
+  const address = newDeckAddress({ cardId: IZO.id });
+  await open(address);
+  await user.click(await screen.findByRole("button", { name: /^Law, / }));
+  await user.click(await art("Luffy"));
+  expect(await screen.findByText("2/50 cards")).toBeTruthy();
+  dispatchEvent(new Event("pagehide"));
+  cleanup();
+
+  history.pushState(null, "", "/decks");
+  await open(newDeckAddress());
+  expect(await screen.findByLabelText("Search Leaders")).toBeTruthy();
+  expect(mocks.info).not.toHaveBeenCalled();
+  cleanup();
+
+  history.pushState(null, "", "/decks");
+  await open(address);
+  expect(await screen.findByText("2/50 cards")).toBeTruthy();
+  expect(
+    screen.getAllByRole("button", { name: /^Change Leader, now Law/ })
+  ).toHaveLength(2);
+  await user.click(save());
+  await waitFor(() => expect(sent).toHaveLength(1));
+  await waitFor(() => expect(sessionStorage).toHaveLength(0));
+});
+
+it("asks before replacing a deck that changed somewhere else", async () => {
+  await open(editDeckAddress("deck-1"));
+  await user.click(await art("Luffy"));
+  replies["PATCH /api/decks/deck-1"] = { status: 409, body: { error: "No" } };
+  await user.click(save());
+  let ask = await screen.findByRole("alertdialog");
+  expect(ask.textContent).toContain("“Red Zoro” was changed somewhere else");
+  expect(sent[0].body.baseUpdatedAt).toBe(savedDeck.updatedAt);
+  await user.click(within(ask).getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(save()).toHaveProperty("disabled", false));
+  expect(sent).toHaveLength(1);
+  expect(mocks.error).not.toHaveBeenCalled();
+
+  await user.click(save());
+  ask = await screen.findByRole("alertdialog");
+  const updatedAt = "2026-01-03T00:00:00.000Z";
+  replies["PATCH /api/decks/deck-1"] = {
+    body: { data: { id: "deck-1", updatedAt } },
+  };
+  await user.click(within(ask).getByRole("button", { name: "Save anyway" }));
+  await waitFor(() => expect(save()).toHaveProperty("disabled", true));
+  expect(sent[2].body).not.toHaveProperty("baseUpdatedAt");
+
+  await user.click(await art("Luffy"));
+  await user.click(save());
+  await waitFor(() => expect(sent).toHaveLength(4));
+  expect(sent[3].body.baseUpdatedAt).toBe(updatedAt);
+});
+
+it("returns the focus to what opened the builder and the import", async () => {
+  render(<button>New deck</button>);
+  button("New deck").focus();
+  await open(editDeckAddress("deck-1"));
+  await art("Nami", "Your deck");
+  await user.click(button("Import deck list"));
+  await screen.findByRole("dialog", { name: "Import Deck" });
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(button("Import deck list"))
+  );
+  await user.click(button("Close"));
+  await waitFor(() =>
+    expect(document.activeElement?.textContent).toBe("New deck")
+  );
+});
+
 it("leaves out a waiting card that the picked Leader can't use", async () => {
   await open(newDeckAddress({ cardId: IZO.id, deckName: "Blue" }));
   await user.click(await screen.findByRole("button", { name: /^Zoro, / }));

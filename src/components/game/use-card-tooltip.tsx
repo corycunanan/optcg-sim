@@ -176,7 +176,7 @@ export function CardTooltipFrame({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   triggerProps?: React.ComponentProps<typeof TooltipTrigger>;
-  side?: "left" | "right";
+  side?: "left" | "right" | "top";
   /** The tooltip ignores the pointer, so it never blocks the cards it covers. */
   passThrough?: boolean;
   children: React.ReactNode;

@@ -338,8 +338,19 @@ describe("CardsPage", () => {
     expect(screen.getByRole("dialog").textContent).toContain("J-1");
     expect(
       screen.getByText("Power", { selector: "span" }).parentElement?.textContent
-    ).toBe("Power1000");
+    ).toBe("Power1,000");
     expect(screen.queryByText("Life")).toBeNull();
+  });
+
+  it("returns the focus to the card whose dialog closes", async () => {
+    const user = userEvent.setup();
+    open("set=all&q=focus", ["P-1", "P-2"]);
+    const tile = screen.getByRole("button", { name: "Name P-2, P-2" });
+    tile.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(tile));
   });
 
   it("keeps a picked art on the tile and in the list", async () => {

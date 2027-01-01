@@ -132,11 +132,15 @@ export function useDeckBuilder({
   deckId,
   waiting,
   onSignInNeeded,
+  onChangedElsewhere,
 }: {
   /** Null for a new deck. */
   deckId: string | null;
   waiting?: WaitingCard;
   onSignInNeeded: () => void;
+  /** The saved deck is newer than the one that was opened. Whether to replace
+   *  it with this one. */
+  onChangedElsewhere: (deckName: string) => Promise<boolean>;
 }) {
   const [state, dispatch] = useReducer(
     deckBuilderReducer,
@@ -194,14 +198,33 @@ export function useDeckBuilder({
     dispatch({ type: "SAVE_START" });
     try {
       const payload = toPayload(state, state.leader.id);
-      const { data } = state.id
-        ? await apiPatch(
-            `/api/decks/${state.id}`,
-            payload,
-            SaveDeckResponseSchema
-          )
-        : await apiPost("/api/decks", payload, SaveDeckResponseSchema);
-      dispatch({ type: "SAVE_SUCCESS", id: data.id });
+      const update = (openedAt?: Date | null) =>
+        apiPatch(
+          `/api/decks/${state.id}`,
+          { ...payload, baseUpdatedAt: openedAt?.toISOString() },
+          SaveDeckResponseSchema
+        );
+      let saved;
+      if (!state.id) {
+        saved = await apiPost("/api/decks", payload, SaveDeckResponseSchema);
+      } else {
+        try {
+          saved = await update(state.lastSavedAt);
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.status !== 409) throw error;
+          if (!(await onChangedElsewhere(payload.name))) {
+            dispatch({ type: "SAVE_ERROR" });
+            return null;
+          }
+          saved = await update();
+        }
+      }
+      const { data } = saved;
+      dispatch({
+        type: "SAVE_SUCCESS",
+        id: data.id,
+        savedAt: data.updatedAt ? new Date(data.updatedAt) : null,
+      });
       return data.id;
     } catch (error) {
       dispatch({ type: "SAVE_ERROR" });
@@ -220,7 +243,7 @@ export function useDeckBuilder({
       }
       return null;
     }
-  }, [state, onSignInNeeded]);
+  }, [state, onSignInNeeded, onChangedElsewhere]);
 
   const pickLeader = useCallback(
     (next: DeckLeaderEntry, artUrl: string | null) => {

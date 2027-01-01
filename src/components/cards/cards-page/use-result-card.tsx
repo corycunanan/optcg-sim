@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { CardArtMenu } from "@/components/cards/card-art-menu";
 import { CardTileControl } from "@/components/cards/card-tile";
 import { pickArt, usePickedArt } from "@/lib/cards/picked-art";
@@ -43,7 +43,7 @@ export function useResultCard(card: CardSearchResult) {
           className="w-full justify-between"
         >
           <span className="truncate">{deckLabel}</span>
-          <ChevronRight aria-hidden />
+          <ChevronDown aria-hidden />
         </CardTileControl>
       </DeckMenu>
     ),

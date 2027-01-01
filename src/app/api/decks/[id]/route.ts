@@ -96,6 +96,7 @@ export async function PATCH(
       testOrder,
       format,
       cards,
+      baseUpdatedAt,
     } = parsed;
 
     // If changing leader, validate it
@@ -127,9 +128,20 @@ export async function PATCH(
 
     // Wrap delete + create + update in a transaction to prevent data loss
     const deck = await prisma.$transaction(async (tx) => {
-      if (cards !== undefined) {
-        // One-copy changes take the same lock, so neither runs inside the other.
+      // One-copy changes take the same lock, so neither runs inside the other.
+      if (cards !== undefined || baseUpdatedAt !== undefined) {
         await lockOwnedDeck(tx, id, userId);
+      }
+      if (baseUpdatedAt !== undefined) {
+        const current = await tx.deck.findUnique({
+          where: { id },
+          select: { updatedAt: true },
+        });
+        if (current?.updatedAt.getTime() !== Date.parse(baseUpdatedAt)) {
+          return null;
+        }
+      }
+      if (cards !== undefined) {
         await tx.deckCard.deleteMany({ where: { deckId: id } });
         if (cards.length > 0) {
           await tx.deckCard.createMany({
@@ -154,6 +166,8 @@ export async function PATCH(
         },
       });
     });
+
+    if (!deck) return apiError("This deck was changed somewhere else", 409);
 
     const leader = await prisma.card.findUnique({
       where: { id: deck.leaderId },

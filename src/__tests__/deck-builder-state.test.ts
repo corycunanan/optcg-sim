@@ -91,6 +91,7 @@ describe("deckBuilderReducer save revisions", () => {
     state = deckBuilderReducer(state, {
       type: "SAVE_SUCCESS",
       id: "deck-1",
+      savedAt: null,
     });
 
     expect(state.isDirty).toBe(false);
@@ -111,6 +112,7 @@ describe("deckBuilderReducer save revisions", () => {
     state = deckBuilderReducer(state, {
       type: "SAVE_SUCCESS",
       id: "deck-1",
+      savedAt: null,
     });
 
     expect(state.name).toBe("Newer local name");

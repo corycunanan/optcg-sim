@@ -37,6 +37,9 @@ export const UpdateDeckSchema = z.object({
   testOrder: TestDeckOrderSchema,
   format: z.string().optional(),
   cards: z.array(DeckCardSchema).optional(),
+  /** The deck's `updatedAt` when it was opened. If it changed since, the update
+   *  is refused with 409. Left out, the update always goes through. */
+  baseUpdatedAt: z.iso.datetime().optional(),
 });
 
 export const ImportDeckSchema = z.object({

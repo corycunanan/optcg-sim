@@ -33,4 +33,13 @@ describe("Toaster", () => {
       toastElement?.classList.contains("focus-visible:ring-border-focus")
     ).toBe(true);
   });
+
+  it("gives the reason line our own text color over the library's", async () => {
+    render(<Toaster />);
+    act(() => {
+      toast("Couldn't save", { description: "No connection" });
+    });
+    const reason = await screen.findByText("No connection");
+    expect(reason.classList.contains("text-content-secondary!")).toBe(true);
+  });
 });

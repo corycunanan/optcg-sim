@@ -73,20 +73,25 @@ export function DeckMenu({
   open,
   onOpenChange,
   side = "bottom",
+  align = "start",
   children,
 }: {
   card: DeckMenuCard;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   side?: "top" | "bottom";
+  align?: "start" | "end";
   children: ReactNode;
 }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverTrigger ref={triggerRef} asChild>
+        {children}
+      </PopoverTrigger>
       <PopoverContent
         side={side}
-        align="start"
+        align={align}
         collisionPadding={8}
         aria-label={`Add ${card.name} to a deck`}
         className="border-border-strong w-74 gap-0 p-0"
@@ -94,7 +99,14 @@ export function DeckMenu({
         onWheel={(event) => event.stopPropagation()}
         onTouchMove={(event) => event.stopPropagation()}
       >
-        <MenuContent card={card} onClose={() => onOpenChange(false)} />
+        <MenuContent
+          card={card}
+          onClose={() => {
+            // Before the builder opens, which returns the focus to here.
+            triggerRef.current?.focus();
+            onOpenChange(false);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );

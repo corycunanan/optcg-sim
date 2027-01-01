@@ -86,8 +86,13 @@ const DeckNavigationGuardContext =
 
 const DECK_SNAPSHOT_PREFIX = "optcg:deck-builder:snapshot:";
 
-export function deckSnapshotStorageKey(deckId: string | null) {
-  return `${DECK_SNAPSHOT_PREFIX}${deckId ?? "new"}`;
+/** `startedFrom` keeps a new deck started from a card apart from other new ones. */
+export function deckSnapshotStorageKey(
+  deckId: string | null,
+  startedFrom?: string
+) {
+  const newDeck = startedFrom ? `new:${startedFrom}` : "new";
+  return `${DECK_SNAPSHOT_PREFIX}${deckId ?? newDeck}`;
 }
 
 export function useDeckNavigationGuard() {
@@ -341,7 +346,9 @@ interface DeckNavigationRecovery {
   dispatch: Dispatch<DeckBuilderAction>;
   state: DeckBuilderState;
   saving: DeckSaving;
-  /** Off when the editor starts from something else than the saved deck. */
+  /** What a new deck was started from, if not from nothing. */
+  startedFrom?: string;
+  /** Off until the deck the snapshot belongs to is loaded. */
   restoreSnapshot?: boolean;
 }
 
@@ -355,10 +362,11 @@ export function useRegisterDeckNavigationGuard(
     deckId,
     dispatch,
     state,
+    startedFrom,
     restoreSnapshot: canRestore = true,
   } = recovery;
   const { canSave, save } = recovery.saving;
-  const storageKey = deckSnapshotStorageKey(deckId);
+  const storageKey = deckSnapshotStorageKey(deckId, startedFrom);
   const attemptedRestoreKey = useRef<string | null>(null);
   const wasDirty = useRef(isDirty);
 

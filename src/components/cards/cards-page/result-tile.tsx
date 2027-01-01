@@ -12,7 +12,7 @@ export const ResultTile = memo(function ResultTile({
   onOpen,
 }: {
   card: CardSearchResult;
-  tooltipSide: "left" | "right";
+  tooltipSide: "left" | "right" | "top";
   onOpen: (cardId: string) => void;
 }) {
   const { imageUrl, tooltip, menuOpen, artMenu, deckMenu } =

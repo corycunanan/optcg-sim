@@ -198,7 +198,7 @@ export const DeckListResponseSchema = z.object({
 });
 
 export const SaveDeckResponseSchema = z.object({
-  data: z.object({ id: z.string() }),
+  data: z.object({ id: z.string(), updatedAt: z.string().optional() }),
 });
 
 /** POST /api/decks/import response envelope. */

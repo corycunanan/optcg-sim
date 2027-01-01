@@ -44,7 +44,7 @@ export function CardBack({
             draggable={false}
           />
         ) : (
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-base text-gb-accent-amber/70 select-none">
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-base text-gb-accent-amber/80 select-none">
             DON!!
           </span>
         )}

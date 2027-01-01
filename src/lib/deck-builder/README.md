@@ -37,7 +37,9 @@ cards to a `Map` and resets revisions.
 
 Save completion is revision-gated: `SAVE_START` captures `editRevision`, and
 `SAVE_SUCCESS` clears `isDirty` only when no edit occurred during the request.
-See the reducer cases in [`state.ts`](./state.ts) for exact transition behavior.
+It keeps the server's `updatedAt`, which the next save sends as `baseUpdatedAt`:
+the API answers `409` when the deck changed meanwhile, and the builder asks
+before it replaces that version. See the reducer cases in [`state.ts`](./state.ts) for exact transition behavior.
 
 ## The builder dialog
 

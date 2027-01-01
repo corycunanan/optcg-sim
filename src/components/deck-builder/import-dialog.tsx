@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { apiPost } from "@/lib/api-client";
 import { getAllowedCopies } from "@/lib/deck-builder/leader-fit";
 import type { DeckCardEntry, DeckLeaderEntry } from "@/lib/deck-builder/state";
@@ -50,6 +51,7 @@ export function ImportDialog({
   onImport: (leader: DeckLeaderEntry | null, cards: DeckCardEntry[]) => void;
   onClose: () => void;
 }) {
+  const returnFocus = useReturnFocus();
   const [text, setText] = useState("");
   const [isReading, setIsReading] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -91,6 +93,7 @@ export function ImportDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
+        onCloseAutoFocus={returnFocus}
         className="flex flex-col gap-0 p-0 sm:max-w-140"
       >
         <header className="border-border flex h-16 shrink-0 items-center justify-between border-b px-6">

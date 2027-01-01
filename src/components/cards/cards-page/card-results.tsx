@@ -105,9 +105,7 @@ export function CardResultsRegion({
                     <ResultTile
                       key={card.id}
                       card={card}
-                      tooltipSide={
-                        index % columns >= columns - 2 ? "left" : "right"
-                      }
+                      tooltipSide={tooltipSideOf(index % columns, columns)}
                       onOpen={onOpen}
                     />
                   )
@@ -201,4 +199,11 @@ function TypeSection({
       {!folded && <div className="pt-4">{children}</div>}
     </section>
   );
+}
+
+/** Where a tile's tooltip has room: beside it, or above when the window is too
+ *  narrow for that. */
+function tooltipSideOf(column: number, columns: number) {
+  if (columns === 2 || (columns === 3 && column === 1)) return "top";
+  return column >= columns - 2 ? "left" : "right";
 }

@@ -2,7 +2,7 @@
 
 _Created 2026-12-31. Decisions by Cory, 2026-12-09 to 2026-12-31. Drawn on the [design canvas](https://claude.ai/artifact/Q69kWoSyxQ5ZmRGoED7P8S), pages "Card database v2" and "Deck builder v2", read at version `1798750804`. Reasons and audit: [redesign plan](https://claude.ai/artifact/YCAVxhiS6JVBsYcDAKr4xZ)._
 
-This is the single source of truth for the redesigned Cards page, Your Decks, the deck page and the deck builder dialog. It describes the **target design**; none of it is built yet. "Today on main" (§16) says what the code does now.
+This is the single source of truth for the redesigned Cards page, Your Decks, the deck page and the deck builder dialog. It was built in PRs #933 to #940 and describes what the app does; §16 is what the code did before.
 
 **Which source wins:** Cory's decisions (§2), then this document, then the canvas. `src/app/globals.css` stays the source of truth for token values. Codes in brackets, such as [S1] or [K4], are canvas artboards. Points marked **(proposed)** are not on the canvas and were not decided by Cory; they are listed in §15 and are safe to build unless Cory changes them.
 
@@ -359,7 +359,7 @@ The deck button reads "Add to deck". Pressing it opens a small menu in the same 
 - **Left:** the art, then art thumbnails (48 × 67) with the selected art's label beside them; the selected one has a 2px gold ring. It starts on the art picked on the tile, and changing it changes the tile.
 - **Right:** ID (mono) · colors · type; the name as a 30px display title; a 36px close button. Then stats 40 apart (label 14 tertiary, value 20/600), attributes and traits as badges, the effect text and the Trigger in a 16px box with padding 16, and the ban or restriction notice as today.
 - **"Find cards with the same effect":** 32px accent-soft chips, one per Card effect entry the card has. The section is hidden when it has none. Pressing one closes the dialog and shows Cards with only that effect picked, all sets, no search **(proposed)**.
-- **Add to deck:** gold, 40 high, plus icon. Opens the deck menu (§6.4) above it. The label is always "Add to deck".
+- **Add to deck:** gold, 40 high, bottom right, a plus after the words. Opens the deck menu (§6.4) above it. The label is always "Add to deck".
 - **Previous and next:** 48px arrow buttons outside the dialog, 88px from the window's edges, and the Left and Right keys. They follow the current order across everything loaded and load more at the end. The button is hidden at the first or last card. No "5 of 16" text. Arrow keys do nothing while a text box or menu has focus.
 - The open card is in the address, so it can be shared. Back closes the dialog.
 - No Rulings section.
@@ -498,7 +498,7 @@ Cards named by a broken rule are darkened, in Grid and List, and their accessibl
 - Save fails: the builder stays open with every change kept. A toast uses today's words: "Save failed: {message}", or "Save failed. Your changes are still here — try again."
 - A closed or reloaded tab: unsaved work is recovered as today.
 - Signed out in the meantime: "Sign in again to save. Your changes are still here." with a "Sign in" button **(proposed)**. The changes are kept with today's snapshot.
-- Deck changed elsewhere: today's "Newer saved version exists" dialog stays.
+- Deck changed elsewhere: today's "Newer saved version exists" dialog stays for recovered work. Saving over a deck that changed since it was opened asks first, with "Keep editing" and "Save anyway".
 - Deck doesn't load: "Couldn't load that deck." with "Try again" and "Close" **(proposed)**.
 
 ### 10.8 Closing with unsaved changes
@@ -605,9 +605,9 @@ Choices made while writing this that nobody decided. Building goes ahead with th
 11. **Error, loading and empty texts** marked as proposed in §5.8, §7, §8, §9.5 and §10.7.
 12. **Navbar logo:** the wordmark "OPTCG" stands in for the Home tab. The app had no logo to link from, and the canvas draws none (§4.1).
 
-## 16. Today on main
+## 16. Before the redesign
 
-Checked at `b7febc5`, 2026-12-31. Useful when picking up a ticket:
+What main did at `b7febc5`, 2026-12-31, kept for reading the history:
 
 - The old card browser was shared by `/cards` and `/admin/cards`. Since OPT-1162 it serves only admin, from `src/components/admin/card-browser/`.
 - `src/lib/cards/latest-set.ts` already finds the latest booster set, used when the address has no filters.

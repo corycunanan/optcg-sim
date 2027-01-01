@@ -12,7 +12,7 @@ import {
   removeCardCopy,
   type DeckCardChangeResult,
 } from "@/lib/decks/card-copies";
-import { apiLimiter } from "@/lib/rate-limit";
+import { deckCardLimiter } from "@/lib/rate-limit";
 import { AddDeckCardSchema } from "@/lib/validators/decks";
 import { parseBody, isErrorResponse } from "@/lib/validators/helpers";
 
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   if (authResult instanceof Response) return authResult;
   const { userId } = authResult;
 
-  const { limited } = await apiLimiter.check(`deck-card:${userId}`);
+  const { limited } = await deckCardLimiter.check(userId);
   if (limited) {
     return apiError("Too many requests. Try again later.", 429);
   }
@@ -57,7 +57,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteContext) {
   if (authResult instanceof Response) return authResult;
   const { userId } = authResult;
 
-  const { limited } = await apiLimiter.check(`deck-card:${userId}`);
+  const { limited } = await deckCardLimiter.check(userId);
   if (limited) {
     return apiError("Too many requests. Try again later.", 429);
   }
