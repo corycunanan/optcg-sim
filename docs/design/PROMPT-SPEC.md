@@ -283,8 +283,9 @@ The reasons behind these decisions are in the [design audit](https://claude.ai/a
 Until the tickets for this spec land, the game works as follows.
 
 - Effect prompts render in a centered dialog, `src/components/game/effect-prompt-dialog.tsx`: a title, the source card name, the effect text, the selectable content, and fixed **Skip** and **Confirm** buttons, with a **Hide** button that collapses it.
-- A `SELECT_TARGET` prompt whose candidates are all on the battlefield resolves in place on the board, with Confirm and Skip in the middle strip (`mid-zone.tsx`).
-- The Block Step and Counter Step use buttons in the middle strip. Character Counters drag onto the defending card (`USE_COUNTER`); Counter Events drag onto the player's own field (`USE_COUNTER_EVENT`).
+- A `SELECT_TARGET` prompt whose candidates are all on the battlefield resolves in place on the board, with Confirm and Skip in the top-center effect modal (`board-effect-modal.tsx`).
+- The Block Step and Counter Step use the battle step modal. Character Counters drag onto the defending card (`USE_COUNTER`); Counter Events drag onto the player's own field (`USE_COUNTER_EVENT`).
 - DON!! returns use stepper dialogs (`don-identity-return-picker.tsx`).
-- The waiting player gets only `promptRespondingPlayer` and sees a waiting state in the middle strip.
+- The waiting player gets only `promptRespondingPlayer` and sees a waiting modal.
+- Undo, Show prompt and any Skip the modal does not carry sit at the board's right edge (`turn-controls.tsx`).
 - Wire contract: `PromptOptions` in `shared/game-types.ts`. Every effect prompt carries `effectDescription` and an optional `sourceCard`.
