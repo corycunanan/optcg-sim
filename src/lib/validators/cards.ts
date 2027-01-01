@@ -71,12 +71,12 @@ export const CardResponseSchema = z.object({
 
 export type CardResponse = z.infer<typeof CardResponseSchema>;
 
-/** Card fields required by the deck-builder search grid and info tooltip. */
+/** One row of a card search: what a tile, its menus and its tooltip need. */
 export const CardSearchResultSchema = z.object({
   id: z.string(),
   name: z.string(),
   color: z.array(z.string()),
-  type: z.string(),
+  type: CardTypeEnum,
   cost: z.number().nullable(),
   power: z.number().nullable(),
   counter: z.number().nullable(),
@@ -88,6 +88,9 @@ export const CardSearchResultSchema = z.object({
   effectTags: z.array(z.string()),
   effectTraits: z.array(z.string()),
   imageUrl: z.string(),
+  artVariants: z.array(
+    z.object({ id: z.string(), label: z.string(), imageUrl: z.string() })
+  ),
 });
 
 export type CardSearchResult = z.infer<typeof CardSearchResultSchema>;

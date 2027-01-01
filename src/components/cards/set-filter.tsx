@@ -14,7 +14,6 @@ import {
 interface Set {
   setLabel: string;
   setName: string;
-  packId: string;
 }
 
 interface SetFilterProps {
@@ -56,7 +55,7 @@ export function SetFilter({
             const selected = selectedSets.includes(s.setLabel);
             return (
               <CommandItem
-                key={s.packId}
+                key={s.setLabel}
                 value={`${s.setLabel} ${s.setName}`}
                 onSelect={() => toggle(s.setLabel)}
                 className={cn("gap-3", selected && "bg-surface-2")}

@@ -38,7 +38,7 @@ const SECTION_LABEL =
 interface CardFiltersDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  sets: { setLabel: string; setName: string; packId: string }[];
+  sets: { setLabel: string; setName: string }[];
   filters: CardBrowserFilters;
   onApply: (draft: CardFilterDraft) => void;
 }
