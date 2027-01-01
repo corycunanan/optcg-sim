@@ -22,7 +22,11 @@ vi.mock("@/auth", () => ({
 }));
 vi.mock("@/lib/rate-limit", () => {
   const check = async () => ({ limited: limiter.limited, remaining: 1 });
-  return { apiLimiter: { check }, searchLimiter: { check } };
+  return {
+    apiLimiter: { check },
+    deckCardLimiter: { check },
+    searchLimiter: { check },
+  };
 });
 
 const OWNER = "deck-data-owner";

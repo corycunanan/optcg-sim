@@ -94,7 +94,8 @@ export type DeckBuilderAction =
       cards: DeckCardEntry[];
     }
   | { type: "SAVE_START" }
-  | { type: "SAVE_SUCCESS"; id: string }
+  /** `savedAt` is the server's time, to notice later changes made elsewhere. */
+  | { type: "SAVE_SUCCESS"; id: string; savedAt: Date | null }
   | { type: "SAVE_ERROR" }
   | { type: "RESTORE_SNAPSHOT"; state: DeckBuilderState }
   | { type: "SET_SLEEVE"; sleeveUrl: string | null }
@@ -294,7 +295,7 @@ export function deckBuilderReducer(
         isSaving: false,
         isDirty: savedLatestRevision ? false : state.isDirty,
         saveRevision: null,
-        lastSavedAt: new Date(),
+        lastSavedAt: action.savedAt,
       };
     }
 
@@ -308,6 +309,8 @@ export function deckBuilderReducer(
         // Snapshots saved before these fields existed have none.
         leaderArtUrl: action.state.leaderArtUrl ?? null,
         donBackUrl: action.state.donBackUrl ?? null,
+        // Restoring over a newer saved deck was already agreed to.
+        lastSavedAt: state.lastSavedAt,
         isDirty: true,
         isSaving: false,
         saveRevision: null,

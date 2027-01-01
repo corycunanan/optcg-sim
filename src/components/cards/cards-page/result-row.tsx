@@ -47,16 +47,16 @@ export const ResultRow = memo(function ResultRow({
         className="w-12 shrink-0"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex min-w-0 items-center gap-4">
-          <p className="min-w-0 truncate text-base">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 @min-[640px]/cards:flex-nowrap">
+          <p className="min-w-0 basis-full truncate text-base @min-[640px]/cards:basis-auto">
             ({card.id}) <span className="font-semibold">{card.name}</span>
           </p>
-          <div className="hidden shrink-0 gap-2 @min-[640px]/cards:flex">
+          <div className="flex shrink-0 gap-2">
             {card.color.map((color) => (
               <ColorBadge key={color} color={color} />
             ))}
           </div>
-          <div className="hidden shrink-0 gap-2 @min-[640px]/cards:flex">
+          <div className="flex shrink-0 gap-2">
             {card.attribute.map((attribute) => (
               <Badge key={attribute} variant="fact">
                 {attribute}
@@ -67,17 +67,17 @@ export const ResultRow = memo(function ResultRow({
             {card.type}
           </Badge>
         </div>
-        <div className="flex min-w-0 items-center gap-4">
-          <div className="flex min-w-0 gap-4 overflow-hidden">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3 @min-[640px]/cards:flex-nowrap">
+          <div className="flex min-w-0 basis-full flex-wrap gap-x-4 gap-y-2 @min-[640px]/cards:basis-auto @min-[1024px]/cards:flex-nowrap @min-[1024px]/cards:overflow-hidden">
             <div className="flex shrink-0 gap-2">
               {statsOf(card).map(({ label, value }) => (
                 <Badge key={label} variant="fact">
                   <span className="text-content-tertiary">{label}</span>
-                  {value}
+                  {value?.toLocaleString("en-US")}
                 </Badge>
               ))}
             </div>
-            <div className="flex min-w-0 gap-2">
+            <div className="flex min-w-0 flex-wrap gap-2 @min-[1024px]/cards:flex-nowrap">
               {card.traits.map((trait) => (
                 <Badge key={trait} variant="fact">
                   {trait}
@@ -89,7 +89,9 @@ export const ResultRow = memo(function ResultRow({
             className={cn(
               // Taller than the badges, but the row keeps its height.
               "-my-1 ml-auto flex shrink-0 gap-2",
-              "opacity-0 transition-opacity duration-150 ease-out group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 group-data-[menu-open]/row:opacity-100 [@media(hover:none)]:opacity-100"
+              "transition-opacity duration-150 ease-out group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 group-data-[menu-open]/row:opacity-100 [@media(hover:none)]:opacity-100",
+              // On a line of their own when narrow, which must not look empty.
+              "@min-[640px]/cards:opacity-0"
             )}
           >
             {artMenu}

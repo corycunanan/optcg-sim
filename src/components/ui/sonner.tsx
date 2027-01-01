@@ -20,7 +20,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           toast:
             "pointer-events-auto shadow-[var(--shadow-md)]! focus-visible:ring-2 focus-visible:ring-border-focus",
           title: "text-sm font-medium",
-          description: "text-sm text-content-secondary",
+          // Sonner colors this line for a light page; ours has to win.
+          description: "text-sm text-content-secondary!",
         },
       }}
       icons={{

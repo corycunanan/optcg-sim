@@ -48,7 +48,7 @@ export interface CardTileProps {
   /** What the game's tooltip shows, from `toTooltipCard`. None: no tooltip. */
   tooltip?: CardData | null;
   /** Where the tooltip opens. Use "left" for the last two columns. */
-  tooltipSide?: "left" | "right";
+  tooltipSide?: "left" | "right" | "top";
   /** Clicking the art. Without it the art only takes focus, for the tooltip. */
   onActivate?: () => void;
   /** Copies in the deck, shown at rest. `copiesStyle` "times" is the deck

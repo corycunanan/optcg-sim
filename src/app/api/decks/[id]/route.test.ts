@@ -5,6 +5,7 @@ const authMock = vi.fn();
 const rateLimitMock = vi.fn(async () => ({ limited: false, remaining: 99 }));
 const deckFindFirstMock = vi.fn();
 const deckUpdateMock = vi.fn();
+const currentDeckMock = vi.fn();
 const deckCardDeleteManyMock = vi.fn();
 const deckCardCreateManyMock = vi.fn();
 const cardFindUniqueMock = vi.fn();
@@ -74,7 +75,7 @@ beforeEach(() => {
     async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({
         $queryRaw: vi.fn(async () => [{ id: "deck-1" }]),
-        deck: { update: deckUpdateMock },
+        deck: { update: deckUpdateMock, findUnique: currentDeckMock },
         deckCard: {
           deleteMany: deckCardDeleteManyMock,
           createMany: deckCardCreateManyMock,
@@ -127,6 +128,25 @@ describe("PATCH /api/decks/[id]", () => {
         name: "New name",
       }),
     });
+  });
+
+  it("refuses to replace a deck that changed since it was opened", async () => {
+    currentDeckMock.mockResolvedValue({
+      updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+    });
+    const update = (baseUpdatedAt: string) =>
+      PATCH(buildRequest({ name: "Mine", cards: [], baseUpdatedAt }), params);
+
+    const stale = await update("2026-01-01T00:00:00.000Z");
+    expect(stale.status).toBe(409);
+    expect(deckCardDeleteManyMock).not.toHaveBeenCalled();
+    expect(deckUpdateMock).not.toHaveBeenCalled();
+
+    const current = await update("2026-01-02T00:00:00.000Z");
+    expect(current.status).toBe(200);
+    expect(deckUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { name: "Mine" } })
+    );
   });
 
   it("temporarily accepts PUT from pre-deploy clients via PATCH delegation", async () => {

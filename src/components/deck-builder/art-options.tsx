@@ -143,7 +143,7 @@ function Option({
           className="rounded-card size-full object-cover"
         />
       ) : (
-        <span className="bg-gb-board-dark border-gb-accent-amber/40 text-gb-accent-amber/70 font-display rounded-card absolute inset-0 flex items-center justify-center border text-base">
+        <span className="bg-gb-board-dark border-gb-accent-amber/40 text-gb-accent-amber/80 font-display rounded-card absolute inset-0 flex items-center justify-center border text-base">
           DON!!
         </span>
       )}

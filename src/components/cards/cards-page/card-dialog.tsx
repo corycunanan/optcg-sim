@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { apiGet } from "@/lib/api-client";
 import { listCardEffects } from "@/lib/cards/card-effect-list";
 import { pickArt, usePickedArt } from "@/lib/cards/picked-art";
@@ -59,6 +60,7 @@ export function CardDialog({
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const returnFocus = useReturnFocus();
   const index = cards.findIndex((card) => card.id === cardId);
   const previous = index > 0 ? cards[index - 1].id : undefined;
   const next = index >= 0 ? cards[index + 1]?.id : undefined;
@@ -109,6 +111,7 @@ export function CardDialog({
             event.preventDefault();
             panelRef.current?.focus();
           }}
+          onCloseAutoFocus={returnFocus}
           // The arrows belong to the dialog but stand outside its panel, so the
           // content is the whole window. A click beside the panel still closes.
           onClick={(event) => {
@@ -330,15 +333,16 @@ function CardDetails({
           open={deckMenuOpen}
           onOpenChange={setDeckMenuOpen}
           side="top"
+          align="end"
         >
           <Button
             type="button"
             variant="gold"
             elevation="flat"
-            className="mt-auto self-start"
+            className="mt-auto self-end"
           >
-            <Plus aria-hidden />
             Add to deck
+            <Plus aria-hidden />
           </Button>
         </DeckMenu>
       </div>

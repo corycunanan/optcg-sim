@@ -117,3 +117,10 @@ export const searchLimiter = createLimiter("search", 60_000, 60);
 
 /** General mutating endpoints (POST/PUT/PATCH/DELETE) — 30 requests per minute. */
 export const apiLimiter = createLimiter("api", 60_000, 30);
+
+/**
+ * One-copy deck changes — 240 requests per minute. Every press of "Add to deck"
+ * is a request, so a whole 50-card deck in a minute has to fit, with changes of
+ * mind and a second deck.
+ */
+export const deckCardLimiter = createLimiter("deck-card", 60_000, 240);

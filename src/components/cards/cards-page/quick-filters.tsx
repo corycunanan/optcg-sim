@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { NumberBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { OptionList, type OptionListItem } from "@/components/ui/option-list";
@@ -128,6 +129,7 @@ function QuickFilterButton({
           className="text-content-disabled hover:bg-card hover:border-border shrink-0 cursor-not-allowed"
         >
           {label}
+          <ChevronDown aria-hidden />
         </Button>
       </Tooltip>
     );
@@ -147,6 +149,7 @@ function QuickFilterButton({
         >
           {label}
           <NumberBadge value={selected.length} label="picked" />
+          <ChevronDown className="text-content-tertiary" aria-hidden />
         </Button>
       </PopoverTrigger>
       <PopoverContent

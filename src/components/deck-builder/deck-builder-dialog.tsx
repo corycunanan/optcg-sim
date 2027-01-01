@@ -15,8 +15,10 @@ import {
   TooltipProvider,
 } from "@/components/ui";
 import { Spinner } from "@/components/ui/spinner";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { CARD_TOOLTIP_DELAY_MS } from "@/components/game/use-card-tooltip";
 import {
+  newDeckAddress,
   readWaitingCard,
   wasOpenedOver,
 } from "@/lib/deck-builder/builder-address";
@@ -35,6 +37,7 @@ import {
 import { ImportDialog } from "./import-dialog";
 import { LeaderPicker } from "./leader-picker";
 import { useDeckBuilder } from "./use-deck-builder";
+import { useReplacePrompt } from "./use-replace-prompt";
 
 const SAVE_NEEDS_LEADER = "Pick a Leader to save";
 
@@ -56,7 +59,10 @@ export function DeckBuilderDialog({
   const [waiting] = useState(() =>
     deckId ? undefined : readWaitingCard(searchParams)
   );
+  const startedFrom = waiting && newDeckAddress(waiting);
   const signIn = useRef(() => {});
+  const returnFocus = useReturnFocus();
+  const { askToReplace, replacePrompt } = useReplacePrompt();
   const {
     state,
     dispatch,
@@ -72,6 +78,7 @@ export function DeckBuilderDialog({
     deckId,
     waiting,
     onSignInNeeded: useCallback(() => signIn.current(), []),
+    onChangedElsewhere: askToReplace,
   });
 
   const { leader, cards } = state;
@@ -84,10 +91,10 @@ export function DeckBuilderDialog({
   const saveDeck = useCallback(async () => {
     const savedId = await save();
     if (savedId === null) return false;
-    if (!isSaved) forgetNewDeckSnapshot();
+    if (!isSaved) forgetNewDeckSnapshot(startedFrom);
     onSaved(savedId);
     return true;
-  }, [save, isSaved, onSaved]);
+  }, [save, isSaved, startedFrom, onSaved]);
 
   const canSave = state.isDirty && leader !== null && !state.isSaving;
   const { requestLeave, discardAndLeave } = useDeckNavigationGuard();
@@ -99,7 +106,8 @@ export function DeckBuilderDialog({
       dispatch,
       deckId: deckId ?? state.id,
       saving: { canSave, save: saveDeck },
-      restoreSnapshot: status === "ready" && !waiting,
+      startedFrom,
+      restoreSnapshot: status === "ready",
     }
   );
 
@@ -177,6 +185,7 @@ export function DeckBuilderDialog({
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
+          onCloseAutoFocus={returnFocus}
           onInteractOutside={(event) => {
             const at = event.detail.originalEvent.target;
             // A message on top of the builder is not a way out of it.
@@ -366,6 +375,7 @@ export function DeckBuilderDialog({
               }}
             />
           )}
+          {replacePrompt}
         </DialogContent>
       </Dialog>
     </TooltipProvider>
@@ -407,9 +417,9 @@ function SaveButton({
 }
 
 /** Once saved, the deck has its own address and must not come back as new. */
-function forgetNewDeckSnapshot() {
+function forgetNewDeckSnapshot(startedFrom?: string) {
   try {
-    window.sessionStorage.removeItem(deckSnapshotStorageKey(null));
+    window.sessionStorage.removeItem(deckSnapshotStorageKey(null, startedFrom));
   } catch {
     // Storage can be unavailable in hardened/private browser contexts.
   }

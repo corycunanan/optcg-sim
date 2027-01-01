@@ -292,7 +292,11 @@ function SaveRevisionHarness() {
       >
         Edit during save
       </button>
-      <button onClick={() => dispatch({ type: "SAVE_SUCCESS", id: "deck-1" })}>
+      <button
+        onClick={() =>
+          dispatch({ type: "SAVE_SUCCESS", id: "deck-1", savedAt: null })
+        }
+      >
         Finish save
       </button>
       <DeckNavigationGuardLink href="/">Leave</DeckNavigationGuardLink>
@@ -333,7 +337,11 @@ function SnapshotHarness({
       <button onClick={() => dispatch({ type: "SAVE_START" })}>
         Start snapshot save
       </button>
-      <button onClick={() => dispatch({ type: "SAVE_SUCCESS", id: "deck-1" })}>
+      <button
+        onClick={() =>
+          dispatch({ type: "SAVE_SUCCESS", id: "deck-1", savedAt: null })
+        }
+      >
         Finish snapshot save
       </button>
       <DeckNavigationGuardLink href="/decks">
