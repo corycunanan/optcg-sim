@@ -13,6 +13,10 @@ export interface ZonePositionRegistry {
   register(zoneKey: string, element: HTMLElement): void;
   unregister(zoneKey: string): void;
   getRect(zoneKey: string): DOMRect | null;
+  /** The element registered for a zone, while it is mounted (the battle
+   *  effects animate the card itself, OPT-1174). Optional so test doubles
+   *  can leave it out. */
+  getElement?(zoneKey: string): HTMLElement | null;
   /** Track which card instance lives in which zone. */
   registerCard(instanceId: string, zoneKey: string): void;
   unregisterCard(instanceId: string): void;
@@ -63,6 +67,12 @@ export function ZonePositionProvider({ children }: { children: ReactNode }) {
       : (previousRectsRef.current.get(zoneKey) ?? null);
   }, []);
 
+  const getElement = useCallback(
+    (zoneKey: string): HTMLElement | null =>
+      elementsRef.current.get(zoneKey) ?? null,
+    []
+  );
+
   const registerCard = useCallback((instanceId: string, zoneKey: string) => {
     cardZonesRef.current.set(instanceId, zoneKey);
     rememberLatest(previousCardZonesRef.current, instanceId, zoneKey);
@@ -84,10 +94,11 @@ export function ZonePositionProvider({ children }: { children: ReactNode }) {
     register,
     unregister,
     getRect,
+    getElement,
     registerCard,
     unregisterCard,
     getCardZone,
-  }), [register, unregister, getRect, registerCard, unregisterCard, getCardZone]);
+  }), [register, unregister, getRect, getElement, registerCard, unregisterCard, getCardZone]);
 
   return (
     <ZonePositionContext.Provider value={registry}>

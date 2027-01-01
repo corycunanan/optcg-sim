@@ -35,6 +35,7 @@ function makeContainer(id: UniqueIdentifier): FakeContainer {
 // and rect data off the maps.
 function makeArgs(opts: {
   pointer: { x: number; y: number } | null;
+  activeType?: string;
   collisionRect: ClientRect;
   droppables: Array<{ id: UniqueIdentifier; rect: ClientRect }>;
 }) {
@@ -44,7 +45,9 @@ function makeArgs(opts: {
     return makeContainer(d.id);
   });
   return {
-    active: { id: "drag" } as never,
+    active: (opts.activeType
+      ? { id: "drag", data: { current: { type: opts.activeType } } }
+      : { id: "drag" }) as never,
     collisionRect: opts.collisionRect,
     droppableRects,
     droppableContainers: containers as never,
@@ -100,5 +103,18 @@ describe("boardCollisionDetection", () => {
     );
 
     expect(result).toHaveLength(0);
+  });
+
+  it("aims a held attacker with the pointer only (OPT-1173)", () => {
+    const overlapOnly = {
+      pointer: { x: 50, y: 50 },
+      collisionRect: makeRect(330, 425, 84, 90),
+      droppables: [{ id: "attack-target-1", rect: makeRect(333, 427, 80, 80) }],
+    };
+    expect(boardCollisionDetection(makeArgs({ ...overlapOnly, activeType: "attacker" }))).toHaveLength(0);
+    expect(boardCollisionDetection(makeArgs({ ...overlapOnly, activeType: "hand-card" }))).toHaveLength(1);
+    expect(
+      boardCollisionDetection(makeArgs({ ...overlapOnly, pointer: null, activeType: "attacker" }))[0]?.id,
+    ).toBe("attack-target-1");
   });
 });

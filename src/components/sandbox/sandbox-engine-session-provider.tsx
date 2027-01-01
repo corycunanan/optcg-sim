@@ -20,7 +20,7 @@
 // `BoardLayoutProps` value from the projection — the same pattern OPT-286
 // established for the scripted provider.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type {
   CardDb,
@@ -51,6 +51,8 @@ import type {
 export interface SandboxEngineSessionInput {
   initialState: PartialGameState;
   cardDb: Map<string, CardData>;
+  /** See `Scenario.opponentAutoplay`. */
+  opponentAutoplay?: { blockWith?: string; delayMs: number };
 }
 
 export interface SandboxEngineSession {
@@ -209,6 +211,39 @@ export function dispatchSandboxAction(
   return withSandboxPromptIdentity(next, previous.promptSequence);
 }
 
+/**
+ * The opponent's reply to the viewer's attack, or null when the opponent
+ * has nothing to answer (OPT-1172 sandbox autoplay).
+ */
+export function opponentBattleReply(
+  state: GameState,
+  myIndex: 0 | 1,
+  blockWith?: string
+): GameAction | null {
+  const turn = state.turn;
+  if (turn.activePlayerIndex !== myIndex || !turn.battle) return null;
+  if (state.pendingPrompt) return null;
+  if (turn.battleSubPhase === "BLOCK_STEP") {
+    const oppIndex: 0 | 1 = myIndex === 0 ? 1 : 0;
+    const blocker = blockWith
+      ? state.players[oppIndex].characters.find(
+          (card) => card?.instanceId === blockWith
+        )
+      : null;
+    if (
+      blocker &&
+      blocker.state === "ACTIVE" &&
+      turn.battle.targetInstanceId !== blocker.instanceId &&
+      !turn.battle.blockerActivated
+    ) {
+      return { type: "DECLARE_BLOCKER", blockerInstanceId: blocker.instanceId };
+    }
+    return { type: "PASS" };
+  }
+  if (turn.battleSubPhase === "COUNTER_STEP") return { type: "PASS" };
+  return null;
+}
+
 export function buildEngineSessionGame(
   state: GameState,
   cardDb: CardDb,
@@ -258,7 +293,7 @@ export function buildEngineSessionGame(
 export function useSandboxEngineSession(
   input: SandboxEngineSessionInput
 ): SandboxEngineSession {
-  const { initialState, cardDb } = input;
+  const { initialState, cardDb, opponentAutoplay } = input;
   const myIndex = initialState.myIndex;
 
   const [engineState, setEngineState] = useState<SandboxEngineState>(() => ({
@@ -280,6 +315,30 @@ export function useSandboxEngineSession(
     },
     [cardDb, myIndex]
   );
+
+  // OPT-1172: the opponent answers the viewer's attack step by step.
+  const opponentReply = opponentAutoplay
+    ? opponentBattleReply(state, myIndex, opponentAutoplay.blockWith)
+    : null;
+  const replyKey = opponentReply
+    ? `${JSON.stringify(opponentReply)}@${state.eventLog.length}`
+    : null;
+  const blockWith = opponentAutoplay?.blockWith;
+  const replyDelayMs = opponentAutoplay?.delayMs ?? 0;
+  useEffect(() => {
+    if (!replyKey) return;
+    const reply = JSON.parse(replyKey.slice(0, replyKey.lastIndexOf("@"))) as GameAction;
+    const oppIndex: 0 | 1 = myIndex === 0 ? 1 : 0;
+    const timer = setTimeout(() => {
+      setEngineState((previous) =>
+        withSandboxPromptIdentity(
+          applySandboxAction(previous.gameState, reply, cardDb, oppIndex),
+          previous.promptSequence
+        )
+      );
+    }, replyDelayMs);
+    return () => clearTimeout(timer);
+  }, [replyKey, replyDelayMs, blockWith, cardDb, myIndex]);
 
   const reset = useCallback(() => {
     setEngineState({

@@ -467,6 +467,33 @@
   --gb-hud-row: oklch(14% 0.02 245 / 0.7); /* stat row backing over the felt */
   --gb-stat-flash: oklch(86% 0.13 85); /* a count that just changed (gold) */
   --gb-stat-low: oklch(74% 0.16 25); /* Life at 1 or 0 */
+  /* Battle Effects (OPT-1172..1176): the approved mock's colors. The arrow,
+     slash and burst are drawn in SVG through the classes below; the ambient
+     canvas and the confetti read their colors from these at mount. */
+  --gb-fx-arrow-aim: #f3c14b; /* chevrons while aiming */
+  --gb-fx-arrow-lock: #ff5a3c; /* chevrons locked on a target */
+  --gb-fx-arrow-edge: #2b1a05; /* chevron outline */
+  --gb-fx-slash-glow-a: rgba(255, 220, 150, 0.55);
+  --gb-fx-slash-glow-b: rgba(255, 140, 110, 0.5);
+  --gb-fx-slash-core: #ffffff;
+  --gb-fx-burst-a: #ffd27a;
+  --gb-fx-burst-b: #ffffff;
+  --gb-fx-burst-c: #ff7a5c;
+  --gb-fx-drag-shadow: 0 18px 36px rgba(0, 0, 0, 0.6); /* attacker held to aim */
+  --gb-fx-leaf-1: #5f9b4c;
+  --gb-fx-leaf-2: #86a83e;
+  --gb-fx-leaf-3: #c9a13a;
+  --gb-fx-leaf-4: #b8692e;
+  --gb-fx-leaf-5: #4d8a5a;
+  --gb-fx-leaf-vein: rgba(0, 0, 0, 0.25);
+  --gb-fx-petal-1: #f3c6d3;
+  --gb-fx-petal-2: #f7dbe3;
+  --gb-fx-petal-3: #efb2c4;
+  --gb-fx-petal-4: #fff1f5;
+  --gb-fx-confetti-1: #f3c14b;
+  --gb-fx-confetti-2: #ffffff;
+  --gb-fx-confetti-3: #e0584a;
+  --gb-fx-confetti-4: #ffe9a8;
   /* OPT-1088: buff and debuff diamonds in the top-left corner. */
   --gb-buff-fill: oklch(34% 0.08 155); /* buff diamond face */
   --gb-buff-edge: oklch(76% 0.17 152); /* buff diamond border */
@@ -702,6 +729,16 @@
   --color-gb-hud-row: var(--gb-hud-row);
   --color-gb-stat-flash: var(--gb-stat-flash);
   --color-gb-stat-low: var(--gb-stat-low);
+  --color-gb-fx-arrow-aim: var(--gb-fx-arrow-aim);
+  --color-gb-fx-arrow-lock: var(--gb-fx-arrow-lock);
+  --color-gb-fx-arrow-edge: var(--gb-fx-arrow-edge);
+  --color-gb-fx-slash-glow-a: var(--gb-fx-slash-glow-a);
+  --color-gb-fx-slash-glow-b: var(--gb-fx-slash-glow-b);
+  --color-gb-fx-slash-core: var(--gb-fx-slash-core);
+  --color-gb-fx-burst-a: var(--gb-fx-burst-a);
+  --color-gb-fx-burst-b: var(--gb-fx-burst-b);
+  --color-gb-fx-burst-c: var(--gb-fx-burst-c);
+  --shadow-gb-fx-drag: var(--gb-fx-drag-shadow);
   --color-gb-buff-fill: var(--gb-buff-fill);
   --color-gb-buff-edge: var(--gb-buff-edge);
   --color-gb-buff-icon: var(--gb-buff-icon);

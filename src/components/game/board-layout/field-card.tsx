@@ -780,7 +780,12 @@ export const OpponentFieldCard = React.memo(function OpponentFieldCard({
   const cardState: "attacking" | "rest" | "active" = isAttacker
     ? "attacking"
     : baseState;
-  const highlightRing = winnerPulse
+  // OPT-1173: the card the held attacker hovers takes the battle ring, and
+  // the chevron arrow snaps to it.
+  const aimHovered = accepts && isOver;
+  const highlightRing = aimHovered
+    ? ("defender" as const)
+    : winnerPulse
     ? ("winner" as const)
     : attackRedirectedPulseNonce !== undefined
       ? ("redirected" as const)

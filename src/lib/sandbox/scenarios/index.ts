@@ -47,6 +47,10 @@ import { giveDonDragScenario } from "./prompts/give-don-drag";
 import { playCharacterRestedScenario } from "./playground/play-character-rested";
 import { playCharacterScenario } from "./playground/play-character";
 import { defendAttackScenario } from "./playground/defend-attack";
+import {
+  attackBlockedPlaygroundScenario,
+  attackPlaygroundScenario,
+} from "./playground/attack-playground";
 import { playCharacterFullAreaScenario } from "./playground/play-character-full-area";
 import { playEventTransformScenario } from "./playground/play-event-transform";
 import { arrangeTopFourScenario } from "./prompts/arrange-top-4";
@@ -89,6 +93,8 @@ export const scenarios: Scenario[] = [
   playCharacterScenario,
   playCharacterRestedScenario,
   defendAttackScenario,
+  attackPlaygroundScenario,
+  attackBlockedPlaygroundScenario,
   playCharacterFullAreaScenario,
   playEventTransformScenario,
   drawOneScenario,

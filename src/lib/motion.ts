@@ -353,6 +353,19 @@ const boardBase = {
       y: [0, -12] as number[],
       transition: { duration: 0.36, ease: "easeOut" as const },
     },
+    /** Battle K.O. (OPT-1174, the Battle Effects mock): after the strike
+     *  the losing Character brightens, blurs and sinks as it fades. `y` is
+     *  in board pixels. Replaces the effect fizzle for battle K.O.s only. */
+    battleKo: {
+      opacity: [1, 0] as number[],
+      scale: [1, 0.9] as number[],
+      y: [0, 8] as number[],
+      filter: [
+        "brightness(1) blur(0px)",
+        "brightness(1.8) blur(3px)",
+      ] as string[],
+      transition: { duration: 0.52, ease: "easeIn" as const },
+    },
     /** Reduced-motion transform exit: retain the state change as a short
      *  cross-fade without scale or spatial drift. */
     fizzleReduced: {
@@ -696,6 +709,7 @@ export const cardReject = board.card.reject;
 export const cardRejectReduced = board.card.rejectReduced;
 export const cardFizzle = board.card.fizzle;
 export const cardFizzleReduced = board.card.fizzleReduced;
+export const cardBattleKO = board.card.battleKo;
 export const cardEntry = board.card.entry;
 export const handCardHover = board.card.handHover;
 export const logLineIn = board.card.logLineIn;

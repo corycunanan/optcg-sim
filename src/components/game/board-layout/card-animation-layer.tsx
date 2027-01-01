@@ -21,6 +21,7 @@ import {
   planFlight,
 } from "@/lib/game/card-motion";
 import {
+  cardBattleKO,
   cardFizzle,
   cardFizzleReduced,
   cardTransitions,
@@ -915,15 +916,32 @@ function FlyingCardNow({
 
   // Transform-class cards dissolve at the source. Destination pile receipt
   // is owned by the pile components after this transition completes.
-  const fizzle = reducedMotion ? cardFizzleReduced : cardFizzle;
-  const animateTarget = {
-    x: fromX,
-    y: reducedMotion ? fromY : cardFizzle.y.map((offset) => fromY + offset),
-    width: fromW,
-    height: fromH,
-    scale: reducedMotion ? 1 : [...cardFizzle.scale],
-    opacity: [...fizzle.opacity],
-  };
+  // A battle K.O. (OPT-1174) brightens, blurs and sinks after the strike;
+  // every other dissolve keeps the effect fizzle.
+  const battleKo = !!transition.battleKo && !reducedMotion;
+  const fizzle = reducedMotion
+    ? cardFizzleReduced
+    : battleKo
+      ? cardBattleKO
+      : cardFizzle;
+  const animateTarget = battleKo
+    ? {
+        x: fromX,
+        y: cardBattleKO.y.map((offset) => fromY + offset * boardScale),
+        width: fromW,
+        height: fromH,
+        scale: [...cardBattleKO.scale],
+        opacity: [...cardBattleKO.opacity],
+        filter: [...cardBattleKO.filter],
+      }
+    : {
+        x: fromX,
+        y: reducedMotion ? fromY : cardFizzle.y.map((offset) => fromY + offset),
+        width: fromW,
+        height: fromH,
+        scale: reducedMotion ? 1 : [...cardFizzle.scale],
+        opacity: [...fizzle.opacity],
+      };
   const transitionConfig = { ...fizzle.transition, delay };
 
   const isFaceDown = !transition.cardId || transition.cardId === "hidden";
@@ -943,6 +961,8 @@ function FlyingCardNow({
       exit={{ opacity: 0 }}
       transition={transitionConfig}
       onAnimationComplete={onComplete}
+      // The strike's shake and flash find a K.O.'d defender's ghost here.
+      data-fx-card={transition.fxInstanceId}
       style={{
         position: "fixed",
         pointerEvents: "none",

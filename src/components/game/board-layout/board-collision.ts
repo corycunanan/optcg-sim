@@ -20,5 +20,16 @@ import {
 export const boardCollisionDetection: CollisionDetection = (args) => {
   const pointerCollisions = pointerWithin(args);
   if (pointerCollisions.length > 0) return pointerCollisions;
+  // A held attacker aims with the pointer (OPT-1173): the chevron arrow
+  // snaps to a target only while the pointer is over it, and the drop
+  // declares only that attack. The keyboard has no pointer and keeps the
+  // rectangle fallback.
+  if (
+    args.pointerCoordinates &&
+    (args.active.data?.current as { type?: unknown } | undefined)?.type ===
+      "attacker"
+  ) {
+    return [];
+  }
   return rectIntersection(args);
 };

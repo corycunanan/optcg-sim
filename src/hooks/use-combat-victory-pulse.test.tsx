@@ -2,6 +2,7 @@ import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameEvent } from "@shared/game-types";
+import { strikeMs } from "@/lib/game/event-timeline";
 import {
   COMBAT_VICTORY_PULSE_DURATION_MS,
   useCombatVictoryPulse,
@@ -66,6 +67,12 @@ describe("useCombatVictoryPulse", () => {
       }),
     ]);
 
+    // The strike beat plays first; the winner pulses as the blow lands (OPT-1174).
+    expect(readActiveIds().size).toBe(0);
+    await act(async () => {
+      vi.advanceTimersByTime(strikeMs());
+      await Promise.resolve();
+    });
     expect(readActiveIds()).toEqual(new Set(["winner-1"]));
 
     act(() => {

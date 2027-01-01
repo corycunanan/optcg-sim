@@ -8,6 +8,7 @@ import {
 } from "@/lib/motion";
 import { flipSeconds } from "@/lib/game/card-motion";
 import { motionTime } from "@/lib/animation-speed";
+import { isStrikeAnchor, KO_AFTER_LUNGE_MS, LUNGE_MS } from "@/lib/game/battle-fx";
 import {
   counterEventInstanceIds,
   eventToSpotlight,
@@ -64,6 +65,16 @@ const fizzleMs = () => Math.round(cardFizzle.transition.duration * 1000);
  *  opponent's length so both players see the same pacing. */
 export function counterRevealMs(): number {
   return flipMs() + flightMs() + counterReveal.holdMs + counterReveal.settleMs;
+}
+/** The strike (OPT-1174): the attacker's lunge along the arrow, with the
+ *  slash and hit burst on the defender inside it. */
+export function strikeMs(): number {
+  return motionTime(LUNGE_MS);
+}
+/** The gap after a strike: the K.O. starts this long after the lunge ends,
+ *  as in the mock, instead of the usual beat gap. */
+export function strikeGapMs(): number {
+  return motionTime(KO_AFTER_LUNGE_MS);
 }
 /** `SPOTLIGHT_DWELL_MS` at the current animation speed. */
 export function spotlightDwellMs(): number {
@@ -229,7 +240,8 @@ export type BeatKind =
   | "transform"
   | "pulse"
   | "shuffle"
-  | "refresh";
+  | "refresh"
+  | "strike";
 
 /** The Refresh Phase ends with REFRESH → DRAW; its wave plays on that beat. */
 export function isRefreshPhaseEnd(event: GameEvent): boolean {
@@ -299,6 +311,8 @@ function leadMsFor(kind: BeatKind): number {
       return deckRiffle.totalMs;
     case "refresh":
       return motionTime(REFRESH_READ_MS);
+    case "strike":
+      return strikeMs();
   }
 }
 
@@ -328,6 +342,10 @@ export interface EventTimeline {
    *  prompt as the look's beat starts, so the modal, the scrim and the deal
    *  play as one beat (OPT-1128). */
   holdMs: number;
+  /** When the battle's strike starts (OPT-1174), in ms from arrival: the
+   *  attack connected in this update (a battle K.O., Combat Victory or the
+   *  attack's first damage). Null when no strike plays. */
+  strikeAtMs: number | null;
 }
 
 const EMPTY_TIMELINE: EventTimeline = {
@@ -335,6 +353,7 @@ const EMPTY_TIMELINE: EventTimeline = {
   durationMs: 0,
   beatCount: 0,
   holdMs: 0,
+  strikeAtMs: null,
 };
 
 export interface BuildEventTimelineOptions {
@@ -360,6 +379,7 @@ export function buildEventTimeline(
       durationMs: 0,
       beatCount: 0,
       holdMs: 0,
+      strikeAtMs: null,
     };
   }
 
@@ -369,7 +389,31 @@ export function buildEventTimeline(
   const leading: number[] = [];
 
   const counterIds = counterEventInstanceIds(events);
+  let struck = false;
   for (const event of events) {
+    // OPT-1174: the strike plays before the first event that shows the
+    // attack connecting, so the K.O. or the Life card waits for the hit.
+    if (!struck && isStrikeAnchor(event)) {
+      struck = true;
+      beats.push({
+        kind: "strike",
+        type: event.type,
+        playerIndex: event.playerIndex,
+        leadMs: strikeMs(),
+        members: [],
+        nextTravelOffsetMs: 0,
+      });
+    }
+    // The attacker's winner glow lands with the lunge's return instead of
+    // holding the K.O. back by a beat of its own.
+    const strikeBeat = beats.at(-1);
+    if (strikeBeat?.kind === "strike" && event.type === "COMBAT_VICTORY") {
+      strikeBeat.members.push({
+        timestamp: event.timestamp,
+        innerOffsetMs: strikeBeat.leadMs,
+      });
+      continue;
+    }
     const kind = isCounterEventActivation(event, counterIds)
       ? null
       : classifyEventBeat(event);
@@ -442,7 +486,9 @@ export function buildEventTimeline(
   let start = 0;
   let durationMs = 0;
   let lookStartMs: number | null = null;
+  let strikeAtMs: number | null = null;
   for (const beat of beats) {
+    if (beat.kind === "strike") strikeAtMs = start;
     for (const member of beat.members) {
       offsets.set(member.timestamp, start + member.innerOffsetMs);
     }
@@ -450,7 +496,8 @@ export function buildEventTimeline(
       lookStartMs = start;
     }
     durationMs = start + beat.leadMs;
-    start = durationMs + gapMs;
+    start =
+      durationMs + (beat.kind === "strike" ? Math.min(gapMs, strikeGapMs()) : gapMs);
   }
 
   return {
@@ -458,6 +505,7 @@ export function buildEventTimeline(
     durationMs,
     beatCount: beats.length,
     holdMs: lookStartMs ?? (beats.length < 2 ? 0 : durationMs),
+    strikeAtMs,
   };
 }
 
