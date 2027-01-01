@@ -200,33 +200,20 @@ export const SaveDeckResponseSchema = z.object({
   data: z.object({ id: z.string() }),
 });
 
-/** Partial card shape returned by the import endpoint (fewer fields than CARD_SELECT). */
-const ImportCardSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  type: z.string(),
-  color: z.array(z.string()),
-  cost: z.number().nullable(),
-  power: z.number().nullable(),
-  imageUrl: z.string(),
-  traits: z.array(z.string()),
-  effectSchema: z.unknown().nullable().optional(),
-});
-
 /** POST /api/decks/import response envelope. */
 export const DeckImportResponseSchema = z.object({
   data: z.object({
     leader: z
       .object({
         cardId: z.string(),
-        card: ImportCardSchema,
+        card: CardResponseSchema,
       })
       .nullable(),
     cards: z.array(
       z.object({
         cardId: z.string(),
         quantity: z.number(),
-        card: ImportCardSchema,
+        card: CardResponseSchema,
       })
     ),
     errors: z.array(

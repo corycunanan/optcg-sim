@@ -16,8 +16,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       toastOptions={{
         classNames: {
+          // Clickable while a dialog blocks the page under it.
           toast:
-            "shadow-[var(--shadow-md)]! focus-visible:ring-2 focus-visible:ring-border-focus",
+            "pointer-events-auto shadow-[var(--shadow-md)]! focus-visible:ring-2 focus-visible:ring-border-focus",
           title: "text-sm font-medium",
           description: "text-sm text-content-secondary",
         },

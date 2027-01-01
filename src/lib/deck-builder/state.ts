@@ -2,6 +2,7 @@
  * Deck Builder State Types
  */
 
+import { createLeaderFit, getAllowedCopies } from "@/lib/deck-builder/leader-fit";
 import { getDeckCardCopyLimit } from "@/lib/deck-builder/validation";
 
 export interface TestDeckOrder {
@@ -54,6 +55,7 @@ export interface DeckBuilderState {
   name: string;
   format: string;
   leader: DeckLeaderEntry | null;
+  leaderArtUrl: string | null; // null = the Leader's original art
   cards: Map<string, DeckCardEntry>;
   sleeveUrl: string | null;
   donArtUrl: string | null;
@@ -70,8 +72,12 @@ export type DeckBuilderAction =
   | { type: "SET_NAME"; name: string }
   | { type: "SET_FORMAT"; format: string }
   | { type: "SET_LEADER"; leader: DeckLeaderEntry }
+  /** Sets the Leader and takes out the cards it can't use. */
+  | { type: "PICK_LEADER"; leader: DeckLeaderEntry; artUrl: string | null }
+  | { type: "SET_LEADER_ART"; artUrl: string | null }
   | { type: "REMOVE_LEADER" }
-  | { type: "ADD_CARD"; card: DeckCardEntry["card"] }
+  /** `artUrl` is used only when the card is new to the deck. */
+  | { type: "ADD_CARD"; card: DeckCardEntry["card"]; artUrl?: string | null }
   | { type: "REMOVE_CARD"; cardId: string }
   | { type: "SET_QUANTITY"; cardId: string; quantity: number }
   | { type: "INCREMENT_CARD"; cardId: string }
@@ -87,6 +93,12 @@ export type DeckBuilderAction =
     }
   | {
       type: "IMPORT_CARDS";
+      leader: DeckLeaderEntry | null;
+      cards: DeckCardEntry[];
+    }
+  /** Replaces the main deck, where IMPORT_CARDS adds to it. */
+  | {
+      type: "REPLACE_CARDS";
       leader: DeckLeaderEntry | null;
       cards: DeckCardEntry[];
     }
@@ -106,6 +118,7 @@ export function createInitialState(): DeckBuilderState {
     name: "Untitled Deck",
     format: "Standard",
     leader: null,
+    leaderArtUrl: null,
     cards: new Map(),
     sleeveUrl: null,
     donArtUrl: null,
@@ -131,6 +144,22 @@ function clearTestOrder(
   state: DeckBuilderState
 ): { testOrder: null } | Record<string, never> {
   return state.testOrder !== null ? { testOrder: null } : {};
+}
+
+function keepUsableCards(
+  leader: DeckLeaderEntry,
+  cards: Map<string, DeckCardEntry>
+): Map<string, DeckCardEntry> {
+  const fits = createLeaderFit(leader);
+  return new Map([...cards].filter(([, entry]) => fits(entry.card)));
+}
+
+/** A new Leader starts on its original art. */
+function artForLeader(
+  state: DeckBuilderState,
+  leader: DeckLeaderEntry
+): string | null {
+  return leader.id === state.leader?.id ? state.leaderArtUrl : null;
 }
 
 /** Write `entry` with its quantity clamped to the card's copy limit. */
@@ -160,14 +189,35 @@ export function deckBuilderReducer(
       return {
         ...state,
         leader: action.leader,
+        leaderArtUrl: artForLeader(state, action.leader),
         ...clearTestOrder(state),
         ...markDirty(state),
       };
+
+    case "PICK_LEADER": {
+      const { leader, artUrl } = action;
+      if (leader.id === state.leader?.id) {
+        return deckBuilderReducer(state, { type: "SET_LEADER_ART", artUrl });
+      }
+      return {
+        ...state,
+        leader,
+        leaderArtUrl: artUrl,
+        cards: keepUsableCards(leader, state.cards),
+        ...clearTestOrder(state),
+        ...markDirty(state),
+      };
+    }
+
+    case "SET_LEADER_ART":
+      if (action.artUrl === state.leaderArtUrl) return state;
+      return { ...state, leaderArtUrl: action.artUrl, ...markDirty(state) };
 
     case "REMOVE_LEADER":
       return {
         ...state,
         leader: null,
+        leaderArtUrl: null,
         ...clearTestOrder(state),
         ...markDirty(state),
       };
@@ -181,7 +231,7 @@ export function deckBuilderReducer(
         newCards.set(action.card.id, {
           cardId: action.card.id,
           quantity: 1,
-          selectedArtUrl: null,
+          selectedArtUrl: action.artUrl ?? null,
           card: action.card,
         });
       }
@@ -273,6 +323,7 @@ export function deckBuilderReducer(
       return {
         ...state,
         leader: null,
+        leaderArtUrl: null,
         cards: new Map(),
         sleeveUrl: state.sleeveUrl,
         donArtUrl: state.donArtUrl,
@@ -316,7 +367,31 @@ export function deckBuilderReducer(
       return {
         ...state,
         leader: action.leader ?? state.leader,
+        leaderArtUrl: action.leader
+          ? artForLeader(state, action.leader)
+          : state.leaderArtUrl,
         cards: newCards,
+        ...clearTestOrder(state),
+        ...markDirty(state),
+      };
+    }
+
+    case "REPLACE_CARDS": {
+      const leader = action.leader ?? state.leader;
+      const cards = new Map<string, DeckCardEntry>();
+      for (const entry of action.cards) {
+        const listed = cards.get(entry.cardId)?.quantity ?? 0;
+        const quantity = listed + entry.quantity;
+        cards.set(entry.cardId, {
+          ...entry,
+          quantity: Math.min(quantity, getAllowedCopies(entry.card)),
+        });
+      }
+      return {
+        ...state,
+        leader,
+        leaderArtUrl: leader ? artForLeader(state, leader) : null,
+        cards: leader ? keepUsableCards(leader, cards) : cards,
         ...clearTestOrder(state),
         ...markDirty(state),
       };
@@ -351,7 +426,8 @@ export function deckBuilderReducer(
       return {
         ...action.state,
         cards: new Map(action.state.cards),
-        // Snapshots saved before DON!! backs existed have no field.
+        // Snapshots saved before these fields existed have none.
+        leaderArtUrl: action.state.leaderArtUrl ?? null,
         donBackUrl: action.state.donBackUrl ?? null,
         isDirty: true,
         isSaving: false,
