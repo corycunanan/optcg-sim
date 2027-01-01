@@ -2,7 +2,7 @@
  * Next.js 16 proxy — route protection.
  * Protects /admin and /onboarding — redirects unauthenticated users to /login.
  * Also redirects authenticated users without a username to /onboarding.
- * Rate-limits public card browsing at /cards and /sets before rendering begins.
+ * Rate-limits public card browsing at /cards before rendering begins.
  *
  * Runs on the Node.js runtime (the only runtime supported by proxy)
  * because @/auth imports PrismaAdapter/bcryptjs, which are not Edge-compatible.
@@ -16,11 +16,11 @@ import {
 import type { NextAuthRequest } from "next-auth";
 import { NextResponse } from "next/server";
 
-const PUBLIC_CARD_BROWSE_PATHS = new Set(["/cards", "/sets"]);
+const PUBLIC_CARD_BROWSE_PATH = "/cards";
 const PUBLIC_CARD_BROWSE_RETRY_AFTER_SECONDS = 60;
 
 export async function handleProxyRequest(req: NextAuthRequest) {
-  if (PUBLIC_CARD_BROWSE_PATHS.has(req.nextUrl.pathname)) {
+  if (req.nextUrl.pathname === PUBLIC_CARD_BROWSE_PATH) {
     const { limited } = await consumePublicCardBrowseRateLimit(req.headers);
     if (limited) {
       return new Response("Too many requests. Please try again soon.", {
@@ -70,5 +70,5 @@ export default function proxy(
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/onboarding", "/cards", "/sets"],
+  matcher: ["/admin/:path*", "/onboarding", "/cards"],
 };

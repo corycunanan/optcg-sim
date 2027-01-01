@@ -24,7 +24,7 @@ import {
   CHIP_TOGGLE_CLASS,
   CHIP_TOGGLE_UNSELECTED_CLASS,
   ColorChipToggle,
-} from "./color-chip";
+} from "@/components/cards/color-chip";
 import { SetFilter } from "./set-filter";
 
 export const CARD_FILTERS_DIALOG_ID = "card-filters";

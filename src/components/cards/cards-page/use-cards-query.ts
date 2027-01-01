@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   changeCardsQuery,
   parseCardsQuery,
@@ -23,8 +23,16 @@ export type ChangeCardsQuery = (
  * doesn't render the page on the server again.
  */
 export function useCardsQuery(latestSet: string) {
-  const searchParams = useSearchParams();
-  const query = useMemo(() => parseCardsQuery(searchParams), [searchParams]);
+  // The deck builder opens over this page at its own address. The page behind
+  // it stays as it was.
+  const onPage = usePathname() === "/cards";
+  const address = useSearchParams().toString();
+  const [search, setSearch] = useState(address);
+  if (onPage && search !== address) setSearch(address);
+  const query = useMemo(
+    () => parseCardsQuery(new URLSearchParams(search)),
+    [search]
+  );
 
   const newViewRef = useRef(false);
 
@@ -49,5 +57,5 @@ export function useCardsQuery(latestSet: string) {
     [latestSet]
   );
 
-  return { query, changeQuery, newViewRef };
+  return { query, onPage, changeQuery, newViewRef };
 }

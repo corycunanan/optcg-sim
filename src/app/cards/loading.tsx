@@ -11,7 +11,7 @@ export default function CardsLoading() {
       aria-label="Loading cards"
       className="@container/cards flex min-h-0 flex-1"
     >
-      <div className="border-border hidden w-74 shrink-0 border-r @min-[1200px]/cards:block" />
+      <div className="border-border hidden w-74 shrink-0 border-r @min-[1100px]/cards:block" />
       <div className="min-w-0 flex-1 overflow-hidden">
         <div className="border-border flex flex-col gap-4 border-b p-4 @min-[640px]/cards:p-8">
           <p className="font-display text-3xl">Cards</p>

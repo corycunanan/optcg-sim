@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CardBrowser } from "@/components/cards/card-browser";
+import { CardBrowser } from "@/components/admin/card-browser/card-browser";
 import { Button } from "@/components/ui/button";
 import type { CardBrowserData } from "@/lib/cards/browser";
 

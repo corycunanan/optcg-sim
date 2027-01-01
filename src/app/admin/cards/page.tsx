@@ -1,5 +1,5 @@
-import { AdminCardBrowser } from "@/components/admin/admin-card-browser";
-import { CardBrowserShell } from "@/components/cards/card-browser-shell";
+import { AdminCardBrowser } from "@/components/admin/card-browser/admin-card-browser";
+import { CardBrowserShell } from "@/components/admin/card-browser/card-browser-shell";
 import {
   getCardBrowserData,
   type CardBrowserSearchParams,

@@ -180,7 +180,7 @@
 
 ## Card effect list
 
-**Purpose.** The Cards sidebar shows 21 plain-language effects instead of the detailed tags. `CARD_EFFECTS` in `src/lib/cards/card-effects.ts` owns the mapping. `GET /api/cards?effects=draw,ko` returns cards matching **any** picked effect, even when the tags behind them sit in different groups; `effectTags` keeps its OR-within, AND-across behavior. `GET /api/cards/facets` returns each effect with its fixed card total.
+**Purpose.** The Cards sidebar shows 21 plain-language effects instead of the detailed tags. `CARD_EFFECTS` in `src/lib/cards/card-effect-list.ts` owns the mapping. `GET /api/cards?effects=draw,ko` returns cards matching **any** picked effect, even when the tags behind them sit in different groups; `effectTags` keeps its OR-within, AND-across behavior. `GET /api/cards/facets` returns each effect with its fixed card total.
 
 **On Play.** `trigger:on_play`.
 

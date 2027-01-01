@@ -54,22 +54,19 @@ describe("missing Auth.js secret", () => {
 });
 
 describe("public card browse proxy rate limiting", () => {
-  it("matches both public browse routes", () => {
-    expect(config.matcher).toEqual(expect.arrayContaining(["/cards", "/sets"]));
+  it("matches the public browse route", () => {
+    expect(config.matcher).toContain("/cards");
   });
 
-  it.each(["/cards", "/sets"])(
-    "returns 429 with retry guidance for a limited %s request",
-    async (path) => {
-      mocks.rateLimit.mockResolvedValue({ limited: true, remaining: 0 });
+  it("returns 429 with retry guidance for a limited request", async () => {
+    mocks.rateLimit.mockResolvedValue({ limited: true, remaining: 0 });
 
-      const response = await handleProxyRequest(createRequest(path));
+    const response = await handleProxyRequest(createRequest("/cards"));
 
-      expect(response?.status).toBe(429);
-      expect(response?.headers.get("Retry-After")).toBe("60");
-      expect(mocks.rateLimit).toHaveBeenCalledOnce();
-    }
-  );
+    expect(response?.status).toBe(429);
+    expect(response?.headers.get("Retry-After")).toBe("60");
+    expect(mocks.rateLimit).toHaveBeenCalledOnce();
+  });
 
   it("marks an allowed request so the page check does not charge again", async () => {
     const response = await handleProxyRequest(createRequest("/cards"));

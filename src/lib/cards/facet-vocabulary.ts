@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
-import { CARD_EFFECTS, cardEffectSql } from "@/lib/cards/card-effects";
+import { CARD_EFFECTS } from "@/lib/cards/card-effect-list";
+import { cardEffectSql } from "@/lib/cards/card-effects";
 import { EFFECT_FACET_GROUPS } from "@shared/effect-facets";
 
 type FacetRow = { value: string };

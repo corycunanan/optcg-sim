@@ -26,8 +26,8 @@ export function Navbar() {
     pathname === route || pathname.startsWith(`${route}/`);
 
   // Three plain links, no menus (OPT-680). The destinations the dropdowns used
-  // to list are reached from the pages themselves — /decks/new from the deck
-  // list, /sets from the card browser — but they still light the section they
+  // to list are reached from the pages themselves, like /decks/new from the
+  // deck list, but they still light the section they
   // belong to. The home page has no tab (OPT-1143): the logo is its link.
   const navLinks = [
     {
@@ -41,7 +41,6 @@ export function Navbar() {
       label: "Cards",
       isActive:
         isRouteWithin("/cards") ||
-        isRouteWithin("/sets") ||
         isRouteWithin("/admin/cards") ||
         isRouteWithin("/admin/sets"),
     },

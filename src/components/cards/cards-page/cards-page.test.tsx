@@ -13,13 +13,18 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api-client";
+import { newDeckAddress } from "@/lib/deck-builder/builder-address";
 import type { CardSearchResult } from "@/lib/validators/cards";
 
 const apiGetMock = vi.hoisted(() => vi.fn());
+const apiPostMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api-client", async (original) => ({
   ...(await original<typeof import("@/lib/api-client")>()),
   apiGet: apiGetMock,
+  apiPost: apiPostMock,
 }));
+
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 
 /** Next follows the browser's history, and so does this stand-in. */
 vi.mock("next/navigation", () => {
@@ -39,26 +44,17 @@ vi.mock("next/navigation", () => {
     return () => listeners.delete(listener);
   };
   return {
+    useRouter: () => router,
+    usePathname: () =>
+      useSyncExternalStore(subscribe, () => window.location.pathname),
     useSearchParams: () =>
       new URLSearchParams(
         useSyncExternalStore(subscribe, () => window.location.search)
       ),
   };
 });
-vi.mock("@/components/cards/card-detail-modal", () => ({
-  CardDetailModal: ({
-    cardId,
-    onClose,
-  }: {
-    cardId: string;
-    onClose: () => void;
-  }) => (
-    <div role="dialog">
-      {cardId}
-      <button onClick={onClose}>Close</button>
-    </div>
-  ),
-}));
+const session = vi.hoisted(() => ({ status: "unauthenticated" }));
+vi.mock("next-auth/react", () => ({ useSession: () => session }));
 
 const { CardsPage } = await import("./cards-page");
 
@@ -78,6 +74,7 @@ const card = (id: string): CardSearchResult => ({
   effectTags: [],
   effectTraits: [],
   imageUrl: `/${id}.png`,
+  banStatus: "LEGAL",
   artVariants: [],
 });
 const FACETS = {
@@ -93,9 +90,14 @@ const FACETS = {
 /** Each test searches its own word, as results outlive a test. */
 let answers: Record<string, { ids: string[]; total?: number } | Error>;
 let markers: (() => void)[];
+let decks: object[];
+let heldIn: Record<string, object[]>;
 
 beforeEach(() => {
   answers = {};
+  decks = [];
+  heldIn = {};
+  session.status = "unauthenticated";
   markers = [];
   vi.stubGlobal(
     "IntersectionObserver",
@@ -109,6 +111,15 @@ beforeEach(() => {
   );
   apiGetMock.mockImplementation(async (url: string) => {
     if (url === "/api/cards/facets") return FACETS;
+    if (url.endsWith("/decks")) return { data: decks };
+    if (url.startsWith("/api/decks/holdings")) {
+      return {
+        data: Object.entries(heldIn).map(([cardId, decks]) => ({
+          cardId,
+          decks,
+        })),
+      };
+    }
     const params = new URLSearchParams(url.split("?")[1]);
     const page = params.get("page");
     params.delete("limit");
@@ -126,6 +137,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   apiGetMock.mockReset();
+  apiPostMock.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -356,5 +368,112 @@ describe("CardsPage", () => {
     await user.click(screen.getByRole("menuitemradio", { name: "Original" }));
     expect(art()).toBe("/K-1.png");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows the open card, and finds others with its effect", async () => {
+    const user = userEvent.setup();
+    const banned = {
+      ...card("L-1"),
+      banStatus: "BANNED" as const,
+      effectText: "[On Play] Draw 1 card.",
+      effectTags: ["trigger:on_play", "hand:draw"],
+    };
+    window.history.replaceState(null, "", "/cards?set=all&q=effect&card=L-1");
+    render(
+      <CardsPage
+        latestSet="OP-18"
+        sets={SETS}
+        initial={{ "set=all&q=effect": { cards: [banned], total: 1 } }}
+      />
+    );
+    const dialog = screen.getByRole("dialog", { name: "Name L-1" });
+    expect(within(dialog).getByText("Banned")).toBeTruthy();
+    answers["set=all&effects=draw"] = { ids: ["L-2"] };
+    await user.click(within(dialog).getByRole("button", { name: "Draw" }));
+    await waitFor(() => expect(shown()).toEqual(["L-2"]));
+    expect(window.location.search).toBe("?set=all&effects=draw");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks a signed-out visitor to sign in, and brings them back", async () => {
+    const user = userEvent.setup();
+    open("set=all&q=signin&color=Red", ["M-1"]);
+    await user.click(screen.getByRole("button", { name: /^Add Name M-1/ }));
+    expect(
+      screen.getByRole("link", { name: "Sign in" }).getAttribute("href")
+    ).toBe(
+      `/login?callbackUrl=${encodeURIComponent("/cards?set=all&q=signin&color=Red")}`
+    );
+  });
+
+  it("names the decks that hold a card, and adds a copy", async () => {
+    const user = userEvent.setup();
+    session.status = "authenticated";
+    heldIn = { "N-1": [{ id: "d1", name: "Red Zoro", copies: 1 }] };
+    decks = [
+      {
+        id: "d1",
+        name: "Red Zoro",
+        leader: { id: "L", name: "L", imageUrl: "/l.png" },
+        colors: ["Red"],
+        totalCards: 49,
+        copies: 1,
+        maxCopies: 4,
+        canAdd: true,
+        blockedMessage: null,
+        updatedAt: "",
+      },
+    ];
+    apiPostMock.mockResolvedValue({ data: { copies: 2 } });
+    open("set=all&q=held", ["N-1", "N-2"]);
+    await user.click(await screen.findByRole("button", { name: /^Red Zoro/ }));
+    const deck = await screen.findByRole("group", {
+      name: "Red Zoro, 1 copy",
+    });
+    const plus = within(deck).getByRole("button", { name: "Add one copy" });
+    await user.click(plus);
+    expect(deck.getAttribute("aria-label")).toBe("Red Zoro, 2 copies");
+    // 50 cards: no room for another, but the focus stays.
+    expect(plus.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(plus);
+    await user.click(plus);
+    expect(apiPostMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the builder over the page, which stays as it is", async () => {
+    const user = userEvent.setup();
+    session.status = "authenticated";
+    open("set=all&q=builder", ["O-1"]);
+    await user.click(screen.getByRole("button", { name: /^Add Name O-1/ }));
+    await user.keyboard("Rush");
+    await user.click(
+      await screen.findByRole("button", { name: "Create “Rush”" })
+    );
+    const { pathname, search } = window.location;
+    expect(pathname + search).toBe(
+      newDeckAddress({ cardId: "O-1", deckName: "Rush" })
+    );
+    expect(shown()).toEqual(["O-1"]);
+  });
+
+  it("starts a Leader's own deck at once", async () => {
+    const user = userEvent.setup();
+    session.status = "authenticated";
+    const leader = { ...card("P-1"), type: "Leader" as const };
+    window.history.replaceState(null, "", "/cards?set=all&q=leader");
+    render(
+      <CardsPage
+        latestSet="OP-18"
+        sets={SETS}
+        initial={{ "set=all&q=leader": { cards: [leader], total: 1 } }}
+      />
+    );
+    apiPostMock.mockResolvedValue({ data: { id: "new" } });
+    await user.click(screen.getByRole("button", { name: /^Add Name P-1/ }));
+    await user.keyboard("{Enter}");
+    expect(apiPostMock.mock.calls[0].slice(0, 2)).toEqual([
+      "/api/decks",
+      { name: "Untitled Deck", leaderId: "P-1", leaderArtUrl: null },
+    ]);
   });
 });

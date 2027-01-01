@@ -245,7 +245,6 @@ describe("Navbar", () => {
     ["/lobbies", "Play"],
     ["/game", "Play"],
     ["/cards", "Cards"],
-    ["/sets", "Cards"],
     ["/decks", "Decks"],
     ["/decks/new", "Decks"],
   ])(

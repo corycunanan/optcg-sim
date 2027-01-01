@@ -72,7 +72,7 @@ flowchart TD
   therefore type/data sharing plus sandbox execution, not the live game's
   authoritative mutation path.
 - Server pages under `src/app/` and the server component
-  `src/components/cards/set-browser.tsx` import the Prisma singleton directly;
+  `src/components/admin/card-browser/set-browser.tsx` import the Prisma singleton directly;
   API handlers and library modules do so as well.
 - `pipeline/transform.ts` imports shared card parsing. Pipeline database stages
   use Prisma independently of the Next.js application;

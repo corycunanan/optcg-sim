@@ -1,1 +1,1 @@
-export { CardBrowserLoading as default } from "@/components/cards/card-browser-loading";
+export { CardBrowserLoading as default } from "@/components/admin/card-browser/card-browser-loading";

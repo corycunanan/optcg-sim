@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,10 @@ function CardGridItem({
   onCardClick: (cardId: string) => void;
 }) {
   const [loaded, setLoaded] = useState(false);
+  // An image that finished before React attached `onLoad` never reports it.
+  const showIfReady = useCallback((image: HTMLImageElement | null) => {
+    if (image?.complete && image.naturalWidth > 0) setLoaded(true);
+  }, []);
 
   return (
     // Tailwind v4 uses standalone `scale`, so the register names it alongside
@@ -33,6 +37,7 @@ function CardGridItem({
         {!loaded && <Skeleton className="absolute inset-0 rounded-none" />}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
+          ref={showIfReady}
           src={card.imageUrl}
           alt={card.name}
           className={cn(
@@ -78,18 +83,6 @@ export function CardGrid({ cards, onCardClick }: CardGridProps) {
     <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
       {cards.map((card) => (
         <CardGridItem key={card.id} card={card} onCardClick={onCardClick} />
-      ))}
-    </div>
-  );
-}
-
-export function CardGridSkeleton({ count = 20 }: { count?: number }) {
-  return (
-    <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="bg-surface-1 aspect-card rounded-card overflow-hidden">
-          <Skeleton className="aspect-card w-full rounded-none" />
-        </div>
       ))}
     </div>
   );

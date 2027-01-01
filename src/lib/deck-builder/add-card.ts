@@ -43,6 +43,26 @@ export interface DeckRow {
   card: { name: string };
 }
 
+/** Copies the rows already spend of `card`'s limit. Alternate-art rows share a
+ *  card number, and the limit counts them all. */
+function countCopies(rows: readonly DeckRow[], cardId: string): number {
+  const number = stripVariantSuffix(cardId);
+  return rows
+    .filter((row) => stripVariantSuffix(row.cardId) === number)
+    .reduce((sum, row) => sum + row.quantity, 0);
+}
+
+/** How many copies of `card` itself the deck may hold, space aside. */
+export function maxCopiesInDeck(
+  rows: readonly DeckRow[],
+  card: DeckCard["card"]
+): number {
+  const limit =
+    card.banStatus === "RESTRICTED" ? 1 : getDeckCardCopyLimit(card);
+  const others = rows.filter((row) => row.cardId !== card.id);
+  return Math.max(0, limit - countCopies(others, card.id));
+}
+
 /**
  * Whether one more copy of `card` fits the deck, and if not, why.
  *
@@ -64,11 +84,7 @@ export function checkCardAddition(
     return refuse("LEADER_CARD", "Leader cards can't go in the main deck.");
   }
 
-  // Alternate-art rows share a card number, and the copy limit counts them all.
-  const number = stripVariantSuffix(card.id);
-  const copies = rows
-    .filter((row) => stripVariantSuffix(row.cardId) === number)
-    .reduce((sum, row) => sum + row.quantity, 0);
+  const copies = countCopies(rows, card.id);
   const added: DeckCard = { cardId: card.id, quantity: copies + 1, card };
 
   const failed = new Set(

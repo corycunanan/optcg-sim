@@ -293,6 +293,7 @@ describeWithDatabase("deck data PostgreSQL integration", () => {
       ["Holds two", 2, 2, true],
       ["Has room", 0, 1, true],
     ]);
+    expect(data.map((deck) => deck.maxCopies)).toEqual([4, 4, 4, 4]);
     expect(data[1].blockedMessage).toBe(
       "This deck already has 4 copies of DD-RED-1."
     );

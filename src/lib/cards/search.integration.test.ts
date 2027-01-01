@@ -4,7 +4,7 @@ import {
   createTestPrisma,
   describeWithDatabase,
 } from "@/test/database/harness";
-import { CARD_EFFECTS } from "./card-effects";
+import { CARD_EFFECTS } from "./card-effect-list";
 import { getFacetVocabulary } from "./facet-vocabulary";
 import {
   buildCardFilterClause,

@@ -9,10 +9,6 @@ function CardsPageMock() {
   return null;
 }
 
-function SetBrowserMock() {
-  return null;
-}
-
 vi.mock("next/headers", () => ({ headers: headersMock }));
 vi.mock("@/lib/cards/public-rate-limit", () => ({
   checkPublicCardBrowseRateLimit: rateLimitMock,
@@ -23,12 +19,8 @@ vi.mock("@/lib/cards/cards-page-data", () => ({
 vi.mock("@/components/cards/cards-page/cards-page", () => ({
   CardsPage: CardsPageMock,
 }));
-vi.mock("@/components/cards/set-browser", () => ({
-  SetBrowser: SetBrowserMock,
-}));
 
 const { default: CardsRoute } = await import("./page");
-const { default: SetsPage } = await import("../sets/page");
 
 beforeEach(() => {
   headersMock.mockReset();
@@ -63,13 +55,15 @@ describe("public card browse rate limiting", () => {
     expect(pageDataMock).toHaveBeenCalledWith(searchParams);
     expect(result.type).toBe(CardsPageMock);
   });
+});
 
-  it("covers the public sets query with the same graceful state", async () => {
-    rateLimitMock.mockResolvedValue({ limited: true, remaining: 0 });
+describe("old set links", () => {
+  it("sends the sets page and single-set links to Cards", async () => {
+    const { default: config } = await import("../../../next.config");
 
-    const result = await SetsPage();
-
-    expect(result.type).toBe(CardBrowseRateLimitFallback);
-    expect(result.type).not.toBe(SetBrowserMock);
+    expect(await config.redirects?.()).toEqual([
+      { source: "/sets", destination: "/cards", permanent: true },
+      { source: "/sets/:set", destination: "/cards?set=:set", permanent: true },
+    ]);
   });
 });

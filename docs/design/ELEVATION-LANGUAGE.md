@@ -67,13 +67,13 @@ called out rather than folded into a blanket rule:
 
 | Surface                                              | Site                                              | Hover                                                    |
 | ---------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
-| `/cards` grid tiles                                  | `src/components/cards/card-grid.tsx`              | `hover:shadow-md` + `motion-safe:hover:scale-[1.03]` (CSS, 200ms ease-out) |
-| `/sets` tiles¹                                       | `src/components/cards/set-browser.tsx`            | `hover:shadow-md` + `motion-safe:hover:lift` (§The standardized lift) |
+| `/admin/cards` grid tiles                            | `src/components/admin/card-browser/card-grid.tsx`              | `hover:shadow-md` + `motion-safe:hover:scale-[1.03]` (CSS, 200ms ease-out) |
+| `/admin/sets` tiles¹                                 | `src/components/admin/card-browser/set-browser.tsx`            | `hover:shadow-md` + `motion-safe:hover:lift` (§The standardized lift) |
 | Card-detail art-variant thumbnails²                  | `src/components/cards/card-image-gallery.tsx`     | `hover:shadow-md`, alongside the existing selected-state opacity cross-fade |
 | Lobby deck-preview fan stacks                        | `src/components/lobbies/deck-card-grid.tsx`       | `hover:shadow-md` + `hover:-translate-y-2`, per card       |
 | Lobby seat leader art                                | `src/components/lobbies/lobby-seat-card.tsx`      | `hover:shadow-md` + `hover:-translate-y-1`                |
 
-¹ `/sets` tiles are a text/stat row — set label, set name, card-count badge — with no
+¹ `/admin/sets` tiles are a text/stat row — set label, set name, card-count badge — with no
 printed card art at all. It's an arguable member of the register: it takes the same
 `shadow-sm`/`hover:shadow-md` step as its list-page neighbors for consistency, not because
 it leads with art.
@@ -102,7 +102,7 @@ and it is not the same answer for every row:
 - **`/decks` art-bearing rows** cast from `ChamferFrame`, so their silhouette is the chamfer
   polygon (§Casting from a clipped surface). Only the leader thumbnail *inside* the row takes
   `rounded-card`, and it casts nothing.
-- **`/sets` tiles** have no card art at all — see footnote 1 — so nothing about them changes.
+- **`/admin/sets` tiles** have no card art at all — see footnote 1 — so nothing about them changes.
 
 Two rules the table encodes:
 
@@ -268,7 +268,7 @@ Three reasons it is a token and not a distance:
   compares shadows, so a rise that varies by site reads as a different material each time.
   Nothing forces a tier step to rise — the `/decks` row steps color and cast without moving
   — but a step that does rise now rises the same amount everywhere. Before OPT-713 the
-  `/sets` tile had picked 1px on its own.
+  `/admin/sets` tile had picked 1px on its own.
 - **2px is the resting cast.** The surface climbs by exactly the offset of the `shadow-sm`
   it leaves behind (`--shadow-elevation-offset-sm`), so the rise and the cast are one
   gesture rather than two magnitudes that have to be reconciled by eye.

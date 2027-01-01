@@ -575,7 +575,7 @@ New text and fill pairs, such as white on the number badge, go into `scripts/con
 
 | Today | Becomes |
 |---|---|
-| "Card Database", "Showing 20 of N", Filter dialog, page numbers | §5 (removed in OPT-1162) |
+| "Card Database", "Showing 20 of N", Filter dialog, page numbers | §5 |
 | `/sets` and "Browse sets" | Redirects to `/cards` |
 | `/admin/cards` sharing `CardBrowser` | Its own copy with today's design |
 | Tile that grows on hover, "+N" art badge | §6 |
@@ -585,8 +585,6 @@ New text and fill pairs, such as white on the number badge, go into `scripts/con
 | Rule check badges | The problem list, §4.3 |
 | Clear button, "Saved {time}" | Removed; Save turning off shows that the deck is saved |
 | Test Order tab, Export button | Deck page settings menu |
-
-The old filter dialog stays reachable until that ticket lands, so nothing goes missing in between.
 
 For these pages this document also replaces the 1.03 card hover scale in [Branding Guidelines](./BRANDING-GUIDELINES.md): tiles darken and tilt, and never grow. Everything else there still applies.
 
@@ -611,7 +609,7 @@ Choices made while writing this that nobody decided. Building goes ahead with th
 
 Checked at `b7febc5`, 2026-12-31. Useful when picking up a ticket:
 
-- `src/components/cards/card-browser.tsx` is shared by `/cards` and `/admin/cards`. Search is by name only and loads 20 a page (`src/lib/cards/browser.ts`).
+- The old card browser was shared by `/cards` and `/admin/cards`. Since OPT-1162 it serves only admin, from `src/components/admin/card-browser/`.
 - `src/lib/cards/latest-set.ts` already finds the latest booster set, used when the address has no filters.
 - `validateDeck` in `src/lib/deck-builder/validation.ts` has every rule in §4.3, with `cardIds` for the cards at fault. `getDeckCardCopyLimit` handles cards without a copy limit.
 - `SET_LEADER` in `src/lib/deck-builder/state.ts` keeps cards the new Leader can't use. It must remove them.

@@ -1,4 +1,4 @@
-import { SetBrowser } from "@/components/cards/set-browser";
+import { SetBrowser } from "@/components/admin/card-browser/set-browser";
 
 export const dynamic = "force-dynamic";
 

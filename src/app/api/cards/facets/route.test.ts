@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { CARD_EFFECTS } from "@/lib/cards/card-effects";
+import { CARD_EFFECTS } from "@/lib/cards/card-effect-list";
 import { EFFECT_FACET_GROUPS } from "@shared/effect-facets";
 import { CardFacetVocabularySchema } from "@/lib/validators/cards";
 
