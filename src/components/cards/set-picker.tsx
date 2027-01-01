@@ -1,14 +1,12 @@
 "use client";
 
+import { useState, type SyntheticEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import {
-  useEffect,
-  useId,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-  type SyntheticEvent,
-} from "react";
-import { Check, ChevronDown, Minus } from "lucide-react";
+  OPTION_SEARCH_CLASS,
+  OptionRow,
+  useOptionKeys,
+} from "@/components/ui/option-list";
 import {
   Popover,
   PopoverContent,
@@ -72,20 +70,14 @@ function keepScrollInMenu(event: SyntheticEvent) {
 
 /** Mounts each time the menu opens, which is what fixes the order until then. */
 function SetMenu({ options, selected, onChange }: SetPickerProps) {
-  const id = useId();
   const [ordered] = useState(() => orderSets(options, selected));
   const [query, setQuery] = useState("");
-  // Row 0 is Select all, sets follow. -1: nothing is highlighted.
-  const [active, setActive] = useState(-1);
-  // Space types a space until the arrow keys have moved to a row.
-  const [navigated, setNavigated] = useState(false);
 
   const listed = filterSets(ordered, query);
   const pickedCount = listed.filter((s) =>
     selected.includes(s.setLabel)
   ).length;
   const allPicked = listed.length > 0 && pickedCount === listed.length;
-  const optionId = (row: number) => `${id}-option-${row}`;
 
   const toggleAll = () => {
     const labels = listed.map((s) => s.setLabel);
@@ -102,60 +94,29 @@ function SetMenu({ options, selected, onChange }: SetPickerProps) {
         : [...selected, label]
     );
   };
-  const pick = (row: number) => {
-    if (row === 0) toggleAll();
-    else if (row > 0) toggle(listed[row - 1].setLabel);
-  };
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing || listed.length === 0) return;
-    const rows = listed.length + 1;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const next =
-        event.key === "ArrowDown"
-          ? (active + 1) % rows
-          : (Math.max(active, 0) - 1 + rows) % rows;
-      setActive(next);
-      setNavigated(true);
-    } else if (event.key === "Enter" || (event.key === " " && navigated)) {
-      pick(active);
-    } else {
-      return;
-    }
-    event.preventDefault();
-  };
-
-  const activeId = active >= 0 ? optionId(active) : undefined;
-  useEffect(() => {
-    if (activeId) {
-      document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
-    }
-  }, [activeId]);
+  // Row 0 is Select all, sets follow.
+  const keys = useOptionKeys(
+    listed.length === 0 ? 0 : listed.length + 1,
+    (row) => (row === 0 ? toggleAll() : toggle(listed[row - 1].setLabel))
+  );
 
   return (
     <>
       <div className="p-2">
         <input
-          role="combobox"
-          aria-expanded
-          aria-controls={`${id}-list`}
-          aria-activedescendant={activeId}
+          {...keys.comboboxProps}
           aria-label="Find a set"
           placeholder="Find a set"
-          autoComplete="off"
-          spellCheck={false}
           value={query}
           onChange={(event) => {
             const text = event.target.value;
             setQuery(text);
-            setNavigated(false);
             // Enter picks the first match while typing.
             const hasMatch =
               text.trim() !== "" && filterSets(ordered, text).length > 0;
-            setActive(hasMatch ? 1 : -1);
+            keys.highlight(hasMatch ? 1 : -1);
           }}
-          onKeyDown={onKeyDown}
-          className="border-border-strong bg-muted placeholder:text-content-tertiary focus-visible:outline-border-focus h-9 w-full rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:-outline-offset-1"
+          className={OPTION_SEARCH_CLASS}
         />
       </div>
       {listed.length === 0 && (
@@ -163,88 +124,35 @@ function SetMenu({ options, selected, onChange }: SetPickerProps) {
           No sets match
         </p>
       )}
-      <div
-        id={`${id}-list`}
-        role="listbox"
-        aria-label="Sets"
-        aria-multiselectable
-        hidden={listed.length === 0}
-      >
-        <SetRow
-          id={optionId(0)}
+      <div {...keys.listProps} aria-label="Sets" hidden={listed.length === 0}>
+        <OptionRow
+          {...keys.rowProps(0)}
           checked={allPicked || (pickedCount > 0 && "mixed")}
-          active={active === 0}
           onPick={toggleAll}
           className="border-border h-10 border-y"
         >
           {allPicked ? "Unselect all" : "Select all"}
-        </SetRow>
+        </OptionRow>
         <div role="presentation" className="max-h-63 overflow-y-auto">
-          {listed.map((set, index) => (
-            <SetRow
-              key={set.setLabel}
-              id={optionId(index + 1)}
-              checked={selected.includes(set.setLabel)}
-              active={active === index + 1}
-              onPick={() => toggle(set.setLabel)}
-              className="h-9"
-            >
-              <span className="shrink-0">{set.setLabel}</span>
-              <span className="text-content-tertiary truncate">
-                {set.setName}
-              </span>
-            </SetRow>
-          ))}
+          {listed.map((set, index) => {
+            const checked = selected.includes(set.setLabel);
+            return (
+              <OptionRow
+                key={set.setLabel}
+                {...keys.rowProps(index + 1)}
+                checked={checked}
+                onPick={() => toggle(set.setLabel)}
+                className={cn("h-9", checked && "bg-accent-soft")}
+              >
+                <span className="shrink-0">{set.setLabel}</span>
+                <span className="text-content-tertiary truncate">
+                  {set.setName}
+                </span>
+              </OptionRow>
+            );
+          })}
         </div>
       </div>
     </>
-  );
-}
-
-function SetRow({
-  id,
-  checked,
-  active,
-  onPick,
-  className,
-  children,
-}: {
-  id: string;
-  checked: boolean | "mixed";
-  active: boolean;
-  onPick: () => void;
-  className: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      id={id}
-      role="option"
-      // The checks are what is picked; the highlight is where the keys are.
-      aria-selected={active}
-      aria-checked={checked}
-      // Keep the focus, and so the keyboard, in the "Find a set" input.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onPick}
-      className={cn(
-        "hover:bg-surface-2 flex cursor-pointer items-center gap-2 px-3 text-sm",
-        active && "bg-surface-2",
-        className
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "flex size-4 shrink-0 items-center justify-center rounded-md border",
-          checked
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-border-strong"
-        )}
-      >
-        {checked === "mixed" && <Minus className="size-3" />}
-        {checked === true && <Check className="size-3" />}
-      </span>
-      {children}
-    </div>
   );
 }

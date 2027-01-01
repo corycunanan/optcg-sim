@@ -69,6 +69,13 @@ const searchCard = {
   effectTags: ["category:permanent", "stat:power_up:self"],
   effectTraits: ["Straw Hat Crew"],
   imageUrl: "https://cdn.example.com/OP01-001.png",
+  artVariants: [
+    {
+      id: "art-1",
+      label: "Parallel",
+      imageUrl: "https://cdn.example.com/OP01-001_p1.png",
+    },
+  ],
 };
 
 function buildRequest(body: unknown = validBody) {
@@ -189,6 +196,10 @@ describe("GET /api/cards search", () => {
       effectTags: true,
       effectTraits: true,
       imageUrl: true,
+      artVariants: {
+        orderBy: { variantId: "asc" },
+        select: { id: true, label: true, imageUrl: true },
+      },
     });
   });
 
@@ -206,6 +217,7 @@ describe("GET /api/cards search", () => {
     });
     expect(Object.keys(body.data[0]).sort()).toEqual(
       [
+        "artVariants",
         "id",
         "name",
         "color",
@@ -224,7 +236,6 @@ describe("GET /api/cards search", () => {
       ].sort(),
     );
     expect(body.data[0]).not.toHaveProperty("effectSchema");
-    expect(body.data[0]).not.toHaveProperty("artVariants");
     expect(body.data[0]).not.toHaveProperty("cardSets");
   });
 });

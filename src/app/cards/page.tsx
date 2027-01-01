@@ -1,41 +1,25 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { CardBrowser } from "@/components/cards/card-browser";
-import { CardBrowserShell } from "@/components/cards/card-browser-shell";
+import { CardsPage } from "@/components/cards/cards-page/cards-page";
 import { CardBrowseRateLimitFallback } from "@/app/cards/rate-limit-fallback";
-import {
-  getCardBrowserData,
-  type CardBrowserSearchParams,
-} from "@/lib/cards/browser";
+import { getCardsPageData } from "@/lib/cards/cards-page-data";
 import { checkPublicCardBrowseRateLimit } from "@/lib/cards/public-rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Card Database — OPTCG Simulator",
+  title: "Cards — OPTCG Simulator",
   description:
-    "Browse One Piece Trading Card Game cards by set, color, type, and block.",
+    "Search every One Piece Trading Card Game card by set, color, type, trait and effect.",
 };
 
-export default async function CardsPage({
+export default async function CardsRoute({
   searchParams,
 }: {
-  searchParams: Promise<CardBrowserSearchParams>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { limited } = await checkPublicCardBrowseRateLimit(await headers());
-  if (limited) {
-    return (
-      <CardBrowserShell>
-        <CardBrowseRateLimitFallback />
-      </CardBrowserShell>
-    );
-  }
+  if (limited) return <CardBrowseRateLimitFallback />;
 
-  const browserData = await getCardBrowserData(await searchParams);
-
-  return (
-    <CardBrowserShell>
-      <CardBrowser {...browserData} routePath="/cards" setsPath="/sets" />
-    </CardBrowserShell>
-  );
+  return <CardsPage {...await getCardsPageData(await searchParams)} />;
 }
