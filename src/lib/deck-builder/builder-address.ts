@@ -3,9 +3,8 @@
  * the page it was opened from (docs/design/CARDS-AND-DECKS-SPEC.md §10.1).
  */
 
-// OPT-1161 moves these to /decks/new and /decks/[id]/edit.
-const NEW_PATH = "/preview/deck-builder/new";
-const EDIT_PATH = /^\/preview\/deck-builder\/([^/]+)$/;
+const NEW_PATH = "/decks/new";
+const EDIT_PATH = /^\/decks\/([^/]+)\/edit$/;
 
 /** A card that waits in a new deck until its Leader is picked. */
 export interface WaitingCard {
@@ -24,7 +23,7 @@ export function newDeckAddress(waiting?: WaitingCard): string {
 }
 
 export function editDeckAddress(deckId: string): string {
-  return `/preview/deck-builder/${encodeURIComponent(deckId)}`;
+  return `/decks/${encodeURIComponent(deckId)}/edit`;
 }
 
 /** Which deck an address builds: null is a new one, undefined is none. */

@@ -12,7 +12,6 @@ checks.
 | `leader-fit.ts`      | Which cards a Leader can use, and how many copies a deck may hold.                |
 | `builder-address.ts` | The builder dialog's addresses, and how to open it over a page.                   |
 | `customization.ts`   | Available sleeve and DON!! art options.                                           |
-| `index.ts`           | Public barrel for state, validation, parser, and customization exports.           |
 
 ## State machine
 
@@ -22,14 +21,14 @@ and the last successful save time.
 
 The reducer action families are:
 
-- metadata: `SET_NAME`, `SET_FORMAT`;
-- composition: leader/card add, remove, quantity, import, and `CLEAR_DECK`;
-- the new builder dialog: `PICK_LEADER` removes the cards the new Leader can't
-  use, and `REPLACE_CARDS` replaces the main deck on import, where the old
-  builder's `SET_LEADER` and `IMPORT_CARDS` keep what is there;
-- customization: art variant, sleeve, DON!! art, and test order;
-- persistence: `LOAD_DECK`, `SAVE_START`, `SAVE_SUCCESS`, `SAVE_ERROR`, and
-  `MARK_CLEAN`.
+- metadata: `SET_NAME`;
+- Leader: `PICK_LEADER`, which removes the cards the new Leader can't use, and
+  `SET_LEADER_ART`;
+- cards: `ADD_CARD`, `DECREMENT_CARD`, and `REPLACE_CARDS`, which replaces the
+  main deck on import;
+- customization: card art, sleeve, DON!! art, and DON!! back;
+- persistence: `LOAD_DECK`, `RESTORE_SNAPSHOT`, `SAVE_START`, `SAVE_SUCCESS`, and
+  `SAVE_ERROR`.
 
 Composition changes clear a configured test order. Card quantities are clamped
 through `getDeckCardCopyLimit`, so authored unlimited-copy rules are respected
@@ -46,8 +45,9 @@ See the reducer cases in [`state.ts`](./state.ts) for exact transition behavior.
 builder address. Open it over the current page with
 `openDeckBuilder(newDeckAddress())` or `openDeckBuilder(editDeckAddress(id))`;
 `newDeckAddress({ cardId, artId, deckName })` starts a deck with a card in it.
-Until OPT-1161 the addresses are `/preview/deck-builder/new` and
-`/preview/deck-builder/[id]`, and nothing in the app links to them.
+`DeckBuilderLink` is a link that does this. The addresses are `/decks/new` and
+`/decks/[id]/edit`; loaded directly, those routes render Your Decks and the deck
+page behind the dialog.
 
 ## Validation
 
