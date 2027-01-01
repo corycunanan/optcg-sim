@@ -185,9 +185,9 @@ vi.mock("./board-navbar", () => ({
       onClick: onConcede,
     }),
 }));
-vi.mock("./mid-zone", () => ({
+vi.mock("./turn-controls", () => ({
   turnSides: () => ({ bottomActive: true, labels: ["You", "Them"], whose: "Your turn" }),
-  MidZone: ({
+  TurnControls: ({
     activePrompt,
     canEndPhase,
     canUndo,
@@ -199,7 +199,7 @@ vi.mock("./mid-zone", () => ({
     onAction: (action: { type: "PASS" }) => void;
   }) =>
     React.createElement("button", {
-      "data-testid": "mid-zone",
+      "data-testid": "turn-controls",
       "data-active-prompt": activePrompt?.promptType ?? "none",
       "data-can-end-phase": String(canEndPhase),
       "data-can-undo": String(canUndo),
@@ -410,7 +410,7 @@ describe("BoardLayout bottom-player perspective", () => {
       renderComposition(bottomPlayerIndex, { canUndo: true });
 
       expect(
-        renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
+        renderer!.root.findByProps({ "data-testid": "turn-controls" }).props,
       ).toMatchObject({
         "data-can-end-phase": "false",
         "data-can-undo": "false",
@@ -514,7 +514,7 @@ describe("BoardLayout bottom-player perspective", () => {
     renderComposition(0, { interactionMode: "full", canUndo: true });
 
     expect(
-      renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
+      renderer!.root.findByProps({ "data-testid": "turn-controls" }).props,
     ).toMatchObject({
       "data-can-end-phase": "true",
       "data-can-undo": "true",
@@ -592,7 +592,7 @@ describe("BoardLayout bottom-player perspective", () => {
     });
 
     expect(
-      renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
+      renderer!.root.findByProps({ "data-testid": "turn-controls" }).props,
     ).toMatchObject({
       "data-active-prompt": "none",
       "data-can-undo": "false",
@@ -608,7 +608,7 @@ describe("BoardLayout bottom-player perspective", () => {
     ).toHaveLength(0);
 
     act(() => {
-      renderer!.root.findByProps({ "data-testid": "mid-zone" }).props.onClick();
+      renderer!.root.findByProps({ "data-testid": "turn-controls" }).props.onClick();
     });
     expect(onAction).not.toHaveBeenCalled();
   });
@@ -626,7 +626,7 @@ describe("BoardLayout bottom-player perspective", () => {
     });
 
     expect(
-      renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
+      renderer!.root.findByProps({ "data-testid": "turn-controls" }).props,
     ).toMatchObject({
       "data-active-prompt": "OPTIONAL_EFFECT",
       "data-can-undo": "false",
@@ -644,7 +644,7 @@ describe("BoardLayout bottom-player perspective", () => {
     ).toHaveLength(1);
 
     act(() => {
-      renderer!.root.findByProps({ "data-testid": "mid-zone" }).props.onClick();
+      renderer!.root.findByProps({ "data-testid": "turn-controls" }).props.onClick();
     });
     expect(onAction).toHaveBeenCalledWith({ type: "PASS" });
   });
@@ -663,7 +663,7 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
 
   function blockStepProps() {
     return {
-      mid: renderer!.root.findByProps({ "data-testid": "mid-zone" }).props,
+      controls: renderer!.root.findByProps({ "data-testid": "turn-controls" }).props,
       field: renderer!.root.findByProps({ "data-testid": "player-field" })
         .props,
     };
@@ -676,7 +676,7 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
     });
 
     const pending = blockStepProps();
-    expect(pending.mid["data-active-prompt"]).toBe("SELECT_TARGET");
+    expect(pending.controls["data-active-prompt"]).toBe("SELECT_TARGET");
     expect(pending.field["data-in-block-step"]).toBe("false");
     expect(
       renderer!.root.findAllByProps({ "data-testid": "battle-step-modal" }),
@@ -694,7 +694,7 @@ describe("BoardLayout Block Step with an in-place target prompt (OPT-897)", () =
     });
 
     const resolved = blockStepProps();
-    expect(resolved.mid["data-active-prompt"]).toBe("none");
+    expect(resolved.controls["data-active-prompt"]).toBe("none");
     expect(resolved.field["data-in-block-step"]).toBe("true");
   });
 

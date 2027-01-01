@@ -463,6 +463,9 @@
   --gb-chat-opponent: oklch(84% 0.08 28); /* "Opponent" sender name */
   --gb-chat-panel: oklch(12% 0.01 245 / 0.92); /* log panel while chatting */
   --gb-text-shadow-felt: 0 1px 3px rgb(0 0 0 / 0.9); /* text over the felt */
+  /* The turn vignette: a faint glow on the active player's half. */
+  --gb-turn-glow-you: oklch(64% 0.18 150 / 0.2);
+  --gb-turn-glow-opponent: oklch(82% 0.16 95 / 0.16);
   /* OPT-1073: match stats rows in the right-hand corners. */
   --gb-hud-row: oklch(14% 0.02 245 / 0.7); /* stat row backing over the felt */
   --gb-stat-flash: oklch(86% 0.13 85); /* a count that just changed (gold) */
@@ -1230,4 +1233,23 @@ body {
 
 @utility w-card-thumb {
   width: 100px;
+}
+
+/* The turn vignette (turn-vignette.tsx): tinted outer edges that fade out
+   toward the middle of the board, so the two halves meet without a line. */
+.gb-turn-vignette-you {
+  background: radial-gradient(
+    ellipse 70% 100% at 50% 0%,
+    transparent 45%,
+    var(--gb-turn-glow-you) 100%
+  );
+  mask-image: linear-gradient(to bottom, transparent, black 55%);
+}
+.gb-turn-vignette-opponent {
+  background: radial-gradient(
+    ellipse 70% 100% at 50% 100%,
+    transparent 45%,
+    var(--gb-turn-glow-opponent) 100%
+  );
+  mask-image: linear-gradient(to top, transparent, black 55%);
 }

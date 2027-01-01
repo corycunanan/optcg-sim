@@ -22,7 +22,7 @@ Where another document disagrees with this one, this one wins. See "What this re
 - **Compact at rest.** The modal shows the source line, the headline and the helper line, with the source card art at 52 × 73, an 8 px gap between the source line and the headline, and an 8 px gap between the headline (or the effect text, when it is open) and the helper line. The full effect text opens on hover or focus; a small info icon after the source line hints at it. Opening the text makes the modal taller, never wider. The waiting view (§10) follows the same rule.
 - **Overlap.** Most prompts end at or just into the top of the opponent's back row. Two-line headlines and number rows overlap it slightly, and the opened effect text overlaps it more. The Hide button is the answer to that; the modal does not move or shrink by itself.
 - **Canvas values.** The older design canvases were drawn on a 1440-wide frame and are visual reference only. The sizes above replace them.
-- **Turn bar.** There is no top banner. Whose turn it is, the phase and the turn number sit in the full-width middle strip: whose-turn switch on the left, phase in the center, turn number on the right (Cory, 2026-12-03; OPT-1070).
+- **Turn readouts.** There is no top banner and no middle strip. At mid height on the left edge: a badge naming whose turn it is (green for you, yellow for the opponent), then the turn number. At mid height on the right edge, between the two match stat columns: the phase name above the End phase button, which shows only in your Main Phase (Cory, 2026-12-31; replaces the OPT-1070 turn bar). A faint vignette tints the half of the board whose turn it is, green for yours and yellow for the opponent's.
 - **Opponent's hand count.** The hand strip is hidden while the modal is open; the count stays readable in the match stats corner ([Board Layout Spec](./BOARD-LAYOUT-SPEC.md) §8).
 
 **Reset.** On prompts that stage a selection, the Reset button (§4) sits under the Hide button, outside the modal, with a reset icon. Both follow the modal's right edge, 12 px out: Hide at board y 88, level with the modal's top, and Reset at y 136.
@@ -283,8 +283,9 @@ The reasons behind these decisions are in the [design audit](https://claude.ai/a
 Until the tickets for this spec land, the game works as follows.
 
 - Effect prompts render in a centered dialog, `src/components/game/effect-prompt-dialog.tsx`: a title, the source card name, the effect text, the selectable content, and fixed **Skip** and **Confirm** buttons, with a **Hide** button that collapses it.
-- A `SELECT_TARGET` prompt whose candidates are all on the battlefield resolves in place on the board, with Confirm and Skip in the middle strip (`mid-zone.tsx`).
-- The Block Step and Counter Step use buttons in the middle strip. Character Counters drag onto the defending card (`USE_COUNTER`); Counter Events drag onto the player's own field (`USE_COUNTER_EVENT`).
+- A `SELECT_TARGET` prompt whose candidates are all on the battlefield resolves in place on the board, with Confirm and Skip in the top-center effect modal (`board-effect-modal.tsx`).
+- The Block Step and Counter Step use the battle step modal. Character Counters drag onto the defending card (`USE_COUNTER`); Counter Events drag onto the player's own field (`USE_COUNTER_EVENT`).
 - DON!! returns use stepper dialogs (`don-identity-return-picker.tsx`).
-- The waiting player gets only `promptRespondingPlayer` and sees a waiting state in the middle strip.
+- The waiting player gets only `promptRespondingPlayer` and sees a waiting modal.
+- Undo, Show prompt and any Skip the modal does not carry sit at the board's right edge (`turn-controls.tsx`).
 - Wire contract: `PromptOptions` in `shared/game-types.ts`. Every effect prompt carries `effectDescription` and an optional `sourceCard`.

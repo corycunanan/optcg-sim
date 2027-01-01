@@ -5,7 +5,7 @@ import {
   turnBarLabel,
   turnBarPhaseLabel,
   turnSides,
-} from "./mid-zone";
+} from "./turn-controls";
 
 describe("getPromptAnnouncement", () => {
   it("announces modal prompt arrivals and hidden state", () => {
@@ -56,7 +56,7 @@ describe("getPromptAnnouncement", () => {
   });
 });
 
-describe("turn bar (OPT-1070)", () => {
+describe("turn labels (OPT-1070)", () => {
   it("names the battle step in battle, else the turn phase", () => {
     expect(turnBarPhaseLabel("MAIN", null)).toBe("MAIN PHASE");
     expect(turnBarPhaseLabel("DON", null)).toBe("DON!! PHASE");
