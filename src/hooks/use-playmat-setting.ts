@@ -34,7 +34,10 @@ function subscribe(listener: () => void): () => void {
     return () => listeners.delete(listener);
   }
   const onStorage = (event: StorageEvent) => {
-    if (event.key === PLAYMAT_STORAGE_KEY) listener();
+    if (event.key !== PLAYMAT_STORAGE_KEY) return;
+    // Another tab chose a mat: storage is the truth again.
+    chosenHere = null;
+    listener();
   };
   window.addEventListener("storage", onStorage);
   return () => {

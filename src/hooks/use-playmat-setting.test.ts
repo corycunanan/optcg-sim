@@ -17,4 +17,16 @@ describe("usePlaymatSetting", () => {
     expect(result.current.color).toBe("forest");
     expect(window.localStorage.getItem(PLAYMAT_STORAGE_KEY)).toBe("forest");
   });
+
+  it("follows a choice made in another tab", () => {
+    const { result } = renderHook(() => usePlaymatSetting());
+    act(() => result.current.choose("forest"));
+    act(() => {
+      window.localStorage.setItem(PLAYMAT_STORAGE_KEY, "teal");
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: PLAYMAT_STORAGE_KEY }),
+      );
+    });
+    expect(result.current.color).toBe("teal");
+  });
 });
