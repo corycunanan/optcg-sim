@@ -26,6 +26,12 @@ import {
   useAmbientSetting,
 } from "@/hooks/use-ambient-setting";
 import { isAmbientSetting, type AmbientSetting } from "@/lib/game/ambient-drift";
+import { usePlaymatSetting } from "@/hooks/use-playmat-setting";
+import {
+  PLAYMAT_COLORS,
+  PLAYMAT_COLOR_LABELS,
+  isPlaymatColor,
+} from "@/lib/game/playmat";
 import {
   ANIMATION_SPEEDS,
   ANIMATION_SPEED_LABELS,
@@ -48,6 +54,7 @@ export function NavMenu({
   const [concedeOpen, setConcedeOpen] = useState(false);
   const animationSpeed = useAnimationSpeed();
   const ambient = useAmbientSetting();
+  const playmat = usePlaymatSetting();
 
   const menu = (
     <DropdownMenu>
@@ -136,6 +143,33 @@ export function NavMenu({
               className="text-gb-text focus:bg-gb-surface-raised"
             >
               {AMBIENT_LABELS[setting]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        {/* The felt playmat's colour. Saved on this device. */}
+        <DropdownMenuLabel className="text-gb-text-subtle">
+          Playmat
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={playmat.color}
+          onValueChange={(value) => {
+            if (isPlaymatColor(value)) playmat.choose(value);
+          }}
+        >
+          {PLAYMAT_COLORS.map((color) => (
+            <DropdownMenuRadioItem
+              key={color}
+              value={color}
+              onSelect={(event) => event.preventDefault()}
+              className="text-gb-text focus:bg-gb-surface-raised"
+            >
+              {PLAYMAT_COLOR_LABELS[color]}
+              <span
+                aria-hidden="true"
+                data-playmat={color}
+                className="gb-playmat-swatch border-gb-border-strong ml-auto size-4 rounded-md border"
+              />
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

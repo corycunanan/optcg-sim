@@ -463,6 +463,18 @@
   --gb-chat-opponent: oklch(84% 0.08 28); /* "Opponent" sender name */
   --gb-chat-panel: oklch(12% 0.01 245 / 0.92); /* log panel while chatting */
   --gb-text-shadow-felt: 0 1px 3px rgb(0 0 0 / 0.9); /* text over the felt */
+  /* The table and playmat (playmat.tsx). The wood's wash keeps it quiet
+     behind the board; each preset colour multiplies the grey felt. */
+  --gb-table-wash: oklch(13% 0.015 60 / 0.56);
+  --gb-table-edge: oklch(0% 0 0 / 0.4);
+  --gb-playmat-navy: #182440;
+  --gb-playmat-charcoal: #1e2026;
+  --gb-playmat-forest: #14291e;
+  --gb-playmat-oxblood: #361719;
+  --gb-playmat-teal: #102a2e;
+  --gb-playmat-meadow: #25291d;
+  --gb-playmat-hills: #1e2516;
+  --gb-playmat-slate: #252a34;
   /* The turn vignette: a faint glow on the active player's half. */
   --gb-turn-glow-you: oklch(64% 0.18 150 / 0.2);
   --gb-turn-glow-opponent: oklch(82% 0.16 95 / 0.16);
@@ -1272,6 +1284,46 @@ body {
   width: 100px;
 }
 
+/* The board's table: hinoki wood under a dark wash, darker at the edges. */
+.gb-table {
+  background-color: var(--gb-board);
+  background-image:
+    radial-gradient(
+      ellipse 80% 75% at 50% 50%,
+      transparent 55%,
+      var(--gb-table-edge) 100%
+    ),
+    linear-gradient(var(--gb-table-wash), var(--gb-table-wash)),
+    url("/images/board/hinoki-table.jpg");
+  background-size: 100% 100%, 100% 100%, 760px auto;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+
+/* The felt playmat (playmat.tsx): 40 board px past the field on every side,
+   with the large hard elevation shadow. Layers, top first: the sea chart in
+   dark ink, the preset colour, the grey felt; both upper layers multiply. */
+.gb-playmat {
+  --gb-playmat-color: var(--gb-playmat-navy);
+  inset: -40px;
+  border-radius: 14px;
+  box-shadow: var(--shadow-elevation-lg);
+  background-image:
+    url("/images/board/playmat-sea-chart.jpg"),
+    linear-gradient(var(--gb-playmat-color), var(--gb-playmat-color)),
+    url("/images/board/playmat-felt.jpg");
+  background-size: cover, 100% 100%, 300px auto;
+  background-position: center;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-blend-mode: multiply, multiply, normal;
+}
+.gb-playmat[data-playmat="charcoal"] { --gb-playmat-color: var(--gb-playmat-charcoal); }
+.gb-playmat[data-playmat="forest"] { --gb-playmat-color: var(--gb-playmat-forest); }
+.gb-playmat[data-playmat="oxblood"] { --gb-playmat-color: var(--gb-playmat-oxblood); }
+.gb-playmat[data-playmat="teal"] { --gb-playmat-color: var(--gb-playmat-teal); }
+.gb-playmat[data-playmat="meadow"] { --gb-playmat-color: var(--gb-playmat-meadow); }
+.gb-playmat[data-playmat="hills"] { --gb-playmat-color: var(--gb-playmat-hills); }
+.gb-playmat[data-playmat="slate"] { --gb-playmat-color: var(--gb-playmat-slate); }
+
 /* The turn vignette (turn-vignette.tsx): tinted outer edges that fade out
    toward the middle of the board, so the two halves meet without a line. */
 .gb-turn-vignette-you {
@@ -1290,3 +1342,13 @@ body {
   );
   mask-image: linear-gradient(to top, transparent, black 55%);
 }
+
+/* Playmat colour swatches in the game menu (nav-menu.tsx). */
+.gb-playmat-swatch { background-color: var(--gb-playmat-navy); }
+.gb-playmat-swatch[data-playmat="charcoal"] { background-color: var(--gb-playmat-charcoal); }
+.gb-playmat-swatch[data-playmat="forest"] { background-color: var(--gb-playmat-forest); }
+.gb-playmat-swatch[data-playmat="oxblood"] { background-color: var(--gb-playmat-oxblood); }
+.gb-playmat-swatch[data-playmat="teal"] { background-color: var(--gb-playmat-teal); }
+.gb-playmat-swatch[data-playmat="meadow"] { background-color: var(--gb-playmat-meadow); }
+.gb-playmat-swatch[data-playmat="hills"] { background-color: var(--gb-playmat-hills); }
+.gb-playmat-swatch[data-playmat="slate"] { background-color: var(--gb-playmat-slate); }
