@@ -7,7 +7,7 @@
  */
 
 import { ClientMessageSchema } from "../../../../shared/validators/client-message.js";
-import { resolvePregameMode } from "../../../../shared/game-init.js";
+import { isLobbyUndoMode, resolvePregameMode } from "../../../../shared/game-init.js";
 import type {
   CardData,
   GameInitPayload,
@@ -279,6 +279,12 @@ export function validateGameInitPayload(raw: unknown): GameInitPayload {
   };
   if (obj.testPriorityRolls !== undefined) {
     payload.testPriorityRolls = obj.testPriorityRolls as number[] | null;
+  }
+  if (obj.undoMode !== undefined) {
+    if (!isLobbyUndoMode(obj.undoMode)) {
+      throw new Error("GameInitPayload.undoMode must be a valid undo mode");
+    }
+    payload.undoMode = obj.undoMode;
   }
   return payload;
 }

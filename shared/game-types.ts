@@ -476,6 +476,51 @@ export interface GameEventPayloadMap {
   CARDS_PLACED_IN_DECK: { count: number; position: "TOP" | "BOTTOM" };
   /** OPT-1055: `playerIndex`'s deck was shuffled (effect, search, mulligan). */
   DECK_SHUFFLED: Record<string, never>;
+  /**
+   * OPT-1179: `playerIndex` undid a step. The rest of the state is the
+   * restored snapshot. `moves` lists the cards the undo moved, so the board
+   * can fly them back; a card's identity is named only when both ends are
+   * public. `via` says whether the opponent accepted a request.
+   */
+  UNDO_APPLIED: {
+    stepLabel: string;
+    via: "FREE" | "ACCEPTED";
+    moves: UndoCardMove[];
+  };
+  /** OPT-1179: the opponent declined `playerIndex`'s undo request. */
+  UNDO_DECLINED: { stepLabel: string };
+}
+
+/** Where a card was or went in an undo (OPT-1179). */
+export type UndoZone =
+  | "HAND"
+  | "DECK"
+  | "TRASH"
+  | "LIFE"
+  | "LEADER"
+  | "CHARACTER"
+  | "STAGE"
+  | "REMOVED"
+  | "DON_DECK"
+  | "DON_COST_AREA"
+  | "DON_ATTACHED";
+
+/**
+ * One card an undo moved (OPT-1179). A card that changes zone gets a new
+ * instance id (rules 3-1-6), so the move names both: `fromInstanceId` is the
+ * card as it was before the undo and `toInstanceId` as it is after.
+ */
+export interface UndoCardMove {
+  owner: 0 | 1;
+  fromInstanceId: string;
+  toInstanceId: string;
+  from: UndoZone;
+  to: UndoZone;
+  /** Public only when neither end is a hidden zone. */
+  cardId?: string;
+  /** For DON!!: the card it is given to before / after the undo. */
+  fromAttachedTo?: string | null;
+  toAttachedTo?: string | null;
 }
 
 /** Union of all event type strings. */
@@ -537,6 +582,8 @@ export const ALL_GAME_EVENT_TYPES = [
   "DECK_TOP_LOOKED",
   "CARDS_PLACED_IN_DECK",
   "DECK_SHUFFLED",
+  "UNDO_APPLIED",
+  "UNDO_DECLINED",
 ] as const satisfies readonly GameEventType[];
 
 type _AllGameEventTypesCovered =
@@ -995,14 +1042,56 @@ export type GameAction =
   | { type: "PASS"; promptId?: string }
   | { type: "CONCEDE" }
   | { type: "MANUAL_EFFECT"; description: string }
-  | { type: "UNDO" };
+  | { type: "UNDO" }
+  /** OPT-1179: ask the opponent to accept undoing the latest step. */
+  | { type: "UNDO_REQUEST" }
+  /** OPT-1179: withdraw your own pending undo request. */
+  | { type: "UNDO_REQUEST_CANCEL" }
+  /** OPT-1179: answer the opponent's pending undo request. */
+  | { type: "UNDO_RESPONSE"; accept: boolean };
+
+/**
+ * Undo modes (OPT-1179, docs/design/UNDO-SPEC.md). LEGACY is the one-step
+ * undo from before undo modes existed; games created without a mode use it.
+ */
+export type UndoMode = "LEGACY" | "UNLIMITED" | "ASK_AFTER_REVEAL";
+
+/** The socket URL capability (`caps=`) a client names to answer undo requests. */
+export const UNDO_REQUEST_CAPABILITY = "undo-request";
+
+/** Why undoing a step needs the opponent's OK (UNDO-SPEC §3). */
+export type UndoLineReason =
+  | "REVEAL"
+  | "OPPONENT_ASKED"
+  | "OPPONENT_ACTED"
+  | "TURN_CHANGED";
+
+/**
+ * Per-player undo state, sent with every state message (OPT-1179). `kind`
+ * says what the Undo button does for this player now: undo the latest step
+ * (`free`), ask the opponent (`ask`) or nothing (`none`).
+ */
+export interface UndoView {
+  mode: UndoMode;
+  kind: "free" | "ask" | "none";
+  reason?: UndoLineReason;
+  stepLabel?: string;
+  /** A request waiting for an answer, or null. */
+  request: { requester: 0 | 1; stepLabel: string } | null;
+}
 
 // ─── WebSocket messages ───────────────────────────────────────────────────────
 
 // Server → Client
 export type ServerMessage =
-  | { type: "game:state"; state: GameState; canUndo?: boolean }
-  | { type: "game:update"; action?: GameAction; state: GameState; canUndo?: boolean }
+  | { type: "game:state"; state: GameState; canUndo?: boolean; undo?: UndoView }
+  | {
+      type: "game:update";
+      action?: GameAction;
+      state: GameState;
+      canUndo?: boolean;
+      undo?: UndoView;
+    }
   | { type: "game:prompt"; promptId?: string; options: PromptOptions }
   | { type: "action:rejected"; action: GameAction; reason: string }
   | { type: "game:error"; message: string }

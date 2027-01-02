@@ -560,6 +560,20 @@ export const PersistedGameStateV3 = z.strictObject({
 });
 
 const CardRef = z.strictObject({ instanceId: z.string(), cardId: z.string() });
+const UndoZoneSchema = z.enum([
+  "HAND", "DECK", "TRASH", "LIFE", "LEADER", "CHARACTER", "STAGE", "REMOVED",
+  "DON_DECK", "DON_COST_AREA", "DON_ATTACHED",
+]);
+const UndoCardMoveSchema = z.strictObject({
+  owner: PlayerIndex,
+  fromInstanceId: z.string(),
+  toInstanceId: z.string(),
+  from: UndoZoneSchema,
+  to: UndoZoneSchema,
+  cardId: z.string().optional(),
+  fromAttachedTo: z.string().nullable().optional(),
+  toAttachedTo: z.string().nullable().optional(),
+});
 const EmptyPayload = z.strictObject({});
 const EventPayloadSchemas = {
   PHASE_CHANGED: z.strictObject({ from: z.string(), to: z.string() }),
@@ -794,6 +808,12 @@ const EventPayloadSchemas = {
     position: z.enum(["TOP", "BOTTOM"]),
   }),
   DECK_SHUFFLED: EmptyPayload,
+  UNDO_APPLIED: z.strictObject({
+    stepLabel: z.string(),
+    via: z.enum(["FREE", "ACCEPTED"]),
+    moves: z.array(UndoCardMoveSchema),
+  }),
+  UNDO_DECLINED: z.strictObject({ stepLabel: z.string() }),
 } satisfies Record<GameEventType, z.ZodType>;
 
 export function validatePersistedGameStateCore(raw: unknown): string | null {

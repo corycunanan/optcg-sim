@@ -85,4 +85,16 @@ export interface GameInitPayload<TCardData = CardData> {
    * Each roll consumes two values and ties consume another pair.
    */
   testPriorityRolls?: number[] | null;
+  /**
+   * OPT-1179: the lobby's undo setting. Omitted by apps from before undo
+   * modes; a PvP game without it keeps the one-step undo.
+   */
+  undoMode?: LobbyUndoMode;
+}
+
+/** Undo modes a lobby can choose (OPT-1179, UNDO-SPEC §2). */
+export type LobbyUndoMode = "UNLIMITED" | "ASK_AFTER_REVEAL";
+
+export function isLobbyUndoMode(value: unknown): value is LobbyUndoMode {
+  return value === "UNLIMITED" || value === "ASK_AFTER_REVEAL";
 }

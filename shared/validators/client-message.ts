@@ -135,6 +135,13 @@ const ManualEffect = z
   .strict();
 
 const Undo = z.object({ type: z.literal("UNDO") }).strict();
+const UndoRequest = z.object({ type: z.literal("UNDO_REQUEST") }).strict();
+const UndoRequestCancel = z
+  .object({ type: z.literal("UNDO_REQUEST_CANCEL") })
+  .strict();
+const UndoResponse = z
+  .object({ type: z.literal("UNDO_RESPONSE"), accept: z.boolean() })
+  .strict();
 
 export const GameActionSchema = z.discriminatedUnion("type", [
   AdvancePhase,
@@ -154,6 +161,9 @@ export const GameActionSchema = z.discriminatedUnion("type", [
   Concede,
   ManualEffect,
   Undo,
+  UndoRequest,
+  UndoRequestCancel,
+  UndoResponse,
 ]);
 
 type ActionOf<T extends GameAction["type"]> = Extract<GameAction, { type: T }>;
@@ -210,6 +220,15 @@ type ActionSchemaAssertions = {
     IsExact<z.infer<typeof ManualEffect>, ActionOf<"MANUAL_EFFECT">>
   >;
   UNDO: Assert<IsExact<z.infer<typeof Undo>, ActionOf<"UNDO">>>;
+  UNDO_REQUEST: Assert<
+    IsExact<z.infer<typeof UndoRequest>, ActionOf<"UNDO_REQUEST">>
+  >;
+  UNDO_REQUEST_CANCEL: Assert<
+    IsExact<z.infer<typeof UndoRequestCancel>, ActionOf<"UNDO_REQUEST_CANCEL">>
+  >;
+  UNDO_RESPONSE: Assert<
+    IsExact<z.infer<typeof UndoResponse>, ActionOf<"UNDO_RESPONSE">>
+  >;
 };
 
 /** Ensures every GameAction variant has a corresponding schema assertion. */

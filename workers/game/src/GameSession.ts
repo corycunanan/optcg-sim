@@ -56,6 +56,9 @@ import { SpectatorPolicy } from "./session/spectator-policy.js";
 import { SpectatorLifecycle } from "./session/spectator-lifecycle.js";
 import { SessionFilteredState } from "./session/filtered-state.js";
 import { handleSpectatorRevocationRequest } from "./session/spectator-revocation.js";
+import { UndoController, clientSupportsUndoRequests, type UndoHost } from "./session/undo-controller.js";
+import { resolveUndoMode } from "./session/undo-journal.js";
+import { UndoStore } from "./session/undo-store.js";
 import {
   type FilteredStateMessage,
   type FilteredStateRecipient,
@@ -96,6 +99,7 @@ export class GameSession implements DurableObject {
   private readonly spectatorLifecycle: SpectatorLifecycle;
   private readonly filteredState: SessionFilteredState;
   private readonly transport: SessionTransport;
+  private readonly undo: UndoController;
 
   constructor(public state: DurableObjectState, public env: Env) {
     const storage = new DurableObjectSessionStorage(state.storage);
@@ -117,10 +121,12 @@ export class GameSession implements DurableObject {
       storage,
       () => this.gameState?.id
     );
+    this.undo = new UndoController(new UndoStore(state.storage), this.undoHost());
     this.filteredState = new SessionFilteredState(
       this.transport,
       () => this.gameState!,
-      () => this.cardDb!
+      () => this.cardDb!,
+      (player) => this.undo.view(player)
     );
     this.spectatorLifecycle = new SpectatorLifecycle(
       this.spectatorPolicy,
@@ -215,6 +221,7 @@ export class GameSession implements DurableObject {
 
     // Persist to DO storage so state survives hibernation
     await this.persist();
+    await this.undo.initialize(resolveUndoMode(payload.mode, payload.undoMode));
     await this.repository.initializeTokenLedger();
 
     return new Response(JSON.stringify({ ok: true, gameId: prepared.id }), {
@@ -358,6 +365,7 @@ export class GameSession implements DurableObject {
       });
     }
 
+    await this.undo.setClientSupport(playerIndex, clientSupportsUndoRequests(url));
     const { 0: client, 1: server } = new WebSocketPair();
     this.acceptAuthoritativePlayerSocket(playerIndex, server);
 
@@ -551,15 +559,8 @@ export class GameSession implements DurableObject {
     return false;
   }
 
-  private consumeUpgradeBudget(playerIndex: 0 | 1): {
-    allowed: boolean;
-    retryAfterSeconds: number;
-  } {
-    return consumePlayerUpgradeBudget(
-      this.rateLimiter,
-      this.gameState?.id,
-      playerIndex
-    );
+  private consumeUpgradeBudget(playerIndex: 0 | 1): { allowed: boolean; retryAfterSeconds: number } {
+    return consumePlayerUpgradeBudget(this.rateLimiter, this.gameState?.id, playerIndex);
   }
 
   async webSocketClose(
@@ -579,15 +580,7 @@ export class GameSession implements DurableObject {
     if (playerIndex === null || !this.gameState) return;
     if (!this.isAuthoritativePlayerSocket(ws, playerIndex)) return;
     if (!this.gameState.players[playerIndex].connected) return;
-    this.scheduleDisconnectBroadcast(playerIndex);
-  }
-
-  private scheduleDisconnectBroadcast(playerIndex: 0 | 1): void {
     this.transport.scheduleDisconnect(playerIndex);
-  }
-
-  private cancelPendingDisconnect(playerIndex: 0 | 1): void {
-    this.transport.cancelDisconnect(playerIndex);
   }
 
   async alarm(): Promise<void> {
@@ -656,6 +649,8 @@ export class GameSession implements DurableObject {
     action: GameAction
   ): Promise<void> {
     if (!this.gameState || !this.cardDb) return;
+    const undoRoute = this.undo.route(action);
+    if (undoRoute) return undoRoute === "handle" ? this.undo.handleAction(ws, playerIndex, action) : this.rejectAction(ws, action, undoRoute);
     const previousState = this.gameState;
     const previousUndoHistory = this.undoHistory;
     const cardDb = this.cardDb;
@@ -693,6 +688,7 @@ export class GameSession implements DurableObject {
       return;
     }
 
+    await this.undo.afterStep(previousState, this.gameState, playerIndex, action);
     if (result.kind === "undo") {
       this.filteredState.broadcastState(result.canUndo);
       this.broadcast({
@@ -780,6 +776,7 @@ export class GameSession implements DurableObject {
       );
       return;
     }
+    if (!result.responseRejected) await this.undo.afterStep(previousState, this.gameState, playerIndex, action);
 
     if (result.gameOver) {
       this.undoHistory = [];
@@ -862,6 +859,7 @@ export class GameSession implements DurableObject {
     this.pregameMode = snapshot.pregameMode;
     this.testPriorityRolls = snapshot.testPriorityRolls;
     this.undoHistory = snapshot.undoHistory;
+    await this.undo.load();
     return true;
   }
 
@@ -872,9 +870,7 @@ export class GameSession implements DurableObject {
 
   // ─── Broadcast helpers ─────────────────────────────────────────────────────
 
-  private broadcast(msg: ServerMessage): void {
-    this.transport.broadcast(msg);
-  }
+  private broadcast(msg: ServerMessage): void { this.transport.broadcast(msg); }
 
   /**
    * Send a state-bearing message with one filtered build per player and one
@@ -909,31 +905,13 @@ export class GameSession implements DurableObject {
     }));
   }
 
-  private broadcastExcept(exclude: WebSocket, msg: ServerMessage): void {
-    this.transport.broadcastExcept(exclude, msg);
-  }
+  private send(ws: WebSocket, msg: ServerMessage): void { this.transport.send(ws, msg); }
 
-  private send(ws: WebSocket, msg: ServerMessage): void {
-    this.transport.send(ws, msg);
-  }
+  private getWebSocketForPlayer(playerIndex: 0 | 1): WebSocket | null { return this.transport.playerSocket(playerIndex); }
 
-  private getWebSocketForPlayer(playerIndex: 0 | 1): WebSocket | null {
-    return this.transport.playerSocket(playerIndex);
-  }
+  private acceptAuthoritativePlayerSocket(playerIndex: 0 | 1, ws: WebSocket): void { this.transport.accept(playerIndex, ws); }
 
-  private acceptAuthoritativePlayerSocket(
-    playerIndex: 0 | 1,
-    ws: WebSocket
-  ): void {
-    this.transport.accept(playerIndex, ws);
-  }
-
-  private isAuthoritativePlayerSocket(
-    ws: WebSocket,
-    playerIndex: 0 | 1
-  ): boolean {
-    return this.transport.isAuthoritative(ws, playerIndex);
-  }
+  private isAuthoritativePlayerSocket(ws: WebSocket, playerIndex: 0 | 1): boolean { return this.transport.isAuthoritative(ws, playerIndex); }
 
   private async handlePlayerAway(
     playerIndex: 0 | 1,
@@ -956,7 +934,7 @@ export class GameSession implements DurableObject {
 
     if (excludeWs) {
       this.filteredState.broadcastState(undefined, excludeWs);
-      this.broadcastExcept(excludeWs, {
+      this.transport.broadcastExcept(excludeWs, {
         type: "game:player_disconnected",
         playerIndex,
       });
@@ -988,6 +966,25 @@ export class GameSession implements DurableObject {
       winner,
       reason,
     });
+  }
+
+  // OPT-1179: what the undo modes need from the session.
+  private undoHost(): UndoHost {
+    return {
+      state: () => this.gameState, cardDb: () => this.cardDb, lobbyMode: () => this.gameMode,
+      legacyCanUndo: (player) => this.coordinator.canUndo(this.gameState, this.undoHistory, player),
+      paused: (player) => this.coordinator.pauseReason(this.gameState, player) !== null,
+      commit: async (state) => {
+        const previous = this.gameState;
+        this.gameState = state; this.undoHistory = [];
+        try { await this.persist(); } catch (error) { this.gameState = previous; throw error; }
+      },
+      publish: () => {
+        this.filteredState.broadcastState();
+        if (this.gameState?.pendingPrompt) this.sendEffectPrompt(this.gameState.pendingPrompt); else this.sendPendingPrompts();
+      },
+      reject: (ws, action, reason) => this.rejectAction(ws, action, reason),
+    };
   }
 
   private async syncAlarm(): Promise<void> {

@@ -85,6 +85,9 @@ export function validate(
     case "PLAYER_CHOICE":
     case "ARRANGE_TOP_CARDS":
     case "UNDO":
+    case "UNDO_REQUEST":
+    case "UNDO_REQUEST_CANCEL":
+    case "UNDO_RESPONSE":
       return null;
   }
 }
