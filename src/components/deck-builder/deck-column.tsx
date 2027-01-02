@@ -5,7 +5,10 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { Check, Download, LayoutGrid, List } from "lucide-react";
 import { CardTile } from "@/components/cards/card-tile";
 import { DEFAULT_DON_IMG } from "@/components/game/board-layout/constants";
-import { DEFAULT_SLEEVE_IMG } from "@/components/game/card/card-back";
+import {
+  DEFAULT_LEADER_BACK_IMG,
+  DEFAULT_SLEEVE_IMG,
+} from "@/components/game/card/card-back";
 import {
   Button,
   DropdownMenu,
@@ -379,7 +382,7 @@ function LeaderTile({
         imageUrl={artUrl ?? leader.imageUrl}
         tooltip={tooltip}
         onActivate={onChangeLeader}
-        back={{ imageUrl: sleeveUrl }}
+        back={{ imageUrl: sleeveUrl ?? DEFAULT_LEADER_BACK_IMG }}
         faceDown={faceDown}
       />
     </div>
@@ -405,7 +408,7 @@ function LeaderRow({
         <Thumbnail
           imageUrl={
             faceDown
-              ? (sleeveUrl ?? DEFAULT_SLEEVE_IMG)
+              ? (sleeveUrl ?? DEFAULT_LEADER_BACK_IMG)
               : (artUrl ?? leader.imageUrl)
           }
         />

@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { Card, CardCountBadge } from "../card";
+import { DEFAULT_DON_BACK_IMG } from "../card/card-back";
 import { getBoardZoneLabel } from "./accessibility";
 import {
   DON_DECK_CARD_H,
@@ -85,22 +86,18 @@ export function DonDeckPile({
               interaction={{ tooltipDisabled: true }}
             />
           ) : (
-            // Cards under the top one show only a strip: a plain DON!! back
-            // without the mark, so the fan doesn't repeat it in slivers. A
-            // chosen DON!! back shows its image, like the sleeved deck.
+            // Cards under the top one show only a strip of the same back.
             <div
               className="overflow-hidden rounded-card border border-gb-accent-amber/40 bg-gb-board-dark"
               style={{ width: DON_DECK_CARD_W, height: DON_DECK_CARD_H }}
             >
-              {donBackUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={donBackUrl}
-                  alt=""
-                  className="h-full w-full object-cover"
-                  draggable={false}
-                />
-              )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={donBackUrl || DEFAULT_DON_BACK_IMG}
+                alt=""
+                className="h-full w-full object-cover"
+                draggable={false}
+              />
             </div>
           )}
         </div>

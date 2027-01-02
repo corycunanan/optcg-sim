@@ -56,7 +56,7 @@ export function donDeckFanStep(count: number): number {
 }
 
 /** DON!! art used when a player has no DON!! art selected. */
-export const DEFAULT_DON_IMG = "/images/DON/zoro.jpg";
+export const DEFAULT_DON_IMG = "/images/DON/default.jpg";
 
 /* ─── Viewport measurement ────────────────────────────────────────── */
 
