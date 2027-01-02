@@ -776,7 +776,7 @@ export class GameSession implements DurableObject {
       );
       return;
     }
-    await this.undo.afterStep(previousState, this.gameState, playerIndex, action);
+    if (!result.responseRejected) await this.undo.afterStep(previousState, this.gameState, playerIndex, action);
 
     if (result.gameOver) {
       this.undoHistory = [];
