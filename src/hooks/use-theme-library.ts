@@ -104,9 +104,13 @@ export async function loadThemeLibrary(): Promise<void> {
   }
 }
 
+/** Counts switches, so only the newest one may be undone. */
+let latestSwitch = 0;
+
 /** Switches at once; signed-out boards (the sandbox) keep it on this page. */
 export async function setActiveTheme(themeId: string): Promise<void> {
   const before = library();
+  const attempt = ++latestSwitch;
   const signedOut = read().status === "signed-out";
   writeLibrary({ ...before, activeThemeId: themeId });
   if (signedOut) {
@@ -116,7 +120,12 @@ export async function setActiveTheme(themeId: string): Promise<void> {
   try {
     await apiPut("/api/board-themes/active", { themeId });
   } catch (error) {
-    writeLibrary(before);
+    // A later choice stands on its own; otherwise go back, then ask the
+    // server what the account really holds.
+    if (attempt === latestSwitch) {
+      writeLibrary({ ...library(), activeThemeId: before.activeThemeId });
+      void loadThemeLibrary();
+    }
     throw error;
   }
 }
