@@ -4,7 +4,9 @@ import React from "react";
 import { useReducedMotion } from "motion/react";
 import {
   AMBIENT_THEMES,
+  DEFAULT_HEADING,
   FRONT_ALPHA,
+  FRONT_SHARE,
   MAX_STEP_S,
   gustAt,
   particleCount,
@@ -29,22 +31,44 @@ import { BOARD_CARD_W } from "./constants";
 interface AmbientLayerProps {
   theme: AmbientTheme;
   boardScale: number;
+  /** 0 to 100; 50 is the standard drift. */
+  amount?: number;
+  /** Degrees clockwise from rightward. */
+  heading?: number;
+  /** Multipliers; 1 is the standard drift. */
+  speed?: number;
+  size?: number;
+  /** The share of particles in front of the cards, 0 to 1. */
+  frontShare?: number;
 }
 
 const COLOR_VARS: Record<AmbientTheme, string[]> = {
   leaves: [1, 2, 3, 4, 5].map((i) => `--gb-fx-leaf-${i}`),
   petals: [1, 2, 3, 4].map((i) => `--gb-fx-petal-${i}`),
+  snow: [1, 2, 3].map((i) => `--gb-fx-snow-${i}`),
+  fireflies: [1, 2, 3].map((i) => `--gb-fx-firefly-${i}`),
 };
 
-export default function AmbientLayer({ theme, boardScale }: AmbientLayerProps) {
+export default function AmbientLayer({
+  theme,
+  boardScale,
+  amount = 50,
+  heading = DEFAULT_HEADING,
+  speed = 1,
+  size: sizeScale = 1,
+  frontShare = FRONT_SHARE,
+}: AmbientLayerProps) {
   const reducedMotion = useReducedMotion();
   const backRef = React.useRef<HTMLCanvasElement>(null);
   const frontRef = React.useRef<HTMLCanvasElement>(null);
   const scaleRef = React.useRef(boardScale);
+  // Read each frame, so dragging a slider doesn't restart the drift.
+  const windRef = React.useRef({ heading, speed, sizeScale });
 
   React.useEffect(() => {
     scaleRef.current = boardScale;
-  }, [boardScale]);
+    windRef.current = { heading, speed, sizeScale };
+  }, [boardScale, heading, speed, sizeScale]);
 
   React.useEffect(() => {
     if (reducedMotion) return;
@@ -67,6 +91,12 @@ export default function AmbientLayer({ theme, boardScale }: AmbientLayerProps) {
     let particles: Particle[] = [];
     const k = () => (BOARD_CARD_W * scaleRef.current) / MOCK_CARD_W;
 
+    const spawn = (initial: boolean) =>
+      spawnParticle(w, h, initial, Math.random, {
+        heading: windRef.current.heading,
+        frontShare,
+      });
+
     const resize = () => {
       const rect = back.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
@@ -82,11 +112,11 @@ export default function AmbientLayer({ theme, boardScale }: AmbientLayerProps) {
         canvas.height = Math.round(h * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
-      const count = particleCount(theme, w, h, k());
+      const count = Math.round((particleCount(theme, w, h, k()) * amount) / 50);
       if (firstFill) {
-        particles = Array.from({ length: count }, () => spawnParticle(w, h, true));
+        particles = Array.from({ length: count }, () => spawn(true));
       } else if (particles.length < count) {
-        while (particles.length < count) particles.push(spawnParticle(w, h, false));
+        while (particles.length < count) particles.push(spawn(false));
       } else {
         particles.length = count;
       }
@@ -110,18 +140,30 @@ export default function AmbientLayer({ theme, boardScale }: AmbientLayerProps) {
       frontCtx.clearRect(0, 0, w, h);
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        if (!stepParticle(p, dt, gust, w, h, scale)) {
-          particles[i] = spawnParticle(w, h, false);
+        const wind = windRef.current;
+        if (
+          !stepParticle(p, dt, gust, w, h, scale, {
+            heading: wind.heading,
+            speed: wind.speed * spec.pace,
+          })
+        ) {
+          particles[i] = spawn(false);
           continue;
         }
         const ctx = p.front ? frontCtx : backCtx;
-        const size = p.z * spec.scale * scale;
+        const size = p.z * spec.scale * scale * wind.sizeScale;
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.scale(size * Math.cos(p.flip), size);
         ctx.globalAlpha = p.front ? FRONT_ALPHA : 0.5 + p.z * 0.45;
         ctx.fillStyle = colors[p.color % colors.length];
+        if (theme === "fireflies") {
+          // A slow pulse and a glow.
+          ctx.globalAlpha *= 0.35 + 0.65 * Math.abs(Math.sin(p.sway));
+          ctx.shadowColor = ctx.fillStyle;
+          ctx.shadowBlur = 12 * size;
+        }
         ctx.fill(shape);
         if (theme === "leaves") {
           ctx.strokeStyle = vein;
@@ -139,7 +181,7 @@ export default function AmbientLayer({ theme, boardScale }: AmbientLayerProps) {
       backCtx.clearRect(0, 0, back.width, back.height);
       frontCtx.clearRect(0, 0, front.width, front.height);
     };
-  }, [theme, reducedMotion]);
+  }, [theme, amount, frontShare, reducedMotion]);
 
   if (reducedMotion) return null;
   return (

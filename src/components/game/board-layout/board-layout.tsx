@@ -46,6 +46,7 @@ import { grantsStageCounter } from "@/lib/game/counter-eligibility";
 import { TurnControls, turnSides } from "./turn-controls";
 import { TurnVignette } from "./turn-vignette";
 import { Playmat } from "./playmat";
+import { BoardBackdrop } from "./board-backdrop";
 import { CardAnimationLayer } from "./card-animation-layer";
 import { BoardNavbar } from "./board-navbar";
 import { OpponentField } from "./opponent-field";
@@ -81,8 +82,8 @@ import type {
 import { ActionFeedbackProvider } from "./action-feedback";
 import { useCardSpotlight } from "@/hooks/use-card-spotlight";
 import { useEventPlayback } from "@/hooks/use-event-playback";
-import { useAmbientSetting } from "@/hooks/use-ambient-setting";
-import { usePlaymatSetting } from "@/hooks/use-playmat-setting";
+import { useBoardTheme } from "@/hooks/use-board-theme";
+import { BUILTIN_IMAGE_URLS } from "@/lib/board-theme/starters";
 import { useDeckLook } from "@/hooks/use-deck-look";
 import { collectDeckLooks, indexDeckLooks } from "@/lib/game/deck-look";
 import { DeckLookFan } from "./deck-look-fan";
@@ -305,8 +306,7 @@ function BoardLayoutInner({
   });
   // OPT-1040: prompts and board input wait for the update's effects to play.
   const effectsPlaying = useEventPlayback(eventLog);
-  const ambient = useAmbientSetting();
-  const playmat = usePlaymatSetting();
+  const boardTheme = useBoardTheme();
   const boardBlocked = spotlight.isBlockingPrompt || effectsPlaying;
   // OPT-1179: Undo in the top bar and the opponent's request (UNDO-SPEC §5, §6).
   const undoButtonFull = resolveUndoButton(undo, canUndo, myIndex);
@@ -1190,7 +1190,8 @@ function BoardLayoutInner({
       onDragCancel={drag.handleDragCancel}
     >
     <div ref={boardRootRef} className="gb-table relative h-full w-full overflow-hidden">
-      {/* ── Turn vignette: first, so everything paints over it ──────── */}
+      {/* ── The theme's table, then the turn vignette over it ───────── */}
+      <BoardBackdrop background={boardTheme.background} />
       <TurnVignette
         side={
           !turn || pregame || matchClosed
@@ -1215,14 +1216,29 @@ function BoardLayoutInner({
             zoom: boardScale,
           }}
         >
-          <Playmat color={playmat.color} />
+          <Playmat
+            mat={boardTheme.mat}
+            imageUrl={
+              boardTheme.mat.imageId
+                ? BUILTIN_IMAGE_URLS[boardTheme.mat.imageId]
+                : null
+            }
+          />
         </div>
       </div>
 
       {/* Ambient drift (OPT-1175): after the vignette, so its back
           leaves pass behind every zone. */}
-      {ambient.setting !== "off" && (
-        <AmbientLayer theme={ambient.setting} boardScale={boardScale} />
+      {boardTheme.particles.kind !== "none" && (
+        <AmbientLayer
+          theme={boardTheme.particles.kind}
+          amount={boardTheme.particles.amount}
+          heading={boardTheme.particles.direction}
+          speed={boardTheme.particles.speed / 100}
+          size={boardTheme.particles.size / 100}
+          frontShare={boardTheme.particles.front / 100}
+          boardScale={boardScale}
+        />
       )}
 
       {/* ── Navbar ──────────────────────────────────────────────────── */}

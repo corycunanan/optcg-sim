@@ -1,12 +1,7 @@
 /**
- * The board's playmat: a felt mat under the card area, on a hinoki wood
- * table. The felt is one grey texture multiplied by the chosen colour, so
- * every preset keeps the same weave. A display preference for this device;
- * it never reaches the game server.
- *
- * Textures (CC0 photo scans): Hinoki Planks by Charlotte Baglioni (Poly
- * Haven), Fabric 086 (ambientCG). The sea chart is the former home page
- * backdrop (Coronelli's Mare del Sud), printed in dark ink.
+ * The playmat's colour presets. The felt is one grey texture multiplied by the
+ * chosen colour, so every preset keeps the same weave. Credits for the felt
+ * and the sea chart are on `/licenses`.
  */
 
 /** The presets, in menu order. The colours live in globals.css as

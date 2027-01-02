@@ -137,6 +137,20 @@ const INLINE_STYLE_FILE_EXEMPTIONS = new Map(
 // property is implicitly allowed.
 const INLINE_STYLE_CUSTOM_PROPERTY_ALLOWLIST = new Map(
   Object.entries({
+    // A board theme's texture and photo adjustments are the player's data.
+    "src/components/game/board-layout/board-backdrop.tsx": [
+      "--bt-texture",
+      "--bt-tile",
+      "--bt-filter",
+      "--bt-wash",
+      "--bt-wash-color",
+    ],
+    "src/components/game/board-layout/playmat.tsx": [
+      "--bt-filter",
+      "--bt-position",
+      "--bt-wash",
+      "--bt-wash-color",
+    ],
     "src/components/ui/sidebar.tsx": [
       "--sidebar-width",
       "--sidebar-width-icon",
