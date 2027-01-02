@@ -465,6 +465,12 @@
   --gb-text-shadow-felt: 0 1px 3px rgb(0 0 0 / 0.9); /* text over the felt */
   /* The table and playmat (playmat.tsx). The wood's wash keeps it quiet
      behind the board; each preset colour multiplies the grey felt. */
+  /* The wash presets offered in the theme builder (board-theme/config.ts). */
+  --bt-wash-black: #0a0a0a;
+  --bt-wash-brown: #2b1a0e;
+  --bt-wash-navy: #101c33;
+  --bt-wash-green: #0f2417;
+  --bt-wash-plum: #26122b;
   --gb-playmat-navy: #182440;
   --gb-playmat-charcoal: #1e2026;
   --gb-playmat-forest: #14291e;
@@ -1311,6 +1317,45 @@ body {
   background-color: var(--gb-playmat-color);
   isolation: isolate;
 }
+/* The theme preview (board-preview.tsx): the render's own size, scaled to
+   the frame. */
+.aspect-board-preview { aspect-ratio: 1592 / 914; }
+.bt-preview-canvas {
+  width: 1592px;
+  height: 914px;
+  transform: scale(var(--bt-preview-scale));
+}
+.bt-preview-field {
+  left: 312px;
+  top: 153px;
+  width: 968px;
+  height: 589px;
+}
+/* The playmat's place in the preview, for dragging the picture. */
+.bt-preview-drag {
+  left: 17.1%;
+  top: 12.3%;
+  width: 65.8%;
+  height: 73.2%;
+}
+.bt-wash-swatch[data-wash="Black"] { background-color: var(--bt-wash-black); }
+.bt-wash-swatch[data-wash="Brown"] { background-color: var(--bt-wash-brown); }
+.bt-wash-swatch[data-wash="Navy"] { background-color: var(--bt-wash-navy); }
+.bt-wash-swatch[data-wash="Green"] { background-color: var(--bt-wash-green); }
+.bt-wash-swatch[data-wash="Plum"] { background-color: var(--bt-wash-plum); }
+/* The builder's particle kinds: three small shapes each. */
+.bt-particle-icon {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--bt-particle);
+  box-shadow: 16px 0 0 var(--bt-particle), -16px 0 0 var(--bt-particle);
+}
+.bt-particle-icon[data-kind="leaves"] { --bt-particle: var(--gb-fx-leaf-1); border-radius: 0 100% 0 100%; width: 12px; }
+.bt-particle-icon[data-kind="petals"] { --bt-particle: var(--gb-fx-petal-1); border-radius: 100% 0 100% 0; }
+.bt-particle-icon[data-kind="snow"] { --bt-particle: var(--gb-fx-snow-1); }
+.bt-particle-icon[data-kind="fireflies"] { --bt-particle: var(--gb-fx-firefly-1); width: 4px; height: 4px; }
+.bt-particle-icon[data-kind="none"] { --bt-particle: var(--gb-fx-snow-3); height: 2px; width: 24px; box-shadow: none; rotate: -45deg; }
 .gb-playmat-image {
   object-position: var(--bt-position);
   filter: var(--bt-filter);

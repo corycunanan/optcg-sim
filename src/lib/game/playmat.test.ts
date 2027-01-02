@@ -5,17 +5,9 @@ import {
   DEFAULT_PLAYMAT_COLOR,
   PLAYMAT_COLORS,
   PLAYMAT_COLOR_LABELS,
-  isPlaymatColor,
 } from "./playmat";
 
 describe("playmat colours", () => {
-  it("accepts only the presets", () => {
-    for (const color of PLAYMAT_COLORS) expect(isPlaymatColor(color)).toBe(true);
-    expect(isPlaymatColor("walnut")).toBe(false);
-    expect(isPlaymatColor(null)).toBe(false);
-    expect(isPlaymatColor(DEFAULT_PLAYMAT_COLOR)).toBe(true);
-  });
-
   it("labels every preset", () => {
     for (const color of PLAYMAT_COLORS) {
       expect(PLAYMAT_COLOR_LABELS[color]).toBeTruthy();

@@ -25,7 +25,7 @@ export function Navbar() {
   const isRouteWithin = (route: string) =>
     pathname === route || pathname.startsWith(`${route}/`);
 
-  // Three plain links, no menus (OPT-680). The destinations the dropdowns used
+  // Plain links, no menus (OPT-680). The destinations the dropdowns used
   // to list are reached from the pages themselves, like /decks/new from the
   // deck list, but they still light the section they
   // belong to. The home page has no tab (OPT-1143): the logo is its link.
@@ -44,6 +44,7 @@ export function Navbar() {
         isRouteWithin("/admin/cards") ||
         isRouteWithin("/admin/sets"),
     },
+    { href: "/themes", label: "Themes", isActive: isRouteWithin("/themes") },
   ];
 
   // OPT-681 made a nav link a full-height section of the bar rather than a pill

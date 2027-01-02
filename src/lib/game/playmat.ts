@@ -4,7 +4,7 @@
  * and the sea chart are on `/licenses`.
  */
 
-/** The presets, in menu order. The colours live in globals.css as
+/** The presets, in display order. The colours live in globals.css as
  *  `--gb-playmat-<id>`. */
 export const PLAYMAT_COLORS = [
   "navy",
@@ -31,7 +31,3 @@ export const PLAYMAT_COLOR_LABELS: Record<PlaymatColor, string> = {
   hills: "Sunlit hills",
   slate: "Paper slate",
 };
-
-export function isPlaymatColor(value: unknown): value is PlaymatColor {
-  return (PLAYMAT_COLORS as readonly unknown[]).includes(value);
-}

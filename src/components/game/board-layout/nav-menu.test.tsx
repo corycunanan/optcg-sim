@@ -41,6 +41,7 @@ vi.mock("@/components/ui", () => {
   };
 });
 
+import { STARTER_THEMES } from "@/lib/board-theme/starters";
 import { NavMenu } from "./nav-menu";
 
 let renderer: ReactTestRenderer | null = null;
@@ -65,43 +66,22 @@ describe("NavMenu animation speed (OPT-1126)", () => {
     ).toBe("1");
   });
 
-  it("offers board ambience with Leaves chosen by default (OPT-1175)", () => {
-    act(() => {
-      renderer = create(<NavMenu onLeave={vi.fn()} matchClosed={false} />);
-    });
-    const items = renderer!.root
-      .findAll((node) => node.props["data-radio-item"] !== undefined)
-      .map((node) => node.props["data-radio-item"]);
-    expect(items.slice(4, 7)).toEqual(["leaves", "petals", "off"]);
-    expect(
-      renderer!.root.findAll((node) => node.props["data-radio-value"] !== undefined)[1]
-        .props["data-radio-value"]
-    ).toBe("leaves");
-  });
 });
 
-describe("NavMenu playmat colour", () => {
-  it("offers the eight playmat presets with Navy chosen by default", () => {
+describe("NavMenu board theme", () => {
+  it("lists the starter themes with Ship deck chosen by default", () => {
     act(() => {
       renderer = create(<NavMenu onLeave={vi.fn()} matchClosed={false} />);
     });
     const items = renderer!.root
       .findAll((node) => node.props["data-radio-item"] !== undefined)
       .map((node) => node.props["data-radio-item"]);
-    expect(items.slice(7)).toEqual([
-      "navy",
-      "charcoal",
-      "forest",
-      "oxblood",
-      "teal",
-      "meadow",
-      "hills",
-      "slate",
-    ]);
+    expect(items.slice(4)).toEqual(STARTER_THEMES.map((theme) => theme.id));
     expect(
-      renderer!.root.findAll((node) => node.props["data-radio-value"] !== undefined)[2]
-        .props["data-radio-value"]
-    ).toBe("navy");
+      renderer!.root.findAll(
+        (node) => node.props["data-radio-value"] !== undefined
+      )[1].props["data-radio-value"]
+    ).toBe("starter:ship-deck");
   });
 });
 
