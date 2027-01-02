@@ -40,6 +40,7 @@ model User {
   isAdmin       Boolean   @default(false) @map("is_admin")
   theme         String    @default("default")
   animationSpeed Float    @default(1) @map("animation_speed") // Game animation speed (OPT-1126): 0.75, 1, 1.5 or 2
+  boardThemeId  String?   @map("board_theme_id") // Active board theme: a BoardTheme id or "starter:<slug>"; null = default
   lastSeen      DateTime? @map("last_seen")
   activeLobbyId String?   @map("active_lobby_id")
   createdAt     DateTime  @default(now())
@@ -48,6 +49,8 @@ model User {
   accounts Account[]
   sessions Session[]
   decks    Deck[]
+  boardThemes      BoardTheme[]
+  boardThemeImages BoardThemeImage[]
 
   // Social
   sentRequests      FriendRequest[] @relation("SentRequests")
@@ -213,6 +216,35 @@ model Errata {
 }
 
 // ─── Deck ───────────────────────────────────────────────────
+
+/// A saved board theme. Only its owner ever reads it.
+model BoardTheme {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  name      String
+  config    Json // BoardThemeConfig (src/lib/board-theme/config.ts)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("board_themes")
+}
+
+/// A playmat picture its owner uploaded, resized by the browser first.
+model BoardThemeImage {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  data        Bytes
+  contentType String   @map("content_type")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("board_theme_images")
+}
 
 model Deck {
   id           String   @id @default(uuid())
