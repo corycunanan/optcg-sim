@@ -23,6 +23,11 @@ const IN_BOARD_BTN = "text-base focus-visible:ring-4";
 /** In-board overline (TYPOGRAPHY.md): every turn label shares it. */
 const TURN_LABEL = "text-base font-semibold tracking-wider uppercase";
 
+/** The match stat rows' tile (match-stats.tsx): the turn stack at the right
+ *  edge wears the same surface so it reads on any board background. */
+const HUD_TILE =
+  "border-gb-border bg-gb-hud-row flex h-10 items-center justify-end rounded-md border px-3 whitespace-nowrap";
+
 /**
  * The phase the turn controls name (OPT-1070): the battle step while a battle
  * runs ("COUNTER STEP"), else the turn phase ("MAIN PHASE").
@@ -141,13 +146,12 @@ export function getPromptAnnouncement(
 }
 
 /**
- * The turn's readouts and actions, at the board's two side edges at mid
- * height. There is no middle strip. Left: a badge naming whose turn it is
- * (green for the viewer, yellow for the opponent) and the turn number.
- * Right, between the two match stat columns: the phase name above the End
- * phase button, which is there only in the viewer's Main Phase. The button's
- * slot keeps its height when empty, so the phase name never moves. Undo,
- * Skip and Show prompt sit to the button's left.
+ * The turn's readouts and actions, stacked at the board's right edge at mid
+ * height, between the two match stat columns, on the stat rows' tiles: whose
+ * turn it is (green for the viewer, yellow for the opponent), the turn
+ * number, the phase name, then the End phase button, which is there only in
+ * the viewer's Main Phase. The button's slot keeps its height when empty, so
+ * the stack never moves. Undo, Skip and Show prompt sit to the button's left.
  */
 export const TurnControls = React.memo(function TurnControls({
   sides,
@@ -194,66 +198,65 @@ export const TurnControls = React.memo(function TurnControls({
         {promptAnnouncement}
       </p>
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-6 z-20 flex -translate-y-1/2 items-center gap-3"
-      >
-        <span
-          data-testid="turn-badge"
-          data-side={sides.bottomActive ? "you" : "opponent"}
-          className={cn(
-            TURN_LABEL,
-            "rounded border px-3 py-1 whitespace-nowrap",
-            sides.bottomActive
-              ? "bg-gb-accent-green/20 border-gb-accent-green/50 text-gb-accent-green"
-              : "bg-gb-accent-amber/20 border-gb-accent-amber/50 text-gb-accent-amber"
-          )}
-        >
-          {sides.bottomActive ? sides.labels[0] : sides.labels[1]}
-        </span>
-        <span
-          data-testid="turn-number"
-          className={cn(
-            TURN_LABEL,
-            "text-gb-text-dim whitespace-nowrap tabular-nums"
-          )}
-        >
-          Turn {turnNumber ?? "\u2014"}
-        </span>
-      </div>
-
-      <div className="pointer-events-none absolute top-1/2 right-6 z-20 flex h-10 -translate-y-1/2 items-center justify-end gap-2">
-        <div className="absolute right-0 bottom-full mb-1 flex flex-col items-end gap-2">
-          {rejectionReason && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="pointer-events-auto flex max-w-64 items-start gap-2 text-right text-base"
-            >
-              <span className="text-gb-accent-amber font-semibold" aria-hidden>
-                &#x26A1;
-              </span>
-              <span className="text-gb-text-dim">
-                Not available &mdash; {rejectionReason}
-              </span>
-            </div>
-          )}
+      <div className="pointer-events-none absolute top-1/2 right-6 z-20 flex -translate-y-1/2 flex-col items-end gap-2">
+        {rejectionReason && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-auto absolute top-0 right-full mr-3 flex w-64 items-start justify-end gap-2 text-right text-base"
+          >
+            <span className="text-gb-accent-amber font-semibold" aria-hidden>
+              &#x26A1;
+            </span>
+            <span className="text-gb-text-dim">
+              Not available &mdash; {rejectionReason}
+            </span>
+          </div>
+        )}
+        {/* One width for all three tiles: the widest label sets it. */}
+        <div className="flex flex-col items-stretch gap-2">
+          <span
+            aria-hidden="true"
+            data-testid="turn-badge"
+            data-side={sides.bottomActive ? "you" : "opponent"}
+            className={cn(
+              TURN_LABEL,
+              HUD_TILE,
+              sides.bottomActive
+                ? "text-gb-accent-green"
+                : "text-gb-accent-amber"
+            )}
+          >
+            {sides.bottomActive ? sides.labels[0] : sides.labels[1]}
+          </span>
+          <span
+            aria-hidden="true"
+            data-testid="turn-number"
+            className={cn(
+              TURN_LABEL,
+              HUD_TILE,
+              "text-gb-text-bright tabular-nums"
+            )}
+          >
+            Turn {turnNumber ?? "\u2014"}
+          </span>
           <span
             aria-hidden="true"
             data-testid="turn-phase"
-            className={cn(TURN_LABEL, "text-gb-text-bright whitespace-nowrap")}
+            className={cn(TURN_LABEL, HUD_TILE, "text-gb-text-bright")}
           >
             {phaseLabel}
           </span>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2 whitespace-nowrap">
-          {/* Hidden modal prompt indicator */}
+        {/* The action row keeps its height when empty, so the stack never
+            moves. Undo, Skip and Show prompt sit to End phase's left. */}
+        <div className="flex h-10 items-center justify-end gap-2 whitespace-nowrap">
           {activePrompt && isPromptHidden && (
             <GameButton
               variant="green"
               size="sm"
-              className={IN_BOARD_BTN}
+              className={cn(IN_BOARD_BTN, "pointer-events-auto")}
               onClick={onShowPrompt ?? (() => {})}
             >
               Show Prompt
@@ -269,7 +272,7 @@ export const TurnControls = React.memo(function TurnControls({
               <GameButton
                 variant="secondary"
                 size="sm"
-                className={IN_BOARD_BTN}
+                className={cn(IN_BOARD_BTN, "pointer-events-auto")}
                 onClick={() => onAction({ type: "PASS" })}
               >
                 Skip
@@ -280,23 +283,27 @@ export const TurnControls = React.memo(function TurnControls({
             <GameButton
               variant="secondary"
               size="sm"
-              className={IN_BOARD_BTN}
+              className={cn(IN_BOARD_BTN, "pointer-events-auto")}
               onClick={() => onAction({ type: "UNDO" })}
             >
               Undo
             </GameButton>
           )}
+
+          {canEndPhase && (
+            <GameButton
+              variant="green"
+              size="sm"
+              className={cn(
+                IN_BOARD_BTN,
+                "pointer-events-auto whitespace-nowrap"
+              )}
+              onClick={() => onAction({ type: "ADVANCE_PHASE" })}
+            >
+              End {phase} &rarr;
+            </GameButton>
+          )}
         </div>
-        {canEndPhase && (
-          <GameButton
-            variant="green"
-            size="sm"
-            className={cn(IN_BOARD_BTN, "pointer-events-auto whitespace-nowrap")}
-            onClick={() => onAction({ type: "ADVANCE_PHASE" })}
-          >
-            End {phase} &rarr;
-          </GameButton>
-        )}
       </div>
     </div>
   );

@@ -43,11 +43,12 @@ export function matchStatValues(player: PlayerState): MatchStatValues {
 const MATCH_STATS_TOP = 72;
 /** Each column keeps to its own half of the board; rows shrink to fit on
  *  short viewports instead of running into the other player's column. */
-/** Half-heights the End phase control needs between the two columns: the
- *  phase name and button reach this far above and below the middle. Only
+/** Half-heights the turn stack needs between the two columns: its three
+ *  tiles and the End phase slot (4 x 40px + 3 x 8px) reach 92px above and
+ *  below the middle, plus an 8px gap. Only
  *  short boards feel it; the rows shrink to stay clear. */
-const CONTROL_ABOVE = 60;
-const CONTROL_BELOW = 32;
+const CONTROL_ABOVE = 100;
+const CONTROL_BELOW = 100;
 const TOP_COLUMN_STYLE = {
   top: MATCH_STATS_TOP,
   maxHeight: `calc(50% - ${MATCH_STATS_TOP + CONTROL_ABOVE}px)`,
