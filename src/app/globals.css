@@ -465,8 +465,6 @@
   --gb-text-shadow-felt: 0 1px 3px rgb(0 0 0 / 0.9); /* text over the felt */
   /* The table and playmat (playmat.tsx). The wood's wash keeps it quiet
      behind the board; each preset colour multiplies the grey felt. */
-  --gb-table-wash: oklch(13% 0.015 60 / 0.56);
-  --gb-table-edge: oklch(0% 0 0 / 0.4);
   --gb-playmat-navy: #182440;
   --gb-playmat-charcoal: #1e2026;
   --gb-playmat-forest: #14291e;
@@ -505,6 +503,12 @@
   --gb-fx-petal-2: #f7dbe3;
   --gb-fx-petal-3: #efb2c4;
   --gb-fx-petal-4: #fff1f5;
+  --gb-fx-snow-1: #ffffff;
+  --gb-fx-snow-2: #e6eeff;
+  --gb-fx-snow-3: #d5e2fb;
+  --gb-fx-firefly-1: #ffe27a;
+  --gb-fx-firefly-2: #d9ff8a;
+  --gb-fx-firefly-3: #ffd15c;
   --gb-fx-confetti-1: #f3c14b;
   --gb-fx-confetti-2: #ffffff;
   --gb-fx-confetti-3: #e0584a;
@@ -1284,37 +1288,40 @@ body {
   width: 100px;
 }
 
-/* The board's table: hinoki wood under a dark wash, darker at the edges. */
-.gb-table {
-  background-color: var(--gb-board);
-  background-image:
-    radial-gradient(
-      ellipse 80% 75% at 50% 50%,
-      transparent 55%,
-      var(--gb-table-edge) 100%
-    ),
-    linear-gradient(var(--gb-table-wash), var(--gb-table-wash)),
-    url("/images/board/hinoki-table.jpg");
-  background-size: 100% 100%, 100% 100%, 760px auto;
-  background-repeat: no-repeat, no-repeat, repeat;
+/* The board theme (board-backdrop.tsx, playmat.tsx). The texture, filter and
+   wash values come from the theme as `--bt-*` properties. */
+.gb-table { background-color: var(--gb-board); }
+.gb-backdrop-texture {
+  background: var(--bt-texture) center / var(--bt-tile) repeat;
+  filter: var(--bt-filter);
+}
+.gb-backdrop-wash {
+  background-color: var(--bt-wash-color);
+  opacity: var(--bt-wash);
 }
 
-/* The felt playmat (playmat.tsx): 40 board px past the field on every side,
-   with the large hard elevation shadow. Layers, top first: the sea chart in
-   dark ink, the preset colour, the grey felt; both upper layers multiply. */
+/* The felt playmat: 40 board px past the field on every side, with the large
+   hard elevation shadow. Over the preset colour (or the player's image), the
+   sea chart and the grey felt multiply. */
 .gb-playmat {
   --gb-playmat-color: var(--gb-playmat-navy);
   inset: -40px;
   border-radius: 14px;
   box-shadow: var(--shadow-elevation-lg);
-  background-image:
-    url("/images/board/playmat-sea-chart.jpg"),
-    linear-gradient(var(--gb-playmat-color), var(--gb-playmat-color)),
-    url("/images/board/playmat-felt.jpg");
-  background-size: cover, 100% 100%, 300px auto;
-  background-position: center;
-  background-repeat: no-repeat, no-repeat, repeat;
-  background-blend-mode: multiply, multiply, normal;
+  background-color: var(--gb-playmat-color);
+  isolation: isolate;
+}
+.gb-playmat-image {
+  object-position: var(--bt-position);
+  filter: var(--bt-filter);
+}
+.gb-playmat-chart {
+  background: url("/images/board/playmat-sea-chart.jpg") center / cover no-repeat;
+  mix-blend-mode: multiply;
+}
+.gb-playmat-felt {
+  background: url("/images/board/playmat-felt.jpg") center / 300px auto repeat;
+  mix-blend-mode: multiply;
 }
 .gb-playmat[data-playmat="charcoal"] { --gb-playmat-color: var(--gb-playmat-charcoal); }
 .gb-playmat[data-playmat="forest"] { --gb-playmat-color: var(--gb-playmat-forest); }

@@ -16,14 +16,29 @@ function sequence(...values: number[]) {
 }
 
 describe("ambient drift (OPT-1175)", () => {
-  it("enters from the left edge 55% of the time, else from the top", () => {
+  it("enters from an upwind edge, in proportion to the wind across it", () => {
     // depth, front, rot, spin, flip, flipV, color, sway, edge, position
-    const left = spawnParticle(1000, 500, false, sequence(0.5, 0.9, 0, 0.5, 0, 0, 0, 0, 0.2, 0.5));
-    expect(left.x).toBe(-20);
-    expect(left.y).toBe(200);
-    const top = spawnParticle(1000, 500, false, sequence(0.5, 0.9, 0, 0.5, 0, 0, 0, 0, 0.8, 0.5));
-    expect(top.y).toBe(-20);
-    expect(top.x).toBe(400);
+    const spawn = (edge: number, heading?: number) =>
+      spawnParticle(1000, 500, false, sequence(0.5, 0.9, 0, 0.5, 0, 0, 0, 0, edge, 0.5), { heading });
+    expect(spawn(0.2)).toMatchObject({ x: -20, y: 250 });
+    expect(spawn(0.8)).toMatchObject({ x: 500, y: -20 });
+    expect(spawn(0.2, 180)).toMatchObject({ x: 1020, y: 250 });
+    expect(spawn(0.8, 270)).toMatchObject({ x: 500, y: 520 });
+  });
+
+  it("turns and speeds the wind", () => {
+    const make = () =>
+      spawnParticle(1000, 500, true, sequence(0.5, 0.9, 0, 0.5, 0.5));
+    const left = make();
+    const from = { x: left.x, y: left.y };
+    stepParticle(left, 0.05, 1, 1000, 500, 1, { heading: 215 });
+    expect(left.x).toBeLessThan(from.x);
+    expect(left.y).toBeLessThan(from.y);
+    const slow = make();
+    const fast = make();
+    stepParticle(slow, 0.05, 1, 1000, 500, 1);
+    stepParticle(fast, 0.05, 1, 1000, 500, 1, { speed: 2 });
+    expect(fast.x - from.x).toBeCloseTo(2 * (slow.x - from.x));
   });
 
   it("puts a few particles in front, larger", () => {

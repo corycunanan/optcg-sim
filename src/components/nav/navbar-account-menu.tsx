@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { LogOut, Palette, Settings, UserRound } from "lucide-react";
+import { LogOut, Palette, Scale, Settings, UserRound } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { DeckNavigationGuardLink } from "@/components/deck-builder/deck-navigation-guard";
 import { NavbarDropdownSurface } from "@/components/nav/navbar-dropdown-surface";
@@ -129,6 +129,17 @@ export function NavbarAccountMenu({ user, theme }: NavbarAccountMenuProps) {
                         <Settings className="size-4" aria-hidden="true" />
                         Settings
                       </button>
+                    </NavigationMenuLink>
+                  </li>
+                  <li>
+                    <NavigationMenuLink asChild>
+                      <DeckNavigationGuardLink
+                        href="/licenses"
+                        className={accountItemStyles}
+                      >
+                        <Scale className="size-4" aria-hidden="true" />
+                        Licenses
+                      </DeckNavigationGuardLink>
                     </NavigationMenuLink>
                   </li>
                   <li>
