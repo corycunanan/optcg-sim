@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_THEME } from "@/lib/board-theme/starters";
+import { DEFAULT_THEME, starterTheme } from "@/lib/board-theme/starters";
 
 const api = vi.hoisted(() => ({
   apiGet: vi.fn(),
@@ -19,6 +20,7 @@ import {
   resetThemeLibrary,
   saveTheme,
   setActiveTheme,
+  THEME_CACHE_KEY,
 } from "./use-theme-library";
 
 const config = {
@@ -77,5 +79,20 @@ describe("theme library", () => {
     expect(api.apiPut).toHaveBeenLastCalledWith("/api/board-themes/active", {
       themeId: "starter:great-wave",
     });
+  });
+
+  it("keeps a newer choice when an older switch fails late", async () => {
+    let fail = (_: Error) => {};
+    api.apiPut.mockReturnValueOnce(
+      new Promise((_resolve, reject) => (fail = reject))
+    );
+    api.apiPut.mockResolvedValue({});
+    const first = setActiveTheme("starter:great-wave");
+    await setActiveTheme("starter:night-harbor");
+    fail(new Error("offline"));
+    await expect(first).rejects.toThrow();
+    expect(
+      JSON.parse(window.localStorage.getItem(THEME_CACHE_KEY) ?? "null")
+    ).toEqual(starterTheme("starter:night-harbor")?.config);
   });
 });
