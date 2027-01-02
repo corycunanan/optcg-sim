@@ -72,11 +72,36 @@ describe("NavMenu animation speed (OPT-1126)", () => {
     const items = renderer!.root
       .findAll((node) => node.props["data-radio-item"] !== undefined)
       .map((node) => node.props["data-radio-item"]);
-    expect(items.slice(4)).toEqual(["leaves", "petals", "off"]);
+    expect(items.slice(4, 7)).toEqual(["leaves", "petals", "off"]);
     expect(
       renderer!.root.findAll((node) => node.props["data-radio-value"] !== undefined)[1]
         .props["data-radio-value"]
     ).toBe("leaves");
+  });
+});
+
+describe("NavMenu playmat colour", () => {
+  it("offers the eight playmat presets with Navy chosen by default", () => {
+    act(() => {
+      renderer = create(<NavMenu onLeave={vi.fn()} matchClosed={false} />);
+    });
+    const items = renderer!.root
+      .findAll((node) => node.props["data-radio-item"] !== undefined)
+      .map((node) => node.props["data-radio-item"]);
+    expect(items.slice(7)).toEqual([
+      "navy",
+      "charcoal",
+      "forest",
+      "oxblood",
+      "teal",
+      "meadow",
+      "hills",
+      "slate",
+    ]);
+    expect(
+      renderer!.root.findAll((node) => node.props["data-radio-value"] !== undefined)[2]
+        .props["data-radio-value"]
+    ).toBe("navy");
   });
 });
 

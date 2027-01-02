@@ -44,6 +44,7 @@ import { fieldArrivingInstanceIds } from "@/lib/game/card-motion";
 import { grantsStageCounter } from "@/lib/game/counter-eligibility";
 import { TurnControls, turnSides } from "./turn-controls";
 import { TurnVignette } from "./turn-vignette";
+import { Playmat } from "./playmat";
 import { CardAnimationLayer } from "./card-animation-layer";
 import { BoardNavbar } from "./board-navbar";
 import { OpponentField } from "./opponent-field";
@@ -80,6 +81,7 @@ import { ActionFeedbackProvider } from "./action-feedback";
 import { useCardSpotlight } from "@/hooks/use-card-spotlight";
 import { useEventPlayback } from "@/hooks/use-event-playback";
 import { useAmbientSetting } from "@/hooks/use-ambient-setting";
+import { usePlaymatSetting } from "@/hooks/use-playmat-setting";
 import { useDeckLook } from "@/hooks/use-deck-look";
 import { collectDeckLooks, indexDeckLooks } from "@/lib/game/deck-look";
 import { DeckLookFan } from "./deck-look-fan";
@@ -295,6 +297,7 @@ function BoardLayoutInner({
   // OPT-1040: prompts and board input wait for the update's effects to play.
   const effectsPlaying = useEventPlayback(eventLog);
   const ambient = useAmbientSetting();
+  const playmat = usePlaymatSetting();
   const boardBlocked = spotlight.isBlockingPrompt || effectsPlaying;
   const dispatchBoardAction = useCallback(
     (action: GameAction) => {
@@ -1168,7 +1171,7 @@ function BoardLayoutInner({
       onDragEnd={drag.handleDragEnd}
       onDragCancel={drag.handleDragCancel}
     >
-    <div ref={boardRootRef} className="relative h-full w-full overflow-hidden bg-gb-board">
+    <div ref={boardRootRef} className="gb-table relative h-full w-full overflow-hidden">
       {/* ── Turn vignette: first, so everything paints over it ──────── */}
       <TurnVignette
         side={
@@ -1179,6 +1182,24 @@ function BoardLayoutInner({
               : "opponent"
         }
       />
+
+      {/* The felt playmat, in the field's box: before the ambient drift,
+          so back leaves cross the mat and still pass behind every zone. */}
+      <div
+        className="pointer-events-none absolute inset-x-0 flex justify-center"
+        style={{ top: boardTop }}
+      >
+        <div
+          className="relative shrink-0"
+          style={{
+            width: FIELD_W,
+            height: BOARD_CONTENT_H,
+            zoom: boardScale,
+          }}
+        >
+          <Playmat color={playmat.color} />
+        </div>
+      </div>
 
       {/* Ambient drift (OPT-1175): after the vignette, so its back
           leaves pass behind every zone. */}
