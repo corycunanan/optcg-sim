@@ -101,6 +101,33 @@ describe("EventLog chat", () => {
     expect(panel.dataset.chatting).toBeUndefined();
   });
 
+  it("keeps the chat panel while focus moves within it", () => {
+    const { container } = render(
+      <EventLog events={[]} cardDb={cardDb} myIndex={0} chat={makeChat()} />,
+    );
+    const input = screen.getByRole("textbox", { name: "Chat with your opponent" });
+    const log = screen.getByRole("log");
+    const panel = container.firstElementChild as HTMLElement;
+
+    act(() => input.focus());
+    expect(panel.dataset.chatting).toBe("true");
+    // Clicking the log while typing moves focus to the log, not away.
+    act(() => log.focus());
+    expect(panel.dataset.chatting).toBe("true");
+
+    act(() => log.blur());
+    expect(panel.dataset.chatting).toBeUndefined();
+  });
+
+  it("sits below prompts, scrims and modals", () => {
+    const { container } = render(
+      <EventLog events={[]} cardDb={cardDb} myIndex={0} chat={makeChat()} />,
+    );
+    const panel = container.firstElementChild as HTMLElement;
+    // The hidden-pick scrim (z-10) is the lowest prompt layer.
+    expect(panel.className).toContain("z-[5]");
+  });
+
   it("never takes Enter while a prompt owns it", () => {
     render(
       <EventLog
