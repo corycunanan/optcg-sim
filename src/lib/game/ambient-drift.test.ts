@@ -3,7 +3,6 @@ import {
   AMBIENT_THEMES,
   FRONT_SHARE,
   gustAt,
-  isAmbientSetting,
   particleCount,
   spawnParticle,
   stepParticle,
@@ -71,10 +70,5 @@ describe("ambient drift (OPT-1175)", () => {
     expect(particleCount("leaves", 1200, 675, 1)).toBe(AMBIENT_THEMES.leaves.count);
     expect(particleCount("petals", 600, 675, 1)).toBe(AMBIENT_THEMES.petals.count / 2);
     expect(particleCount("leaves", 4000, 4000, 1)).toBe(51);
-  });
-
-  it("recognizes stored settings", () => {
-    expect(isAmbientSetting("petals")).toBe(true);
-    expect(isAmbientSetting("snow")).toBe(false);
   });
 });

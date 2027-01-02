@@ -231,7 +231,7 @@ describe("Navbar", () => {
         '[data-slot="navigation-menu-content"], svg'
       )
     ).toHaveLength(0);
-    expect(linksScroller?.querySelectorAll("a")).toHaveLength(4);
+    expect(linksScroller?.querySelectorAll("a")).toHaveLength(5);
     // Nothing in the bar anchors a menu any more, so the dead CSS anchor class
     // must not survive on a link either.
     for (const link of linksScroller?.querySelectorAll("a") ?? []) {

@@ -51,7 +51,10 @@ import { CardAnimationLayer } from "./card-animation-layer";
 import { BoardNavbar } from "./board-navbar";
 import { OpponentField } from "./opponent-field";
 import { PlayerField } from "./player-field";
-import { ZonePositionProvider, useZonePosition } from "@/contexts/zone-position-context";
+import {
+  ZonePositionProvider,
+  useZonePosition,
+} from "@/contexts/zone-position-context";
 import { ActiveEffectsProvider } from "@/contexts/active-effects-context";
 import { EffectAvailabilityProvider } from "@/contexts/effect-availability-context";
 import {
@@ -75,15 +78,12 @@ import { useAttackRedirectedPulse } from "@/hooks/use-attack-redirected-pulse";
 import { useLifeScriedPulse } from "@/hooks/use-life-scried-pulse";
 import { useDeckShuffledPulse } from "@/hooks/use-deck-shuffled-pulse";
 import { useHandAnimationState } from "@/hooks/use-hand-animation-state";
-import type {
-  AcceptedGameUpdate,
-  ActionRejection,
-} from "@/hooks/use-game-ws";
+import type { AcceptedGameUpdate, ActionRejection } from "@/hooks/use-game-ws";
 import { ActionFeedbackProvider } from "./action-feedback";
 import { useCardSpotlight } from "@/hooks/use-card-spotlight";
 import { useEventPlayback } from "@/hooks/use-event-playback";
 import { useBoardTheme } from "@/hooks/use-board-theme";
-import { BUILTIN_IMAGE_URLS } from "@/lib/board-theme/starters";
+import { matImageUrl } from "@/lib/board-theme/resolve";
 import { useDeckLook } from "@/hooks/use-deck-look";
 import { collectDeckLooks, indexDeckLooks } from "@/lib/game/deck-look";
 import { DeckLookFan } from "./deck-look-fan";
@@ -293,7 +293,7 @@ function BoardLayoutInner({
     me,
     opp,
     myIndex,
-    bottomPlayerIndex,
+    bottomPlayerIndex
   );
   const bottomPlayer = composition.bottom;
   const topPlayer = composition.top;
@@ -311,8 +311,7 @@ function BoardLayoutInner({
   // OPT-1179: Undo in the top bar and the opponent's request (UNDO-SPEC §5, §6).
   const undoButtonFull = resolveUndoButton(undo, canUndo, myIndex);
   const undoButton =
-    !boardInputEnabled ||
-    (undoButtonFull?.kind !== "withdraw" && boardBlocked)
+    !boardInputEnabled || (undoButtonFull?.kind !== "withdraw" && boardBlocked)
       ? null
       : undoButtonFull;
   const incomingUndo =
@@ -347,8 +346,7 @@ function BoardLayoutInner({
   const modalRouting = useBoardModalRouting({
     activePrompt: autoAnsweredPrompt ? null : activePrompt,
     activePromptId,
-    promptBlocked:
-      !interactiveBoardOverlaysEnabled || boardBlocked,
+    promptBlocked: !interactiveBoardOverlaysEnabled || boardBlocked,
     me,
     opp,
     cardDb,
@@ -362,7 +360,10 @@ function BoardLayoutInner({
     view: interactiveBoardOverlaysEnabled
       ? mulliganViewOf({ pregame, activePrompt, myIndex })
       : null,
-    hand: composition.bottomOwner === "me" ? (bottomPlayer?.hand ?? EMPTY_HAND) : EMPTY_HAND,
+    hand:
+      composition.bottomOwner === "me"
+        ? (bottomPlayer?.hand ?? EMPTY_HAND)
+        : EMPTY_HAND,
     promptId: activePromptId,
     onAction,
   });
@@ -507,8 +508,8 @@ function BoardLayoutInner({
     : placePick?.placeById
       ? placePick.placeById
       : donMoveActive
-      ? donMove.model?.byId
-      : (donPick.model?.byId ?? modalRouting.targetSelection.model?.byId);
+        ? donMove.model?.byId
+        : (donPick.model?.byId ?? modalRouting.targetSelection.model?.byId);
   const { toggle: toggleTarget } = modalRouting.targetSelection;
   const { toggle: toggleDon } = donPick;
   const { toggle: toggleDonMove } = donMove;
@@ -519,11 +520,18 @@ function BoardLayoutInner({
       togglePlace
         ? togglePlace(instanceId)
         : donMoveActive
-        ? toggleDonMove(instanceId)
-        : donPickActive
-          ? toggleDon(instanceId)
-          : toggleTarget(instanceId),
-    [donMoveActive, donPickActive, toggleDon, toggleDonMove, togglePlace, toggleTarget],
+          ? toggleDonMove(instanceId)
+          : donPickActive
+            ? toggleDon(instanceId)
+            : toggleTarget(instanceId),
+    [
+      donMoveActive,
+      donPickActive,
+      toggleDon,
+      toggleDonMove,
+      togglePlace,
+      toggleTarget,
+    ]
   );
   // Step 2 of a move previews the staged DON!! under the chosen Character.
   const previewDonCountByCard = modalRouting.isPromptHidden
@@ -536,10 +544,14 @@ function BoardLayoutInner({
   // `donMoveDragEnabled` is the prompt-answering drag: any board-input lock
   // taken while a prompt is open must leave it on (see `isPromptAnswerDrag`).
   const donMoveDragEnabled =
-    !spectatorMode && donMoveActive && donMoveDragAllowed && !modalRouting.isPromptHidden;
+    !spectatorMode &&
+    donMoveActive &&
+    donMoveDragAllowed &&
+    !modalRouting.isPromptHidden;
   const onRedistributeDrop = useCallback(
-    (_fromCardId: string, donId: string, toCardId: string) => dropDonMove(donId, toCardId),
-    [dropDonMove],
+    (_fromCardId: string, donId: string, toCardId: string) =>
+      dropDonMove(donId, toCardId),
+    [dropDonMove]
   );
 
   // Drag a cost-area DON!! onto its recipient when an effect gives one DON!!
@@ -560,29 +572,38 @@ function BoardLayoutInner({
       modalRouting.isPromptHidden,
       boardPrompt,
       me,
-    ],
+    ]
   );
   const giveDonDragEnabled = giveDrag !== null && !boardBlocked;
   const onGiveDonDrop = useCallback(
     (toCardId: string) => {
       if (!giveDonDragEnabled || !giveDrag.recipientIds.has(toCardId)) return;
-      dispatchBoardAction({ type: "SELECT_TARGET", selectedInstanceIds: [toCardId] });
+      dispatchBoardAction({
+        type: "SELECT_TARGET",
+        selectedInstanceIds: [toCardId],
+      });
     },
-    [giveDonDragEnabled, giveDrag, dispatchBoardAction],
+    [giveDonDragEnabled, giveDrag, dispatchBoardAction]
   );
 
   /* ── Derived state from extracted hooks ───────────────────────────── */
 
   const { boardScale, boardTop, playerHandTop } = computeBoardScaling(viewport);
 
-  const bs = useBattleState(me, opp, myIndex, turn, cardDb, isMyTurn, battlePhase, matchClosed);
+  const bs = useBattleState(
+    me,
+    opp,
+    myIndex,
+    turn,
+    cardDb,
+    isMyTurn,
+    battlePhase,
+    matchClosed
+  );
   // Block/Skip and blocker selection yield to a pending in-place SELECT_TARGET
   // (OPT-897): the server only accepts the target response until it resolves.
   const blockStepInputEnabled =
-    boardInputEnabled &&
-    bs.inBlockStep &&
-    !pickActive &&
-    !boardBlocked;
+    boardInputEnabled && bs.inBlockStep && !pickActive && !boardBlocked;
 
   // Block Step and Counter Step answer through the effect modal (Prompt Spec
   // §7). The defender gets Pass + Confirm; the attacker gets the waiting
@@ -617,15 +638,15 @@ function BoardLayoutInner({
     if (!bs.battleInfo) return null;
     return plainBattleLine(
       { name: bs.battleInfo.attackerName, power: bs.battleInfo.attackerPower },
-      { name: bs.battleInfo.defenderName, power: bs.battleInfo.defenderPower },
+      { name: bs.battleInfo.defenderName, power: bs.battleInfo.defenderPower }
     );
   }, [livePreview, myIndex, cardDb, bs.battleInfo]);
   const battleStepKey = battleStep
     ? `${bs.battle?.battleId ?? ""}:${battleStep.kind}`
     : null;
-  const [hiddenBattleStepKey, setHiddenBattleStepKey] = useState<
-    string | null
-  >(null);
+  const [hiddenBattleStepKey, setHiddenBattleStepKey] = useState<string | null>(
+    null
+  );
   // While the opponent answers a prompt, the waiting player gets the same
   // modal read-only (§10). Only the worker's waiting view drives it, and the
   // Block or Counter Step modal wins when one is open.
@@ -639,9 +660,7 @@ function BoardLayoutInner({
       ? waitingPrompt
       : null;
   const waitingKey = waitingView ? waitingPromptKey(waitingView) : null;
-  const [hiddenWaitingKey, setHiddenWaitingKey] = useState<string | null>(
-    null
-  );
+  const [hiddenWaitingKey, setHiddenWaitingKey] = useState<string | null>(null);
   const waitingHidden = waitingKey !== null && hiddenWaitingKey === waitingKey;
   const mulliganModal = !effectModalPrompt ? mulliganFan.modal : null;
   const effectModalOpen =
@@ -689,23 +708,27 @@ function BoardLayoutInner({
   const playCounter = useCallback(
     (action: GameAction, options?: { skippedTarget?: boolean }) => {
       if (action.type === "USE_COUNTER_EVENT") {
-        const card = me?.hand.find((c) => c.instanceId === action.cardInstanceId);
+        const card = me?.hand.find(
+          (c) => c.instanceId === action.cardInstanceId
+        );
         const data = card ? cardDb[card.cardId] : undefined;
         // No card picked: leave the Event's own target prompt to ask.
         setCounterEventTarget(
-          card && bs.battle && !options?.skippedTarget &&
+          card &&
+            bs.battle &&
+            !options?.skippedTarget &&
             counterEventTargetsOwnCard(data)
             ? {
                 battleId: bs.battle.battleId,
                 eventCardId: card.cardId,
                 targetInstanceId: action.counterTargetInstanceId,
               }
-            : null,
+            : null
         );
       }
       dispatchBoardAction(action);
     },
-    [me, cardDb, dispatchBoardAction, bs.battle],
+    [me, cardDb, dispatchBoardAction, bs.battle]
   );
   const counterStep = useCounterStep({
     active: counterStepActive,
@@ -715,21 +738,23 @@ function BoardLayoutInner({
     stageCounterGranted,
   });
 
-  const { orderedHand: playerOrderedHand, reorder: reorderPlayerHand } = useHandOrder(
-    me?.hand ?? [],
-  );
+  const { orderedHand: playerOrderedHand, reorder: reorderPlayerHand } =
+    useHandOrder(me?.hand ?? []);
   const { orderedHand: opponentOrderedHand } = useHandOrder(opp?.hand ?? []);
 
   const playCounterOrDispatch = useCallback(
     (action: GameAction) => {
-      if (action.type === "USE_COUNTER_EVENT" || action.type === "USE_COUNTER") {
+      if (
+        action.type === "USE_COUNTER_EVENT" ||
+        action.type === "USE_COUNTER"
+      ) {
         counterStep.reset();
         playCounter(action);
       } else {
         dispatchBoardAction(action);
       }
     },
-    [counterStep, playCounter, dispatchBoardAction],
+    [counterStep, playCounter, dispatchBoardAction]
   );
   // A drop the interruption dialog holds until the player answers it
   // (Prompt Spec §2): the card hovers over its target and nothing is sent.
@@ -753,7 +778,7 @@ function BoardLayoutInner({
         zone ? zoneRegistry.getRect(zone) : null,
         boardRootRef.current?.getBoundingClientRect() ?? null,
         outerScale,
-        computeBoardScaling(viewport).boardScale,
+        computeBoardScaling(viewport).boardScale
       );
       setPendingDrop({ ...pending, place });
     },
@@ -766,7 +791,7 @@ function BoardLayoutInner({
       outerScale,
       viewport,
       dropQuestionsOpen,
-    ],
+    ]
   );
   // The board moved on under the dialog (the card left the hand, the target
   // left the field, a prompt or the opponent took over): drop the question.
@@ -787,7 +812,9 @@ function BoardLayoutInner({
   // come back when the prompt that hid it closes.
   if (heldDrop && !pendingDrop) setPendingDrop(null);
   const pendingDropCard = pendingDrop
-    ? (me?.hand.find((card) => card.instanceId === pendingDrop.cardInstanceId) ?? null)
+    ? (me?.hand.find(
+        (card) => card.instanceId === pendingDrop.cardInstanceId
+      ) ?? null)
     : null;
   // While a prompt is open for this player, the board takes only that
   // prompt's answer (OPT-1112): no hand plays, attacks, DON!! gives or
@@ -836,10 +863,9 @@ function BoardLayoutInner({
     // names its target takes only that kind (a Leader-only Event lights the
     // Leader alone).
     const droppable = new Set(
-      ownCounterTargets(
-        me,
-        counterNeedsTarget(data) ? data : undefined,
-      ).map((card) => card.instanceId),
+      ownCounterTargets(me, counterNeedsTarget(data) ? data : undefined).map(
+        (card) => card.instanceId
+      )
     );
     const byId = new Map<string, TargetCardSelectionState>();
     for (const player of [me, opp]) {
@@ -854,7 +880,7 @@ function BoardLayoutInner({
                 selected: false,
                 eligible: false,
                 disabledReason: "Not a Counter target",
-              },
+              }
         );
       }
     }
@@ -902,7 +928,7 @@ function BoardLayoutInner({
         : heldGiveDon
           ? (giveDrag?.recipientIds ?? null)
           : null,
-    [donMoveDropTargetsFor, heldDonId, heldGiveDon, giveDrag],
+    [donMoveDropTargetsFor, heldDonId, heldGiveDon, giveDrag]
   );
 
   const reducedMotion = useReducedMotion();
@@ -912,7 +938,7 @@ function BoardLayoutInner({
   const receivedHands = receivedHandsByPlayerIndex(
     bottomPlayer?.hand ?? [],
     topPlayer?.hand ?? [],
-    bottomPlayerIndex,
+    bottomPlayerIndex
   );
 
   const deckLookIndex = useMemo(() => indexDeckLooks(deckLooks), [deckLooks]);
@@ -927,14 +953,14 @@ function BoardLayoutInner({
     zoneRegistry,
     spotlight.presentation,
     receivedHands,
-    deckLookIndex,
+    deckLookIndex
   );
   const deckLook = useDeckLook(
     deckLooks,
     cardAnimations,
     eventLog,
     bottomPlayerIndex,
-    !!reducedMotion,
+    !!reducedMotion
   );
   // A pick over the cards of an open look answers in that fan's place: the
   // look's slots step aside (keeping their boxes for the flights) while the
@@ -944,14 +970,14 @@ function BoardLayoutInner({
       centerPick && !centerPick.pick.blind
         ? matchPickLook(
             deckLook.looks.map((view) => view.look),
-            centerPick.pick.cards,
+            centerPick.pick.cards
           )
         : null,
-    [centerPick, deckLook.looks],
+    [centerPick, deckLook.looks]
   );
   const suppressedLookIds = useMemo(
     () => new Set(pickLook ? [pickLook.look.id] : []),
-    [pickLook],
+    [pickLook]
   );
   // The pick opens with the deal (OPT-1128): its cards show as their
   // flights land in the look's slots.
@@ -998,7 +1024,7 @@ function BoardLayoutInner({
       ? [bottomPlayer ?? null, topPlayer ?? null]
       : [topPlayer ?? null, bottomPlayer ?? null],
     bottomPlayerIndex,
-    zoneRegistry,
+    zoneRegistry
   );
   const displayBottomPlayer = refreshWave.display(bottomPlayer ?? null);
   const displayTopPlayer = refreshWave.display(topPlayer ?? null);
@@ -1007,13 +1033,13 @@ function BoardLayoutInner({
       refreshWave.transitions.length > 0
         ? [...cardAnimations, ...refreshWave.transitions]
         : cardAnimations,
-    [cardAnimations, refreshWave.transitions],
+    [cardAnimations, refreshWave.transitions]
   );
   const removeBoardAnimation = useCallback(
     (id: string) => {
       if (!refreshWave.removeTransition(id)) removeTransition(id);
     },
-    [refreshWave, removeTransition],
+    [refreshWave, removeTransition]
   );
   const [restedFieldIds, activeFieldIds] = useMemo(() => {
     const rested = new Set<string>();
@@ -1053,22 +1079,26 @@ function BoardLayoutInner({
       powerModPulses,
       reducedMotion,
       winnerPulseIds,
-    ],
+    ]
   );
   const attackerInstanceId = bs.battle?.attackerInstanceId ?? null;
   const defenderInstanceId = bs.battle?.targetInstanceId ?? null;
   const attackerCard = attackerInstanceId
-    ? [
+    ? ([
         bottomPlayer?.leader,
         topPlayer?.leader,
         ...(bottomPlayer?.characters ?? []),
         ...(topPlayer?.characters ?? []),
-      ].find((card) => card?.instanceId === attackerInstanceId) ?? null
+      ].find((card) => card?.instanceId === attackerInstanceId) ?? null)
     : null;
-  const playerLifeTriggerPulse = triggerPulsePlayerIndexes.has(bottomPlayerIndex);
-  const opponentLifeTriggerPulse = triggerPulsePlayerIndexes.has(topPlayerIndex);
-  const playerLifeDamagePulseNonce = lifeDamagePulseNonces.get(bottomPlayerIndex);
-  const opponentLifeDamagePulseNonce = lifeDamagePulseNonces.get(topPlayerIndex);
+  const playerLifeTriggerPulse =
+    triggerPulsePlayerIndexes.has(bottomPlayerIndex);
+  const opponentLifeTriggerPulse =
+    triggerPulsePlayerIndexes.has(topPlayerIndex);
+  const playerLifeDamagePulseNonce =
+    lifeDamagePulseNonces.get(bottomPlayerIndex);
+  const opponentLifeDamagePulseNonce =
+    lifeDamagePulseNonces.get(topPlayerIndex);
   const playerLifeScriedPulseNonce = lifeScriedPulses.get(bottomPlayerIndex);
   const opponentLifeScriedPulseNonce = lifeScriedPulses.get(topPlayerIndex);
   // While the opening hand is out, the fan owns the deck's riffle: the
@@ -1102,7 +1132,7 @@ function BoardLayoutInner({
       if (!/-(deck|trash|life)$/.test(transition.toZoneKey)) continue;
       counts.set(
         transition.toZoneKey,
-        (counts.get(transition.toZoneKey) ?? 0) + (transition.arrivalCount ?? 1),
+        (counts.get(transition.toZoneKey) ?? 0) + (transition.arrivalCount ?? 1)
       );
     }
     return counts;
@@ -1120,43 +1150,41 @@ function BoardLayoutInner({
   const mergedDonCountAdjustments = useMemo(() => {
     return mergeDonCountAdjustments(
       inFlightDonAdjustByCard,
-      refreshWave.donCountAdjustments,
+      refreshWave.donCountAdjustments
     );
-  }, [
-    inFlightDonAdjustByCard,
-    refreshWave.donCountAdjustments,
-  ]);
+  }, [inFlightDonAdjustByCard, refreshWave.donCountAdjustments]);
 
-  const bottomOrderedHand = composition.bottomOwner === "me"
-    ? playerOrderedHand
-    : opponentOrderedHand;
-  const topOrderedHand = composition.topOwner === "me"
-    ? playerOrderedHand
-    : opponentOrderedHand;
+  const bottomOrderedHand =
+    composition.bottomOwner === "me" ? playerOrderedHand : opponentOrderedHand;
+  const topOrderedHand =
+    composition.topOwner === "me" ? playerOrderedHand : opponentOrderedHand;
   const playerHandAnim = useHandAnimationState(
     cardAnimations,
     bottomOrderedHand,
-    boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "hand"),
+    boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "hand")
   );
   const oppHandAnim = useHandAnimationState(
     cardAnimations,
     topOrderedHand,
-    boardZoneKey(topPlayerIndex, bottomPlayerIndex, "hand"),
+    boardZoneKey(topPlayerIndex, bottomPlayerIndex, "hand")
   );
 
   /* ── Sleeve/DON URLs per player index ────────────────────────── */
 
-  const sleeveUrls: [string | null, string | null] = bottomPlayerIndex === 0
-    ? [bottomPlayer?.sleeveUrl ?? null, topPlayer?.sleeveUrl ?? null]
-    : [topPlayer?.sleeveUrl ?? null, bottomPlayer?.sleeveUrl ?? null];
+  const sleeveUrls: [string | null, string | null] =
+    bottomPlayerIndex === 0
+      ? [bottomPlayer?.sleeveUrl ?? null, topPlayer?.sleeveUrl ?? null]
+      : [topPlayer?.sleeveUrl ?? null, bottomPlayer?.sleeveUrl ?? null];
 
-  const donArtUrls: [string | null, string | null] = bottomPlayerIndex === 0
-    ? [bottomPlayer?.donArtUrl ?? null, topPlayer?.donArtUrl ?? null]
-    : [topPlayer?.donArtUrl ?? null, bottomPlayer?.donArtUrl ?? null];
+  const donArtUrls: [string | null, string | null] =
+    bottomPlayerIndex === 0
+      ? [bottomPlayer?.donArtUrl ?? null, topPlayer?.donArtUrl ?? null]
+      : [topPlayer?.donArtUrl ?? null, bottomPlayer?.donArtUrl ?? null];
 
-  const donBackUrls: [string | null, string | null] = bottomPlayerIndex === 0
-    ? [bottomPlayer?.donBackUrl ?? null, topPlayer?.donBackUrl ?? null]
-    : [topPlayer?.donBackUrl ?? null, bottomPlayer?.donBackUrl ?? null];
+  const donBackUrls: [string | null, string | null] =
+    bottomPlayerIndex === 0
+      ? [bottomPlayer?.donBackUrl ?? null, topPlayer?.donBackUrl ?? null]
+      : [topPlayer?.donBackUrl ?? null, bottomPlayer?.donBackUrl ?? null];
 
   // The turn badge and controls at the board edges.
   const turnBarSides = turnSides({
@@ -1179,753 +1207,800 @@ function BoardLayoutInner({
 
   return (
     <TooltipProvider delayDuration={0} disableHoverableContent>
-    <DndContext
-      sensors={drag.sensors}
-      accessibility={drag.accessibility}
-      collisionDetection={boardCollisionDetection}
-      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-      onDragStart={drag.handleDragStart}
-      onDragMove={drag.handleDragMove}
-      onDragEnd={drag.handleDragEnd}
-      onDragCancel={drag.handleDragCancel}
-    >
-    <div ref={boardRootRef} className="gb-table relative h-full w-full overflow-hidden">
-      {/* ── The theme's table, then the turn vignette over it ───────── */}
-      <BoardBackdrop background={boardTheme.background} />
-      <TurnVignette
-        side={
-          !turn || pregame || matchClosed
-            ? null
-            : turnBarSides.bottomActive
-              ? "you"
-              : "opponent"
-        }
-      />
+      <DndContext
+        sensors={drag.sensors}
+        accessibility={drag.accessibility}
+        collisionDetection={boardCollisionDetection}
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+        onDragStart={drag.handleDragStart}
+        onDragMove={drag.handleDragMove}
+        onDragEnd={drag.handleDragEnd}
+        onDragCancel={drag.handleDragCancel}
+      >
+        <div
+          ref={boardRootRef}
+          className="gb-table relative h-full w-full overflow-hidden"
+        >
+          {/* ── The theme's table, then the turn vignette over it ───────── */}
+          <BoardBackdrop background={boardTheme.background} />
+          <TurnVignette
+            side={
+              !turn || pregame || matchClosed
+                ? null
+                : turnBarSides.bottomActive
+                  ? "you"
+                  : "opponent"
+            }
+          />
 
-      {/* The felt playmat, in the field's box: before the ambient drift,
+          {/* The felt playmat, in the field's box: before the ambient drift,
           so back leaves cross the mat and still pass behind every zone. */}
-      <div
-        className="pointer-events-none absolute inset-x-0 flex justify-center"
-        style={{ top: boardTop }}
-      >
-        <div
-          className="relative shrink-0"
-          style={{
-            width: FIELD_W,
-            height: BOARD_CONTENT_H,
-            zoom: boardScale,
-          }}
-        >
-          <Playmat
-            mat={boardTheme.mat}
-            imageUrl={
-              boardTheme.mat.imageId
-                ? BUILTIN_IMAGE_URLS[boardTheme.mat.imageId]
-                : null
-            }
-          />
-        </div>
-      </div>
+          <div
+            className="pointer-events-none absolute inset-x-0 flex justify-center"
+            style={{ top: boardTop }}
+          >
+            <div
+              className="relative shrink-0"
+              style={{
+                width: FIELD_W,
+                height: BOARD_CONTENT_H,
+                zoom: boardScale,
+              }}
+            >
+              <Playmat
+                mat={boardTheme.mat}
+                imageUrl={matImageUrl(boardTheme)}
+              />
+            </div>
+          </div>
 
-      {/* Ambient drift (OPT-1175): after the vignette, so its back
+          {/* Ambient drift (OPT-1175): after the vignette, so its back
           leaves pass behind every zone. */}
-      {boardTheme.particles.kind !== "none" && (
-        <AmbientLayer
-          theme={boardTheme.particles.kind}
-          amount={boardTheme.particles.amount}
-          heading={boardTheme.particles.direction}
-          speed={boardTheme.particles.speed / 100}
-          size={boardTheme.particles.size / 100}
-          frontShare={boardTheme.particles.front / 100}
-          boardScale={boardScale}
-        />
-      )}
-
-      {/* ── Navbar ──────────────────────────────────────────────────── */}
-      <BoardNavbar
-        turnNumber={turn?.number ?? null}
-        isMyTurn={isMyTurn}
-        phaseLabel={phaseLabel}
-        interactionMode={interactionMode}
-        playerIndex={myIndex}
-        connectionStatus={connectionStatus}
-        onLeave={onLeave}
-        onConcede={() => dispatchBoardAction({ type: "CONCEDE" })}
-        matchClosed={matchClosed}
-        leavingGame={leavingGame}
-        undoControl={
-          undoButton ? (
-            <UndoNavButton state={undoButton} onAction={dispatchBoardAction} />
-          ) : null
-        }
-      />
-
-      {/* ── Opponent Hand Layer ─────────────────────────────────────── */}
-      <div
-        className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center transition-opacity duration-200 ease-out",
-          topModalOpen && "opacity-0",
-        )}
-        data-testid="opponent-hand-strip"
-        data-hidden={topModalOpen ? "true" : "false"}
-      >
-        <div
-          className="relative flex items-end justify-center"
-          style={{
-            width: FIELD_W,
-            height: HAND_CARD_H,
-            // CSS `zoom` (not `transform: scale`) so descendants lay out at the
-            // final pixel size — `<img>` rasterization samples the full-res
-            // source instead of bitmap-stretching the cached layer texture
-            // when the ancestor scale is >1 on large monitors.
-            zoom: boardScale,
-          }}
-        >
-          <HandLayer cards={topOrderedHand} cardDb={cardDb} zoneKey={boardZoneKey(topPlayerIndex, bottomPlayerIndex, "hand")} inFlightInstanceIds={oppHandAnim.inFlightInstanceIds} departures={oppHandAnim.departures} sleeveUrl={topPlayer?.sleeveUrl} />
-        </div>
-      </div>
-
-      {/* ── Board Layer ────────────────────────────────────────────── */}
-      <div
-        className="absolute inset-x-0 flex justify-center"
-        style={{ top: boardTop }}
-      >
-        <div
-          className="relative shrink-0"
-          style={{
-            width: FIELD_W,
-            height: BOARD_CONTENT_H,
-            zoom: boardScale,
-          }}
-        >
-          <OpponentField
-            opp={displayTopPlayer}
-            playerIndex={topPlayerIndex}
-            bottomPlayerIndex={bottomPlayerIndex}
-            owner={composition.topOwner}
-            cardDb={cardDb}
-            activeDragType={drag.activeDragType}
-            refreshDelays={refreshWave.standDelays}
-            hiddenDonIds={refreshWave.hiddenDonIds}
-            onPreviewZone={modalRouting.openZonePreview}
-            attackerInstanceId={attackerInstanceId}
-            defenderInstanceId={defenderInstanceId}
-            defenderBlocked={bs.battle?.blockerActivated ?? false}
-            counterPulseIds={counterPulseIds}
-            winnerPulseIds={fieldPulseProps.winnerPulseIds}
-            powerModPulses={fieldPulseProps.powerModPulses}
-            effectsNegatedPulses={fieldPulseProps.effectsNegatedPulses}
-            attackRedirectedPulses={fieldPulseProps.attackRedirectedPulses}
-            lifeTriggerPulse={opponentLifeTriggerPulse}
-            lifeDamagePulseNonce={opponentLifeDamagePulseNonce}
-            lifeScriedPulseNonce={opponentLifeScriedPulseNonce}
-            deckShuffleNonce={opponentDeckShuffleNonce}
-            donCountAdjustments={mergedDonCountAdjustments}
-            pileArrivingCounts={pileArrivingCounts}
-            arrivingInstanceIds={fieldArrivingIds}
-            targetSelectionById={targetSelectionById}
-            onTargetToggle={handleFieldTargetToggle}
-          />
-
-          <DeckLookFan
-            looks={deckLook.looks}
-            cardDb={cardDb}
-            top={midTop + MID_ZONE_H / 2}
-            sleeveUrls={sleeveUrls}
-            suppressedLookIds={suppressedLookIds}
-            slotOrders={lookOrders}
-          />
-
-          {centerPick?.pick.layout === "grid" && (
-            <HiddenZonePickGrid
-              key={centerPick.promptKey}
-              pick={centerPick}
-              cardDb={cardDb}
-              top={midTop + MID_ZONE_H / 2}
-              sleeveUrl={
-                sleeveUrls[centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex]
-              }
-              pilePrefix={boardZonePrefix(
-                centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
-                bottomPlayerIndex
-              )}
-              hidden={modalRouting.isPromptHidden}
-            />
-          )}
-          {mulliganFan.fanOpen && (
-            <MulliganFan
-              cards={mulliganFan.cards}
-              stage={mulliganFan.stage}
-              cardDb={cardDb}
-              top={midTop + MID_ZONE_H / 2}
-              sleeveUrl={bottomPlayer?.sleeveUrl}
-              deckZoneKey={boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "deck")}
-              handZoneKey={boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "hand")}
-              reducedMotion={!!reducedMotion}
-              onMoveDone={mulliganFan.onMoveDone}
-            />
-          )}
-          {centerPick?.pick.layout === "fan" && (
-            <HiddenZonePickFan
-              key={centerPick.promptKey}
-              pick={centerPick}
-              cardDb={cardDb}
-              top={midTop + MID_ZONE_H / 2}
-              sleeveUrl={
-                sleeveUrls[centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex]
-              }
-              pilePrefix={boardZonePrefix(
-                centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
-                bottomPlayerIndex,
-              )}
-              fromLook={!!pickLook}
-              arrivingIds={pickLookArrivingIds}
-              hidden={modalRouting.isPromptHidden}
-              reducedMotion={!!reducedMotion}
+          {boardTheme.particles.kind !== "none" && (
+            <AmbientLayer
+              theme={boardTheme.particles.kind}
+              amount={boardTheme.particles.amount}
+              heading={boardTheme.particles.direction}
+              speed={boardTheme.particles.speed / 100}
+              size={boardTheme.particles.size / 100}
+              frontShare={boardTheme.particles.front / 100}
+              boardScale={boardScale}
             />
           )}
 
-          {/* Always mounted, so tiles fly home when the row goes away
-              (Look at board, or the next prompt) and hand their cards back. */}
-          <EffectRow
-            row={
-              effectRow.choice && !modalRouting.isPromptHidden
-                ? effectRow.choice.row
-                : null
+          {/* ── Navbar ──────────────────────────────────────────────────── */}
+          <BoardNavbar
+            turnNumber={turn?.number ?? null}
+            isMyTurn={isMyTurn}
+            phaseLabel={phaseLabel}
+            interactionMode={interactionMode}
+            playerIndex={myIndex}
+            connectionStatus={connectionStatus}
+            onLeave={onLeave}
+            onConcede={() => dispatchBoardAction({ type: "CONCEDE" })}
+            matchClosed={matchClosed}
+            leavingGame={leavingGame}
+            undoControl={
+              undoButton ? (
+                <UndoNavButton
+                  state={undoButton}
+                  onAction={dispatchBoardAction}
+                />
+              ) : null
             }
-            cardDb={cardDb}
-            top={midTop + MID_ZONE_H / 2}
-            selectedChoiceId={effectRow.choice?.selectedChoiceId ?? null}
-            pinnedKey={effectRow.choice?.pinnedKey ?? null}
-            inert={effectRow.choice?.held ?? true}
-            onChooseEffect={effectRow.choice?.chooseEffect ?? noopEffect}
-            onPin={effectRow.choice?.pin ?? noopPin}
-            sourceRect={rowTileSource}
-            onDepart={departRowTile}
-            onReturn={returnRowTile}
           />
 
-          {optionChoice && !modalRouting.isPromptHidden && (
-            <OptionCards
-              key={activePromptId ?? "option-cards"}
-              options={optionChoice.options}
-              mode={optionChoice.mode}
-              selectedId={optionChoice.selectedId}
-              onPick={optionChoice.pick}
-              top={midTop + MID_ZONE_H / 2}
-            />
-          )}
-
-          <PlayerField
-            me={displayBottomPlayer}
-            playerIndex={bottomPlayerIndex}
-            bottomPlayerIndex={bottomPlayerIndex}
-            owner={composition.bottomOwner}
-            cardDb={cardDb}
-            prohibitions={prohibitions}
-            activeDragType={drag.activeDragType}
-            activeDrag={drag.activeDrag}
-            refreshDelays={refreshWave.standDelays}
-            hiddenDonIds={refreshWave.hiddenDonIds}
-            canInteract={
-              boardInputEnabled &&
-              bs.canInteract &&
-              !promptLocksBoard &&
-              !boardBlocked
-            }
-            canActivateMain={
-              boardInputEnabled &&
-              bs.canInteract &&
-              !activePrompt &&
-              !boardBlocked
-            }
-            oncePerTurnUsed={turn?.oncePerTurnUsed}
-            canDragCounter={
-              boardInputEnabled &&
-              bs.canDragCounter &&
-              !promptLocksBoard &&
-              !boardBlocked
-            }
-            inBlockStep={blockStepInputEnabled}
-            selectedBlockerId={bs.selectedBlockerId}
-            setSelectedBlockerId={bs.setSelectedBlockerId}
-            onAction={dispatchBoardAction}
-            onPreviewZone={modalRouting.openZonePreview}
-            previewDonCountByCard={previewDonCountByCard}
-            givenDonDraggable={donMoveDragEnabled}
-            giveDonDragState={
-              giveDonDragEnabled && composition.bottomOwner === "me"
-                ? giveDrag.donState
-                : null
-            }
-            donDropTargetIds={donDropTargetIds}
-            donCountAdjustments={mergedDonCountAdjustments}
-            attackerInstanceId={attackerInstanceId}
-            attackerCard={attackerCard}
-            blockerAlreadyDeclared={bs.battle?.blockerActivated ?? false}
-            defenderInstanceId={defenderInstanceId}
-            defenderBlocked={bs.battle?.blockerActivated ?? false}
-            counterPulseIds={counterPulseIds}
-            winnerPulseIds={fieldPulseProps.winnerPulseIds}
-            powerModPulses={fieldPulseProps.powerModPulses}
-            effectsNegatedPulses={fieldPulseProps.effectsNegatedPulses}
-            attackRedirectedPulses={fieldPulseProps.attackRedirectedPulses}
-            lifeTriggerPulse={playerLifeTriggerPulse}
-            lifeDamagePulseNonce={playerLifeDamagePulseNonce}
-            lifeScriedPulseNonce={playerLifeScriedPulseNonce}
-            deckShuffleNonce={playerDeckShuffleNonce}
-            pileArrivingCounts={pileArrivingCounts}
-            arrivingInstanceIds={fieldArrivingIds}
-            targetSelectionById={targetSelectionById}
-            onTargetToggle={handleFieldTargetToggle}
-          />
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {((centerPick && !modalRouting.isPromptHidden) ||
-          mulliganFan.scrim) && (
-          // The whole page dims behind the cards being picked from, fading
-          // in with the modal and the deal (OPT-1128). It sits at the root,
-          // not inside the zoomed board box, so it covers the page edge to
-          // edge; the player's hand is lifted above it (Cory, 2026-12-08).
-          <motion.div
-            key="hidden-pick-scrim"
-            aria-hidden="true"
-            data-testid="hidden-pick-scrim"
-            className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={pickScrimFade}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* ── Player Hand Layer ──────────────────────────────────────── */}
-      <div
-        className={cn(
-          "pointer-events-none absolute inset-x-0 flex justify-center",
-          // Above the pick scrim, so hand cards (and a selected card rising
-          // out of the hand) stay bright.
-          centerPick && "z-20",
-          // The opening hand is in the fan, or still in the deck.
-          mulliganFan.handHidden && "invisible",
-        )}
-        data-testid="player-hand-strip"
-        data-hidden={mulliganFan.handHidden ? "true" : undefined}
-        style={{ top: playerHandTop }}
-      >
-        <div
-          className="relative flex items-start justify-center"
-          style={{
-            width: FIELD_W,
-            height: HAND_CARD_H,
-            zoom: boardScale,
-          }}
-        >
-          <HandLayer
-            cards={bottomOrderedHand}
-            cardDb={cardDb}
-            enableDrag={
-              !dndDisabled &&
-              !boardBlocked &&
-              !promptLocksBoard &&
-              (bs.canInteract || bs.canDragCounter)
-            }
-            counterMode={
-              !dndDisabled &&
-              !boardBlocked &&
-              !promptLocksBoard &&
-              bs.canDragCounter
-            }
-            stageCounterGranted={grantsStageCounter(bottomPlayer, cardDb)}
-            availableDon={
-              !dndDisabled && bs.canInteract
-                ? (bottomPlayer?.donCostArea.filter((don) => don.state === "ACTIVE").length ?? 0)
-                : counterStepActive
-                  ? defenderActiveDon
-                  : undefined
-            }
-            counterSelectedId={counterStep.selectedCardId}
-            onCounterToggle={counterStep.toggleCard}
-            zoneKey={boardZoneKey(bottomPlayerIndex, bottomPlayerIndex, "hand")}
-            inFlightInstanceIds={
-              pendingDrop
-                ? new Set([
-                    ...(playerHandAnim.inFlightInstanceIds ?? []),
-                    pendingDrop.cardInstanceId,
-                  ])
-                : playerHandAnim.inFlightInstanceIds
-            }
-            departures={playerHandAnim.departures}
-            sleeveUrl={bottomPlayer?.sleeveUrl}
-            targetSelectionById={
-              composition.bottomOwner === "me" ? promptSelectionById : undefined
-            }
-            onTargetToggle={onTargetToggle}
-          />
-        </div>
-      </div>
-
-      {/* ── Battle effects (OPT-1172..1174): arrow, strike ───────────── */}
-      <BattleFxLayer
-        eventLog={eventLog}
-        battle={bs.battle}
-        boardScale={boardScale}
-        restedInstanceIds={restedFieldIds}
-      />
-
-      {/* ── Buff and debuff diamonds (OPT-1088): top-left corner ────── */}
-      <EffectDiamonds
-        effects={boardEffects}
-        side={bottomPlayerIndex}
-        viewer={myIndex ?? bottomPlayerIndex}
-        spectator={myIndex === null}
-        player={bottomPlayer ?? null}
-        cardDb={cardDb}
-      />
-
-      {/* ── Match stats (OPT-1073): right-hand corners ──────────────── */}
-      {topPlayer && (
-        <MatchStats
-          player={topPlayer}
-          side="top"
-          owner={composition.topOwner}
-          spectatorSeat={myIndex === null ? topPlayerIndex : null}
-        />
-      )}
-      {bottomPlayer && (
-        <MatchStats
-          player={bottomPlayer}
-          side="bottom"
-          owner={composition.bottomOwner}
-          spectatorSeat={myIndex === null ? bottomPlayerIndex : null}
-        />
-      )}
-
-      {/* ── Turn badge and End phase: side edges at mid height ─────── */}
-      <TurnControls
-        sides={turnBarSides}
-        turnNumber={turn?.number ?? null}
-        phase={bs.phase}
-        battleSubPhase={bs.inBattle ? battlePhase : null}
-        canEndPhase={
-          boardInputEnabled &&
-          bs.canEndPhase &&
-          !boardPrompt &&
-          !boardBlocked
-        }
-        // A hidden-zone pick's cards sit over the middle (OPT-1093).
-        activePrompt={centerPick ? null : boardPrompt}
-        rejectionReason={actionRejection?.reason ?? null}
-        // The effect modal carries its own "Show prompt" button.
-        isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
-        onShowPrompt={modalRouting.showPrompt}
-        onAction={dispatchBoardAction}
-      />
-
-      {interactiveBoardOverlaysEnabled && (
-        <>
-          {/* ── Effect modal (top center, Prompt Spec §2) ──────────────── */}
-          {/* Always mounted so the modal can play its exit (OPT-1127). */}
+          {/* ── Opponent Hand Layer ─────────────────────────────────────── */}
           <div
-            className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+            className={cn(
+              "pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center transition-opacity duration-200 ease-out",
+              topModalOpen && "opacity-0"
+            )}
+            data-testid="opponent-hand-strip"
+            data-hidden={topModalOpen ? "true" : "false"}
+          >
+            <div
+              className="relative flex items-end justify-center"
+              style={{
+                width: FIELD_W,
+                height: HAND_CARD_H,
+                // CSS `zoom` (not `transform: scale`) so descendants lay out at the
+                // final pixel size — `<img>` rasterization samples the full-res
+                // source instead of bitmap-stretching the cached layer texture
+                // when the ancestor scale is >1 on large monitors.
+                zoom: boardScale,
+              }}
+            >
+              <HandLayer
+                cards={topOrderedHand}
+                cardDb={cardDb}
+                zoneKey={boardZoneKey(
+                  topPlayerIndex,
+                  bottomPlayerIndex,
+                  "hand"
+                )}
+                inFlightInstanceIds={oppHandAnim.inFlightInstanceIds}
+                departures={oppHandAnim.departures}
+                sleeveUrl={topPlayer?.sleeveUrl}
+              />
+            </div>
+          </div>
+
+          {/* ── Board Layer ────────────────────────────────────────────── */}
+          <div
+            className="absolute inset-x-0 flex justify-center"
             style={{ top: boardTop }}
           >
             <div
               className="relative shrink-0"
-              style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+              style={{
+                width: FIELD_W,
+                height: BOARD_CONTENT_H,
+                zoom: boardScale,
+              }}
             >
-              <div
-                className="absolute"
-                style={{
-                  top: EFFECT_MODAL_FIELD_OFFSET_Y,
-                  left: FIELD_W / 2,
-                }}
-              >
-                <PromptModalPresence modalKey={effectModalKey}>
-                  {effectModalPrompt ? (
-                    <BoardEffectModal
-                      key={activePromptId ?? effectModalPrompt.promptType}
-                      prompt={effectModalPrompt}
-                      cardDb={cardDb}
-                      myIndex={myIndex}
-                      me={me}
-                      opp={opp}
-                      onAction={dispatchBoardAction}
-                      pick={targetPick}
-                      centerStep={
-                        centerPick
-                          ? {
-                              headline: centerPick.headline,
-                              helper: centerPick.helper,
-                              actions: centerPick.buttons,
-                              reset: {
-                                onReset: centerPick.clear,
-                                disabled:
-                                  centerPick.step === "pick" &&
-                                  centerPick.selectedCount === 0,
-                              },
-                            }
-                          : null
-                      }
-                      donPick={stagedDonPick}
-                      donMove={stagedDonMove}
-                      option={optionChoice}
-                      effectRow={effectRow.choice}
-                      hidden={modalRouting.isPromptHidden}
-                      onToggleHidden={
-                        modalRouting.isPromptHidden
-                          ? modalRouting.showPrompt
-                          : modalRouting.hidePrompt
-                      }
-                    />
-                  ) : mulliganModal ? (
-                    <MulliganModal
-                      mode={mulliganModal}
-                      cardDb={cardDb}
-                      canAnswer={mulliganFan.canAnswer}
-                      onConfirm={mulliganFan.confirm}
-                      onMulligan={mulliganFan.mulligan}
-                    />
-                  ) : waitingView ? (
-                    <WaitingEffectModal
-                      key={waitingKey ?? undefined}
-                      view={waitingView}
-                      cardDb={cardDb}
-                      myIndex={myIndex}
-                      hidden={waitingHidden}
-                      onToggleHidden={() =>
-                        setHiddenWaitingKey(waitingHidden ? null : waitingKey)
-                      }
-                    />
-                  ) : null}
-                </PromptModalPresence>
-              </div>
-            </div>
-          </div>
-
-          {/* ── Block Step / Counter Step (Prompt Spec §7) ──────────────── */}
-          <div
-            className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
-            style={{ top: boardTop }}
-          >
-            <div
-              className="relative shrink-0"
-              style={{ width: FIELD_W, height: 0, zoom: boardScale }}
-            >
-              <div
-                className="absolute"
-                style={{
-                  top: EFFECT_MODAL_FIELD_OFFSET_Y,
-                  left: FIELD_W / 2,
-                }}
-              >
-                <PromptModalPresence modalKey={battleModalKey}>
-                  {battleStep && (
-                    <BattleStepModal
-                      key={battleStepKey ?? undefined}
-                      view={battleStep}
-                      cardDb={cardDb}
-                      battleLine={battleLine}
-                      canConfirm={
-                        battleStep.kind === "COUNTER_STEP"
-                          ? counterStepActive && counterStep.canConfirm
-                          : blockStepInputEnabled && !!bs.selectedBlockerId
-                      }
-                      onConfirm={
-                        battleStep.kind === "COUNTER_STEP"
-                          ? () => {
-                              const taken = counterStep.takeAction();
-                              if (!taken) return;
-                              // No card picked: nothing to confirm on the
-                              // board, and the Event's own prompt asks.
-                              if (taken.skippedTarget) {
-                                playCounter(taken.action, { skippedTarget: true });
-                              } else {
-                                handleDropAction(taken.action);
-                              }
-                            }
-                          : declareSelectedBlocker
-                      }
-                      onPass={
-                        (battleStep.kind === "COUNTER_STEP"
-                          ? counterStepActive
-                          : blockStepInputEnabled)
-                          ? () => {
-                              counterStep.reset();
-                              // A Blocker staged before Pass must not carry
-                              // into the next Block Step.
-                              bs.setSelectedBlockerId(null);
-                              dispatchBoardAction({ type: "PASS" });
-                            }
-                          : undefined
-                      }
-                      reset={
-                        battleStep.kind === "COUNTER_STEP" && counterStepActive
-                          ? {
-                              onReset: counterStep.reset,
-                              disabled: !counterStep.hasStaged,
-                            }
-                          : undefined
-                      }
-                      hidden={battleStepHidden}
-                      onToggleHidden={() =>
-                        setHiddenBattleStepKey(
-                          battleStepHidden ? null : battleStepKey
-                        )
-                      }
-                    />
-                  )}
-                </PromptModalPresence>
-              </div>
-            </div>
-          </div>
-
-          <SpotlightOverlay
-            presentation={spotlight.presentation}
-            cardDb={cardDb}
-            myIndex={myIndex}
-            isWaiting={spotlight.isWaiting}
-            view={spotlight.view}
-            onDismiss={spotlight.dismiss}
-            onToggleView={spotlight.toggleView}
-          />
-
-          <BoardModals
-            activePrompt={boardPrompt}
-            activePromptId={activePromptId}
-            isPromptHidden={modalRouting.isPromptHidden}
-            onHide={modalRouting.hidePrompt}
-            cardDb={cardDb}
-            onAction={dispatchBoardAction}
-            zonePreview={modalRouting.zonePreview}
-            onCloseZonePreview={modalRouting.closeZonePreview}
-            me={me}
-            opp={opp}
-            selectTargetInPlace={modalRouting.targetSelectionActive}
-            centerPickActive={!!centerPick}
-            donPickInPlace={modalRouting.donPickActive}
-          />
-
-          {incomingUndo && !pendingDrop && (
-            <>
-              {/* OPT-1179: the opponent's undo request waits for an answer. */}
-              <div
-                aria-hidden="true"
-                data-testid="undo-request-scrim"
-                className="bg-gb-board-dark/40 pointer-events-auto absolute inset-0 z-40"
+              <OpponentField
+                opp={displayTopPlayer}
+                playerIndex={topPlayerIndex}
+                bottomPlayerIndex={bottomPlayerIndex}
+                owner={composition.topOwner}
+                cardDb={cardDb}
+                activeDragType={drag.activeDragType}
+                refreshDelays={refreshWave.standDelays}
+                hiddenDonIds={refreshWave.hiddenDonIds}
+                onPreviewZone={modalRouting.openZonePreview}
+                attackerInstanceId={attackerInstanceId}
+                defenderInstanceId={defenderInstanceId}
+                defenderBlocked={bs.battle?.blockerActivated ?? false}
+                counterPulseIds={counterPulseIds}
+                winnerPulseIds={fieldPulseProps.winnerPulseIds}
+                powerModPulses={fieldPulseProps.powerModPulses}
+                effectsNegatedPulses={fieldPulseProps.effectsNegatedPulses}
+                attackRedirectedPulses={fieldPulseProps.attackRedirectedPulses}
+                lifeTriggerPulse={opponentLifeTriggerPulse}
+                lifeDamagePulseNonce={opponentLifeDamagePulseNonce}
+                lifeScriedPulseNonce={opponentLifeScriedPulseNonce}
+                deckShuffleNonce={opponentDeckShuffleNonce}
+                donCountAdjustments={mergedDonCountAdjustments}
+                pileArrivingCounts={pileArrivingCounts}
+                arrivingInstanceIds={fieldArrivingIds}
+                targetSelectionById={targetSelectionById}
+                onTargetToggle={handleFieldTargetToggle}
               />
-              <div
-                className="pointer-events-none absolute inset-x-0 z-50 flex justify-center"
-                style={{ top: boardTop }}
-              >
-                <div
-                  className="relative shrink-0"
-                  style={{ width: FIELD_W, height: 0, zoom: boardScale }}
-                >
-                  <div
-                    className="absolute"
-                    style={{
-                      top: midTop,
-                      left: FIELD_W / 2,
-                      transform: "translate(-50%, -100%)",
-                    }}
-                  >
-                    <InterruptionDialog
-                      key={incomingUndo.stepLabel}
-                      eyebrow="Undo request"
-                      question={`Your opponent wants to undo: ${incomingUndo.stepLabel}`}
-                      confirmLabel="Accept"
-                      backLabel="Decline"
-                      onConfirm={() =>
-                        dispatchBoardAction({ type: "UNDO_RESPONSE", accept: true })
-                      }
-                      onBack={() =>
-                        dispatchBoardAction({ type: "UNDO_RESPONSE", accept: false })
-                      }
-                    />
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
 
-          {pendingDrop && (
-            <>
-              {/* Blocks the board while the interruption dialog asks. */}
-              <div
-                aria-hidden="true"
-                data-testid="interruption-scrim"
-                className="bg-gb-board-dark/40 pointer-events-auto absolute inset-0 z-40"
+              <DeckLookFan
+                looks={deckLook.looks}
+                cardDb={cardDb}
+                top={midTop + MID_ZONE_H / 2}
+                sleeveUrls={sleeveUrls}
+                suppressedLookIds={suppressedLookIds}
+                slotOrders={lookOrders}
               />
-              <div
-                className="pointer-events-none absolute inset-x-0 z-50 flex justify-center"
-                style={{ top: boardTop }}
-              >
-                <div
-                  className="relative shrink-0"
-                  style={{ width: FIELD_W, height: 0, zoom: boardScale }}
-                >
-                  <div
-                    className="absolute"
-                    style={{
-                      top: midTop,
-                      left: FIELD_W / 2,
-                      transform: "translate(-50%, -100%)",
-                    }}
-                  >
-                    <InterruptionDialog
-                      key={`${pendingDrop.cardInstanceId}:${pendingDrop.targetInstanceId}`}
-                      eyebrow={pendingDrop.eyebrow}
-                      question={pendingDrop.question}
-                      onConfirm={confirmPendingDrop}
-                      onBack={cancelPendingDrop}
-                    />
-                  </div>
-                </div>
-              </div>
-              {pendingDropCard && pendingDrop.place && (
-                <HeldDropCard
-                  card={pendingDropCard}
+
+              {centerPick?.pick.layout === "grid" && (
+                <HiddenZonePickGrid
+                  key={centerPick.promptKey}
+                  pick={centerPick}
                   cardDb={cardDb}
-                  place={pendingDrop.place}
-                  boardScale={boardScale}
+                  top={midTop + MID_ZONE_H / 2}
+                  sleeveUrl={
+                    sleeveUrls[
+                      centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex
+                    ]
+                  }
+                  pilePrefix={boardZonePrefix(
+                    centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
+                    bottomPlayerIndex
+                  )}
+                  hidden={modalRouting.isPromptHidden}
                 />
               )}
-            </>
+              {mulliganFan.fanOpen && (
+                <MulliganFan
+                  cards={mulliganFan.cards}
+                  stage={mulliganFan.stage}
+                  cardDb={cardDb}
+                  top={midTop + MID_ZONE_H / 2}
+                  sleeveUrl={bottomPlayer?.sleeveUrl}
+                  deckZoneKey={boardZoneKey(
+                    bottomPlayerIndex,
+                    bottomPlayerIndex,
+                    "deck"
+                  )}
+                  handZoneKey={boardZoneKey(
+                    bottomPlayerIndex,
+                    bottomPlayerIndex,
+                    "hand"
+                  )}
+                  reducedMotion={!!reducedMotion}
+                  onMoveDone={mulliganFan.onMoveDone}
+                />
+              )}
+              {centerPick?.pick.layout === "fan" && (
+                <HiddenZonePickFan
+                  key={centerPick.promptKey}
+                  pick={centerPick}
+                  cardDb={cardDb}
+                  top={midTop + MID_ZONE_H / 2}
+                  sleeveUrl={
+                    sleeveUrls[
+                      centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex
+                    ]
+                  }
+                  pilePrefix={boardZonePrefix(
+                    centerPick.pick.cards[0]?.owner ?? bottomPlayerIndex,
+                    bottomPlayerIndex
+                  )}
+                  fromLook={!!pickLook}
+                  arrivingIds={pickLookArrivingIds}
+                  hidden={modalRouting.isPromptHidden}
+                  reducedMotion={!!reducedMotion}
+                />
+              )}
+
+              {/* Always mounted, so tiles fly home when the row goes away
+              (Look at board, or the next prompt) and hand their cards back. */}
+              <EffectRow
+                row={
+                  effectRow.choice && !modalRouting.isPromptHidden
+                    ? effectRow.choice.row
+                    : null
+                }
+                cardDb={cardDb}
+                top={midTop + MID_ZONE_H / 2}
+                selectedChoiceId={effectRow.choice?.selectedChoiceId ?? null}
+                pinnedKey={effectRow.choice?.pinnedKey ?? null}
+                inert={effectRow.choice?.held ?? true}
+                onChooseEffect={effectRow.choice?.chooseEffect ?? noopEffect}
+                onPin={effectRow.choice?.pin ?? noopPin}
+                sourceRect={rowTileSource}
+                onDepart={departRowTile}
+                onReturn={returnRowTile}
+              />
+
+              {optionChoice && !modalRouting.isPromptHidden && (
+                <OptionCards
+                  key={activePromptId ?? "option-cards"}
+                  options={optionChoice.options}
+                  mode={optionChoice.mode}
+                  selectedId={optionChoice.selectedId}
+                  onPick={optionChoice.pick}
+                  top={midTop + MID_ZONE_H / 2}
+                />
+              )}
+
+              <PlayerField
+                me={displayBottomPlayer}
+                playerIndex={bottomPlayerIndex}
+                bottomPlayerIndex={bottomPlayerIndex}
+                owner={composition.bottomOwner}
+                cardDb={cardDb}
+                prohibitions={prohibitions}
+                activeDragType={drag.activeDragType}
+                activeDrag={drag.activeDrag}
+                refreshDelays={refreshWave.standDelays}
+                hiddenDonIds={refreshWave.hiddenDonIds}
+                canInteract={
+                  boardInputEnabled &&
+                  bs.canInteract &&
+                  !promptLocksBoard &&
+                  !boardBlocked
+                }
+                canActivateMain={
+                  boardInputEnabled &&
+                  bs.canInteract &&
+                  !activePrompt &&
+                  !boardBlocked
+                }
+                oncePerTurnUsed={turn?.oncePerTurnUsed}
+                canDragCounter={
+                  boardInputEnabled &&
+                  bs.canDragCounter &&
+                  !promptLocksBoard &&
+                  !boardBlocked
+                }
+                inBlockStep={blockStepInputEnabled}
+                selectedBlockerId={bs.selectedBlockerId}
+                setSelectedBlockerId={bs.setSelectedBlockerId}
+                onAction={dispatchBoardAction}
+                onPreviewZone={modalRouting.openZonePreview}
+                previewDonCountByCard={previewDonCountByCard}
+                givenDonDraggable={donMoveDragEnabled}
+                giveDonDragState={
+                  giveDonDragEnabled && composition.bottomOwner === "me"
+                    ? giveDrag.donState
+                    : null
+                }
+                donDropTargetIds={donDropTargetIds}
+                donCountAdjustments={mergedDonCountAdjustments}
+                attackerInstanceId={attackerInstanceId}
+                attackerCard={attackerCard}
+                blockerAlreadyDeclared={bs.battle?.blockerActivated ?? false}
+                defenderInstanceId={defenderInstanceId}
+                defenderBlocked={bs.battle?.blockerActivated ?? false}
+                counterPulseIds={counterPulseIds}
+                winnerPulseIds={fieldPulseProps.winnerPulseIds}
+                powerModPulses={fieldPulseProps.powerModPulses}
+                effectsNegatedPulses={fieldPulseProps.effectsNegatedPulses}
+                attackRedirectedPulses={fieldPulseProps.attackRedirectedPulses}
+                lifeTriggerPulse={playerLifeTriggerPulse}
+                lifeDamagePulseNonce={playerLifeDamagePulseNonce}
+                lifeScriedPulseNonce={playerLifeScriedPulseNonce}
+                deckShuffleNonce={playerDeckShuffleNonce}
+                pileArrivingCounts={pileArrivingCounts}
+                arrivingInstanceIds={fieldArrivingIds}
+                targetSelectionById={targetSelectionById}
+                onTargetToggle={handleFieldTargetToggle}
+              />
+            </div>
+          </div>
+
+          <AnimatePresence>
+            {((centerPick && !modalRouting.isPromptHidden) ||
+              mulliganFan.scrim) && (
+              // The whole page dims behind the cards being picked from, fading
+              // in with the modal and the deal (OPT-1128). It sits at the root,
+              // not inside the zoomed board box, so it covers the page edge to
+              // edge; the player's hand is lifted above it (Cory, 2026-12-08).
+              <motion.div
+                key="hidden-pick-scrim"
+                aria-hidden="true"
+                data-testid="hidden-pick-scrim"
+                className="bg-gb-bg/60 pointer-events-none absolute inset-0 z-10"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={pickScrimFade}
+              />
+            )}
+          </AnimatePresence>
+
+          {/* ── Player Hand Layer ──────────────────────────────────────── */}
+          <div
+            className={cn(
+              "pointer-events-none absolute inset-x-0 flex justify-center",
+              // Above the pick scrim, so hand cards (and a selected card rising
+              // out of the hand) stay bright.
+              centerPick && "z-20",
+              // The opening hand is in the fan, or still in the deck.
+              mulliganFan.handHidden && "invisible"
+            )}
+            data-testid="player-hand-strip"
+            data-hidden={mulliganFan.handHidden ? "true" : undefined}
+            style={{ top: playerHandTop }}
+          >
+            <div
+              className="relative flex items-start justify-center"
+              style={{
+                width: FIELD_W,
+                height: HAND_CARD_H,
+                zoom: boardScale,
+              }}
+            >
+              <HandLayer
+                cards={bottomOrderedHand}
+                cardDb={cardDb}
+                enableDrag={
+                  !dndDisabled &&
+                  !boardBlocked &&
+                  !promptLocksBoard &&
+                  (bs.canInteract || bs.canDragCounter)
+                }
+                counterMode={
+                  !dndDisabled &&
+                  !boardBlocked &&
+                  !promptLocksBoard &&
+                  bs.canDragCounter
+                }
+                stageCounterGranted={grantsStageCounter(bottomPlayer, cardDb)}
+                availableDon={
+                  !dndDisabled && bs.canInteract
+                    ? (bottomPlayer?.donCostArea.filter(
+                        (don) => don.state === "ACTIVE"
+                      ).length ?? 0)
+                    : counterStepActive
+                      ? defenderActiveDon
+                      : undefined
+                }
+                counterSelectedId={counterStep.selectedCardId}
+                onCounterToggle={counterStep.toggleCard}
+                zoneKey={boardZoneKey(
+                  bottomPlayerIndex,
+                  bottomPlayerIndex,
+                  "hand"
+                )}
+                inFlightInstanceIds={
+                  pendingDrop
+                    ? new Set([
+                        ...(playerHandAnim.inFlightInstanceIds ?? []),
+                        pendingDrop.cardInstanceId,
+                      ])
+                    : playerHandAnim.inFlightInstanceIds
+                }
+                departures={playerHandAnim.departures}
+                sleeveUrl={bottomPlayer?.sleeveUrl}
+                targetSelectionById={
+                  composition.bottomOwner === "me"
+                    ? promptSelectionById
+                    : undefined
+                }
+                onTargetToggle={onTargetToggle}
+              />
+            </div>
+          </div>
+
+          {/* ── Battle effects (OPT-1172..1174): arrow, strike ───────────── */}
+          <BattleFxLayer
+            eventLog={eventLog}
+            battle={bs.battle}
+            boardScale={boardScale}
+            restedInstanceIds={restedFieldIds}
+          />
+
+          {/* ── Buff and debuff diamonds (OPT-1088): top-left corner ────── */}
+          <EffectDiamonds
+            effects={boardEffects}
+            side={bottomPlayerIndex}
+            viewer={myIndex ?? bottomPlayerIndex}
+            spectator={myIndex === null}
+            player={bottomPlayer ?? null}
+            cardDb={cardDb}
+          />
+
+          {/* ── Match stats (OPT-1073): right-hand corners ──────────────── */}
+          {topPlayer && (
+            <MatchStats
+              player={topPlayer}
+              side="top"
+              owner={composition.topOwner}
+              spectatorSeat={myIndex === null ? topPlayerIndex : null}
+            />
+          )}
+          {bottomPlayer && (
+            <MatchStats
+              player={bottomPlayer}
+              side="bottom"
+              owner={composition.bottomOwner}
+              spectatorSeat={myIndex === null ? bottomPlayerIndex : null}
+            />
           )}
 
-          <BoardDragOverlay
-            activeDrag={drag.activeDrag}
-            counterTag={
-              counterDrag ? counterDragTag(livePreview, counterDrag.instanceId) : null
+          {/* ── Turn badge and End phase: side edges at mid height ─────── */}
+          <TurnControls
+            sides={turnBarSides}
+            turnNumber={turn?.number ?? null}
+            phase={bs.phase}
+            battleSubPhase={bs.inBattle ? battlePhase : null}
+            canEndPhase={
+              boardInputEnabled &&
+              bs.canEndPhase &&
+              !boardPrompt &&
+              !boardBlocked
             }
-            cardDb={cardDb}
-            donArtUrl={me?.donArtUrl}
-            overlayScale={drag.overlayScale}
-            tiltX={drag.tiltX}
-            tiltY={drag.tiltY}
+            // A hidden-zone pick's cards sit over the middle (OPT-1093).
+            activePrompt={centerPick ? null : boardPrompt}
+            rejectionReason={actionRejection?.reason ?? null}
+            // The effect modal carries its own "Show prompt" button.
+            isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
+            onShowPrompt={modalRouting.showPrompt}
+            onAction={dispatchBoardAction}
           />
-        </>
-      )}
-    </div>
 
-    <CardAnimationLayer
-      transitions={boardAnimations}
-      cardDb={cardDb}
-      onComplete={removeBoardAnimation}
-      sleeveUrls={sleeveUrls}
-      donArtUrls={donArtUrls}
-      donBackUrls={donBackUrls}
-      boardScale={boardScale}
-      onLookDeparture={deckLook.markDeparted}
-      restedInstanceIds={restedFieldIds}
-      activeInstanceIds={activeFieldIds}
-    />
+          {interactiveBoardOverlaysEnabled && (
+            <>
+              {/* ── Effect modal (top center, Prompt Spec §2) ──────────────── */}
+              {/* Always mounted so the modal can play its exit (OPT-1127). */}
+              <div
+                className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+                style={{ top: boardTop }}
+              >
+                <div
+                  className="relative shrink-0"
+                  style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+                >
+                  <div
+                    className="absolute"
+                    style={{
+                      top: EFFECT_MODAL_FIELD_OFFSET_Y,
+                      left: FIELD_W / 2,
+                    }}
+                  >
+                    <PromptModalPresence modalKey={effectModalKey}>
+                      {effectModalPrompt ? (
+                        <BoardEffectModal
+                          key={activePromptId ?? effectModalPrompt.promptType}
+                          prompt={effectModalPrompt}
+                          cardDb={cardDb}
+                          myIndex={myIndex}
+                          me={me}
+                          opp={opp}
+                          onAction={dispatchBoardAction}
+                          pick={targetPick}
+                          centerStep={
+                            centerPick
+                              ? {
+                                  headline: centerPick.headline,
+                                  helper: centerPick.helper,
+                                  actions: centerPick.buttons,
+                                  reset: {
+                                    onReset: centerPick.clear,
+                                    disabled:
+                                      centerPick.step === "pick" &&
+                                      centerPick.selectedCount === 0,
+                                  },
+                                }
+                              : null
+                          }
+                          donPick={stagedDonPick}
+                          donMove={stagedDonMove}
+                          option={optionChoice}
+                          effectRow={effectRow.choice}
+                          hidden={modalRouting.isPromptHidden}
+                          onToggleHidden={
+                            modalRouting.isPromptHidden
+                              ? modalRouting.showPrompt
+                              : modalRouting.hidePrompt
+                          }
+                        />
+                      ) : mulliganModal ? (
+                        <MulliganModal
+                          mode={mulliganModal}
+                          cardDb={cardDb}
+                          canAnswer={mulliganFan.canAnswer}
+                          onConfirm={mulliganFan.confirm}
+                          onMulligan={mulliganFan.mulligan}
+                        />
+                      ) : waitingView ? (
+                        <WaitingEffectModal
+                          key={waitingKey ?? undefined}
+                          view={waitingView}
+                          cardDb={cardDb}
+                          myIndex={myIndex}
+                          hidden={waitingHidden}
+                          onToggleHidden={() =>
+                            setHiddenWaitingKey(
+                              waitingHidden ? null : waitingKey
+                            )
+                          }
+                        />
+                      ) : null}
+                    </PromptModalPresence>
+                  </div>
+                </div>
+              </div>
 
-    </DndContext>
+              {/* ── Block Step / Counter Step (Prompt Spec §7) ──────────────── */}
+              <div
+                className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+                style={{ top: boardTop }}
+              >
+                <div
+                  className="relative shrink-0"
+                  style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+                >
+                  <div
+                    className="absolute"
+                    style={{
+                      top: EFFECT_MODAL_FIELD_OFFSET_Y,
+                      left: FIELD_W / 2,
+                    }}
+                  >
+                    <PromptModalPresence modalKey={battleModalKey}>
+                      {battleStep && (
+                        <BattleStepModal
+                          key={battleStepKey ?? undefined}
+                          view={battleStep}
+                          cardDb={cardDb}
+                          battleLine={battleLine}
+                          canConfirm={
+                            battleStep.kind === "COUNTER_STEP"
+                              ? counterStepActive && counterStep.canConfirm
+                              : blockStepInputEnabled && !!bs.selectedBlockerId
+                          }
+                          onConfirm={
+                            battleStep.kind === "COUNTER_STEP"
+                              ? () => {
+                                  const taken = counterStep.takeAction();
+                                  if (!taken) return;
+                                  // No card picked: nothing to confirm on the
+                                  // board, and the Event's own prompt asks.
+                                  if (taken.skippedTarget) {
+                                    playCounter(taken.action, {
+                                      skippedTarget: true,
+                                    });
+                                  } else {
+                                    handleDropAction(taken.action);
+                                  }
+                                }
+                              : declareSelectedBlocker
+                          }
+                          onPass={
+                            (
+                              battleStep.kind === "COUNTER_STEP"
+                                ? counterStepActive
+                                : blockStepInputEnabled
+                            )
+                              ? () => {
+                                  counterStep.reset();
+                                  // A Blocker staged before Pass must not carry
+                                  // into the next Block Step.
+                                  bs.setSelectedBlockerId(null);
+                                  dispatchBoardAction({ type: "PASS" });
+                                }
+                              : undefined
+                          }
+                          reset={
+                            battleStep.kind === "COUNTER_STEP" &&
+                            counterStepActive
+                              ? {
+                                  onReset: counterStep.reset,
+                                  disabled: !counterStep.hasStaged,
+                                }
+                              : undefined
+                          }
+                          hidden={battleStepHidden}
+                          onToggleHidden={() =>
+                            setHiddenBattleStepKey(
+                              battleStepHidden ? null : battleStepKey
+                            )
+                          }
+                        />
+                      )}
+                    </PromptModalPresence>
+                  </div>
+                </div>
+              </div>
+
+              <SpotlightOverlay
+                presentation={spotlight.presentation}
+                cardDb={cardDb}
+                myIndex={myIndex}
+                isWaiting={spotlight.isWaiting}
+                view={spotlight.view}
+                onDismiss={spotlight.dismiss}
+                onToggleView={spotlight.toggleView}
+              />
+
+              <BoardModals
+                activePrompt={boardPrompt}
+                activePromptId={activePromptId}
+                isPromptHidden={modalRouting.isPromptHidden}
+                onHide={modalRouting.hidePrompt}
+                cardDb={cardDb}
+                onAction={dispatchBoardAction}
+                zonePreview={modalRouting.zonePreview}
+                onCloseZonePreview={modalRouting.closeZonePreview}
+                me={me}
+                opp={opp}
+                selectTargetInPlace={modalRouting.targetSelectionActive}
+                centerPickActive={!!centerPick}
+                donPickInPlace={modalRouting.donPickActive}
+              />
+
+              {incomingUndo && !pendingDrop && (
+                <>
+                  {/* OPT-1179: the opponent's undo request waits for an answer. */}
+                  <div
+                    aria-hidden="true"
+                    data-testid="undo-request-scrim"
+                    className="bg-gb-board-dark/40 pointer-events-auto absolute inset-0 z-40"
+                  />
+                  <div
+                    className="pointer-events-none absolute inset-x-0 z-50 flex justify-center"
+                    style={{ top: boardTop }}
+                  >
+                    <div
+                      className="relative shrink-0"
+                      style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+                    >
+                      <div
+                        className="absolute"
+                        style={{
+                          top: midTop,
+                          left: FIELD_W / 2,
+                          transform: "translate(-50%, -100%)",
+                        }}
+                      >
+                        <InterruptionDialog
+                          key={incomingUndo.stepLabel}
+                          eyebrow="Undo request"
+                          question={`Your opponent wants to undo: ${incomingUndo.stepLabel}`}
+                          confirmLabel="Accept"
+                          backLabel="Decline"
+                          onConfirm={() =>
+                            dispatchBoardAction({
+                              type: "UNDO_RESPONSE",
+                              accept: true,
+                            })
+                          }
+                          onBack={() =>
+                            dispatchBoardAction({
+                              type: "UNDO_RESPONSE",
+                              accept: false,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {pendingDrop && (
+                <>
+                  {/* Blocks the board while the interruption dialog asks. */}
+                  <div
+                    aria-hidden="true"
+                    data-testid="interruption-scrim"
+                    className="bg-gb-board-dark/40 pointer-events-auto absolute inset-0 z-40"
+                  />
+                  <div
+                    className="pointer-events-none absolute inset-x-0 z-50 flex justify-center"
+                    style={{ top: boardTop }}
+                  >
+                    <div
+                      className="relative shrink-0"
+                      style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+                    >
+                      <div
+                        className="absolute"
+                        style={{
+                          top: midTop,
+                          left: FIELD_W / 2,
+                          transform: "translate(-50%, -100%)",
+                        }}
+                      >
+                        <InterruptionDialog
+                          key={`${pendingDrop.cardInstanceId}:${pendingDrop.targetInstanceId}`}
+                          eyebrow={pendingDrop.eyebrow}
+                          question={pendingDrop.question}
+                          onConfirm={confirmPendingDrop}
+                          onBack={cancelPendingDrop}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  {pendingDropCard && pendingDrop.place && (
+                    <HeldDropCard
+                      card={pendingDropCard}
+                      cardDb={cardDb}
+                      place={pendingDrop.place}
+                      boardScale={boardScale}
+                    />
+                  )}
+                </>
+              )}
+
+              <BoardDragOverlay
+                activeDrag={drag.activeDrag}
+                counterTag={
+                  counterDrag
+                    ? counterDragTag(livePreview, counterDrag.instanceId)
+                    : null
+                }
+                cardDb={cardDb}
+                donArtUrl={me?.donArtUrl}
+                overlayScale={drag.overlayScale}
+                tiltX={drag.tiltX}
+                tiltY={drag.tiltY}
+              />
+            </>
+          )}
+        </div>
+
+        <CardAnimationLayer
+          transitions={boardAnimations}
+          cardDb={cardDb}
+          onComplete={removeBoardAnimation}
+          sleeveUrls={sleeveUrls}
+          donArtUrls={donArtUrls}
+          donBackUrls={donBackUrls}
+          boardScale={boardScale}
+          onLookDeparture={deckLook.markDeparted}
+          restedInstanceIds={restedFieldIds}
+          activeInstanceIds={activeFieldIds}
+        />
+      </DndContext>
     </TooltipProvider>
   );
 }

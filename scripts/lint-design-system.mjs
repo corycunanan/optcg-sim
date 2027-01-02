@@ -138,6 +138,8 @@ const INLINE_STYLE_FILE_EXEMPTIONS = new Map(
 const INLINE_STYLE_CUSTOM_PROPERTY_ALLOWLIST = new Map(
   Object.entries({
     // A board theme's texture and photo adjustments are the player's data.
+    // The preview canvas's fit-to-frame scale.
+    "src/components/board-theme/board-preview.tsx": ["--bt-preview-scale"],
     "src/components/game/board-layout/board-backdrop.tsx": [
       "--bt-texture",
       "--bt-tile",

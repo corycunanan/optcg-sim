@@ -771,6 +771,7 @@ describe("deck builder navigation guard", () => {
       "/lobbies",
       "/decks",
       "/cards",
+      "/themes",
       "/onboarding",
       "/licenses",
     ]);
@@ -802,6 +803,7 @@ describe("deck builder navigation guard", () => {
       "/lobbies",
       "/decks",
       "/cards",
+      "/themes",
       "/onboarding",
       "/licenses",
     ]);

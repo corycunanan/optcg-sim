@@ -10,8 +10,6 @@
  */
 
 export type AmbientTheme = "leaves" | "petals" | "snow" | "fireflies";
-/** The game menu's choices. A board theme can also use snow and fireflies. */
-export type AmbientSetting = "leaves" | "petals" | "off";
 
 export const AMBIENT_THEMES: Record<
   AmbientTheme,
@@ -170,8 +168,4 @@ export function particleCount(theme: AmbientTheme, w: number, h: number, k: numb
   const area = (w * h) / (k * k);
   const ratio = area / (MOCK_STAGE.w * MOCK_STAGE.h);
   return Math.round(base * Math.max(0.5, Math.min(1.5, ratio)));
-}
-
-export function isAmbientSetting(value: unknown): value is AmbientSetting {
-  return value === "leaves" || value === "petals" || value === "off";
 }

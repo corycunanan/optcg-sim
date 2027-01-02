@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 
 import {
   AlertDialog,
@@ -21,17 +22,8 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui";
 import { useAnimationSpeed } from "@/hooks/use-animation-speed";
-import {
-  AMBIENT_LABELS,
-  useAmbientSetting,
-} from "@/hooks/use-ambient-setting";
-import { isAmbientSetting, type AmbientSetting } from "@/lib/game/ambient-drift";
-import { usePlaymatSetting } from "@/hooks/use-playmat-setting";
-import {
-  PLAYMAT_COLORS,
-  PLAYMAT_COLOR_LABELS,
-  isPlaymatColor,
-} from "@/lib/game/playmat";
+import { setActiveTheme, useThemeLibrary } from "@/hooks/use-theme-library";
+import { activeTheme, allThemes } from "@/lib/board-theme/resolve";
 import {
   ANIMATION_SPEEDS,
   ANIMATION_SPEED_LABELS,
@@ -53,8 +45,8 @@ export function NavMenu({
 }) {
   const [concedeOpen, setConcedeOpen] = useState(false);
   const animationSpeed = useAnimationSpeed();
-  const ambient = useAmbientSetting();
-  const playmat = usePlaymatSetting();
+  const themes = useThemeLibrary();
+  const current = activeTheme(themes.library);
 
   const menu = (
     <DropdownMenu>
@@ -99,7 +91,7 @@ export function NavMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="bg-gb-surface border-gb-border-strong w-56"
+        className="bg-gb-surface border-gb-border-strong max-h-(--radix-dropdown-menu-content-available-height) w-56 overflow-y-auto"
       >
         {/* OPT-1126: applies at once and is saved to the player's profile. */}
         <DropdownMenuLabel className="text-gb-text-subtle">
@@ -124,55 +116,54 @@ export function NavMenu({
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        {/* OPT-1175: drifting leaves or petals over the board. Saved on
-            this device. */}
+        {/* The board theme: saved to the player's account. The links open in
+            a new tab so the match stays on screen. */}
         <DropdownMenuLabel className="text-gb-text-subtle">
-          Board ambience
+          Board theme
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup
-          value={ambient.setting}
+          value={current.id}
           onValueChange={(value) => {
-            if (isAmbientSetting(value)) ambient.choose(value);
+            setActiveTheme(value).catch(() =>
+              toast.error("Couldn't switch theme")
+            );
           }}
         >
-          {(["leaves", "petals", "off"] as AmbientSetting[]).map((setting) => (
+          {allThemes(themes.library).map((theme) => (
             <DropdownMenuRadioItem
-              key={setting}
-              value={setting}
+              key={theme.id}
+              value={theme.id}
               onSelect={(event) => event.preventDefault()}
               className="text-gb-text focus:bg-gb-surface-raised"
             >
-              {AMBIENT_LABELS[setting]}
+              <span className="truncate">{theme.name}</span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        {/* The felt playmat's colour. Saved on this device. */}
-        <DropdownMenuLabel className="text-gb-text-subtle">
-          Playmat
-        </DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={playmat.color}
-          onValueChange={(value) => {
-            if (isPlaymatColor(value)) playmat.choose(value);
-          }}
-        >
-          {PLAYMAT_COLORS.map((color) => (
-            <DropdownMenuRadioItem
-              key={color}
-              value={color}
-              onSelect={(event) => event.preventDefault()}
+        {themes.status !== "signed-out" && (
+          <>
+            <DropdownMenuItem
+              asChild
               className="text-gb-text focus:bg-gb-surface-raised"
             >
-              {PLAYMAT_COLOR_LABELS[color]}
-              <span
-                aria-hidden="true"
-                data-playmat={color}
-                className="gb-playmat-swatch border-gb-border-strong ml-auto size-4 rounded-md border"
-              />
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+              <a
+                href={`/themes?edit=${encodeURIComponent(current.id)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Edit this theme
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              asChild
+              className="text-gb-text focus:bg-gb-surface-raised"
+            >
+              <a href="/themes" target="_blank" rel="noreferrer">
+                All board themes
+              </a>
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={onLeave}
