@@ -179,30 +179,42 @@ vi.mock("./drop-zones", () => ({
 vi.mock("./empty-slot", () => ({ EmptySlot: () => null }));
 vi.mock("./zone-ref", () => ({ ZoneRef: () => null }));
 vi.mock("./board-navbar", () => ({
-  BoardNavbar: ({ onConcede }: { onConcede: () => void }) =>
-    React.createElement("button", {
-      "data-testid": "navbar-concede-probe",
-      onClick: onConcede,
-    }),
+  BoardNavbar: ({
+    onConcede,
+    undoControl,
+  }: {
+    onConcede: () => void;
+    undoControl?: React.ReactNode;
+  }) =>
+    React.createElement(
+      React.Fragment,
+      null,
+      React.createElement("button", {
+        "data-testid": "navbar-concede-probe",
+        onClick: onConcede,
+      }),
+      // OPT-1179: the Undo button lives in the top bar.
+      React.createElement("span", {
+        "data-testid": "navbar-undo-probe",
+        "data-can-undo": String(undoControl != null),
+      }),
+    ),
 }));
 vi.mock("./turn-controls", () => ({
   turnSides: () => ({ bottomActive: true, labels: ["You", "Them"], whose: "Your turn" }),
   TurnControls: ({
     activePrompt,
     canEndPhase,
-    canUndo,
     onAction,
   }: {
     activePrompt: { promptType: string } | null;
     canEndPhase: boolean;
-    canUndo: boolean;
     onAction: (action: { type: "PASS" }) => void;
   }) =>
     React.createElement("button", {
       "data-testid": "turn-controls",
       "data-active-prompt": activePrompt?.promptType ?? "none",
       "data-can-end-phase": String(canEndPhase),
-      "data-can-undo": String(canUndo),
       onClick: () => onAction({ type: "PASS" }),
     }),
 }));
@@ -411,10 +423,10 @@ describe("BoardLayout bottom-player perspective", () => {
 
       expect(
         renderer!.root.findByProps({ "data-testid": "turn-controls" }).props,
-      ).toMatchObject({
-        "data-can-end-phase": "false",
-        "data-can-undo": "false",
-      });
+      ).toMatchObject({ "data-can-end-phase": "false" });
+      expect(
+        renderer!.root.findByProps({ "data-testid": "navbar-undo-probe" }).props,
+      ).toMatchObject({ "data-can-undo": "false" });
       expect(
         renderer!.root.findByProps({ "data-testid": "player-field" }).props,
       ).toMatchObject({
@@ -515,10 +527,10 @@ describe("BoardLayout bottom-player perspective", () => {
 
     expect(
       renderer!.root.findByProps({ "data-testid": "turn-controls" }).props,
-    ).toMatchObject({
-      "data-can-end-phase": "true",
-      "data-can-undo": "true",
-    });
+    ).toMatchObject({ "data-can-end-phase": "true" });
+    expect(
+      renderer!.root.findByProps({ "data-testid": "navbar-undo-probe" }).props,
+    ).toMatchObject({ "data-can-undo": "true" });
     expect(
       renderer!.root.findByProps({ "data-testid": "player-field" }).props,
     ).toMatchObject({
@@ -593,10 +605,10 @@ describe("BoardLayout bottom-player perspective", () => {
 
     expect(
       renderer!.root.findByProps({ "data-testid": "turn-controls" }).props,
-    ).toMatchObject({
-      "data-active-prompt": "none",
-      "data-can-undo": "false",
-    });
+    ).toMatchObject({ "data-active-prompt": "none" });
+    expect(
+      renderer!.root.findByProps({ "data-testid": "navbar-undo-probe" }).props,
+    ).toMatchObject({ "data-can-undo": "false" });
     expect(
       renderer!.root.findAllByProps({ "data-testid": "board-modals" }),
     ).toHaveLength(0);
@@ -627,10 +639,10 @@ describe("BoardLayout bottom-player perspective", () => {
 
     expect(
       renderer!.root.findByProps({ "data-testid": "turn-controls" }).props,
-    ).toMatchObject({
-      "data-active-prompt": "OPTIONAL_EFFECT",
-      "data-can-undo": "false",
-    });
+    ).toMatchObject({ "data-active-prompt": "OPTIONAL_EFFECT" });
+    expect(
+      renderer!.root.findByProps({ "data-testid": "navbar-undo-probe" }).props,
+    ).toMatchObject({ "data-can-undo": "false" });
     expect(
       renderer!.root.findByProps({ "data-testid": "board-modals" }).props[
         "data-active-prompt"

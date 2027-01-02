@@ -15,6 +15,7 @@ import type {
   PlayerState,
   PromptOptions,
   TurnState,
+  UndoView,
 } from "@shared/game-types";
 import { DndContext, MeasuringStrategy } from "@dnd-kit/core";
 import dynamic from "next/dynamic";
@@ -157,6 +158,11 @@ import {
   placeHeldCard,
   type HeldCardPlace,
 } from "./interruption-dialog";
+import {
+  UndoNavButton,
+  incomingUndoRequest,
+  resolveUndoButton,
+} from "./undo-controls";
 
 // Transient pulse hooks intentionally produce no pulses under reduced motion,
 // but their empty collections can be recreated on a parent render. Reuse one
@@ -194,6 +200,8 @@ export interface BoardLayoutProps {
   matchClosed: boolean;
   leavingGame?: boolean;
   canUndo: boolean;
+  /** OPT-1179: this player's undo view; absent from older workers. */
+  undo?: UndoView | null;
   actionRejection?: ActionRejection | null;
   acceptedUpdate?: AcceptedGameUpdate | null;
   promptRespondingPlayer?: 0 | 1 | null;
@@ -269,6 +277,7 @@ function BoardLayoutInner({
   matchClosed,
   leavingGame,
   canUndo,
+  undo = null,
   interactionMode = "full",
   viewportSize,
   outerScale,
@@ -299,6 +308,15 @@ function BoardLayoutInner({
   const ambient = useAmbientSetting();
   const playmat = usePlaymatSetting();
   const boardBlocked = spotlight.isBlockingPrompt || effectsPlaying;
+  // OPT-1179: Undo in the top bar and the opponent's request (UNDO-SPEC §5, §6).
+  const undoButtonFull = resolveUndoButton(undo, canUndo, myIndex);
+  const undoButton =
+    !boardInputEnabled ||
+    (undoButtonFull?.kind !== "withdraw" && boardBlocked)
+      ? null
+      : undoButtonFull;
+  const incomingUndo =
+    interactionMode === "spectator" ? null : incomingUndoRequest(undo, myIndex);
   const dispatchBoardAction = useCallback(
     (action: GameAction) => {
       if (!spectatorMode && !boardBlocked) onAction(action);
@@ -1219,6 +1237,11 @@ function BoardLayoutInner({
         onConcede={() => dispatchBoardAction({ type: "CONCEDE" })}
         matchClosed={matchClosed}
         leavingGame={leavingGame}
+        undoControl={
+          undoButton ? (
+            <UndoNavButton state={undoButton} onAction={dispatchBoardAction} />
+          ) : null
+        }
       />
 
       {/* ── Opponent Hand Layer ─────────────────────────────────────── */}
@@ -1583,9 +1606,6 @@ function BoardLayoutInner({
         // The effect modal carries its own "Show prompt" button.
         isPromptHidden={modalRouting.isPromptHidden && !effectModalPrompt}
         onShowPrompt={modalRouting.showPrompt}
-        canUndo={
-          boardInputEnabled && canUndo && !boardBlocked
-        }
         onAction={dispatchBoardAction}
       />
 
@@ -1772,6 +1792,49 @@ function BoardLayoutInner({
             centerPickActive={!!centerPick}
             donPickInPlace={modalRouting.donPickActive}
           />
+
+          {incomingUndo && !pendingDrop && (
+            <>
+              {/* OPT-1179: the opponent's undo request waits for an answer. */}
+              <div
+                aria-hidden="true"
+                data-testid="undo-request-scrim"
+                className="bg-gb-board-dark/40 pointer-events-auto absolute inset-0 z-40"
+              />
+              <div
+                className="pointer-events-none absolute inset-x-0 z-50 flex justify-center"
+                style={{ top: boardTop }}
+              >
+                <div
+                  className="relative shrink-0"
+                  style={{ width: FIELD_W, height: 0, zoom: boardScale }}
+                >
+                  <div
+                    className="absolute"
+                    style={{
+                      top: midTop,
+                      left: FIELD_W / 2,
+                      transform: "translate(-50%, -100%)",
+                    }}
+                  >
+                    <InterruptionDialog
+                      key={incomingUndo.stepLabel}
+                      eyebrow="Undo request"
+                      question={`Your opponent wants to undo: ${incomingUndo.stepLabel}`}
+                      confirmLabel="Accept"
+                      backLabel="Decline"
+                      onConfirm={() =>
+                        dispatchBoardAction({ type: "UNDO_RESPONSE", accept: true })
+                      }
+                      onBack={() =>
+                        dispatchBoardAction({ type: "UNDO_RESPONSE", accept: false })
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
 
           {pendingDrop && (
             <>

@@ -1,6 +1,6 @@
 "use client";
 
-import type { WaitingPromptView } from "@shared/game-types";
+import type { UndoView, WaitingPromptView } from "@shared/game-types";
 import type {
   ActiveEffect,
   ActiveProhibition,
@@ -46,6 +46,8 @@ export interface BoardState {
   matchClosed: boolean;
   leavingGame?: boolean;
   canUndo: boolean;
+  /** OPT-1179: this player's undo view; absent from older workers. */
+  undo?: UndoView | null;
   actionRejection?: ActionRejection | null;
   acceptedUpdate?: AcceptedGameUpdate | null;
   promptRespondingPlayer?: 0 | 1 | null;

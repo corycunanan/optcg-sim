@@ -70,7 +70,8 @@ export interface SandboxGameSessionGame {
   battlePhase: string | null;
   inBattle: boolean;
   matchClosed: false;
-  canUndo: false;
+  /** OPT-1179: the engine playground has Unlimited undo; scripted runs none. */
+  canUndo: boolean;
   retryConnection: () => void;
   connectivityFailed: false;
   // Sandbox extension: the slice of events the runner has replayed. The

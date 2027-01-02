@@ -16,6 +16,9 @@ export interface InterruptionDialogProps {
   question: string;
   onConfirm: () => void;
   onBack: () => void;
+  /** Button words; default Confirm and Back. */
+  confirmLabel?: string;
+  backLabel?: string;
 }
 
 const FOCUSABLE = "button:not([disabled])";
@@ -32,6 +35,8 @@ export function InterruptionDialog({
   question,
   onConfirm,
   onBack,
+  confirmLabel = "Confirm",
+  backLabel = "Back",
 }: InterruptionDialogProps) {
   const questionId = useId();
   const eyebrowId = useId();
@@ -116,7 +121,7 @@ export function InterruptionDialog({
           onClick={onBack}
           className="h-12 text-base font-bold focus-visible:ring-4"
         >
-          Back
+          {backLabel}
         </GameButton>
         <GameButton
           data-action="confirm"
@@ -124,7 +129,7 @@ export function InterruptionDialog({
           onClick={onConfirm}
           className="h-12 text-base font-bold focus-visible:ring-4"
         >
-          Confirm
+          {confirmLabel}
         </GameButton>
       </div>
     </motion.div>

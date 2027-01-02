@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import { cn } from "@/lib/utils";
 import { NAVBAR_H } from "./constants";
 import type { InteractionMode } from "./interaction-mode";
@@ -16,6 +17,8 @@ export interface BoardNavbarProps {
   onConcede: () => void;
   matchClosed: boolean;
   leavingGame?: boolean;
+  /** OPT-1179: Undo sits beside the game menu (UNDO-SPEC §6). */
+  undoControl?: React.ReactNode;
 }
 
 export function getBoardStatusAnnouncement({
@@ -51,6 +54,7 @@ export function BoardNavbar({
   onConcede,
   matchClosed,
   leavingGame = false,
+  undoControl,
 }: BoardNavbarProps) {
   const statusDot =
     connectionStatus === "connected"
@@ -123,6 +127,7 @@ export function BoardNavbar({
           />
           <span className="text-gb-text-dim text-sm">{connectionStatus}</span>
         </div>
+        {undoControl}
         <NavMenu
           onLeave={onLeave}
           onConcede={interactionMode === "full" ? onConcede : undefined}

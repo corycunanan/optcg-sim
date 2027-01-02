@@ -355,3 +355,21 @@ describe("useGameWs prompt identity", () => {
     expect(installedState.players[1]).not.toBe(nextState.players[1]);
   });
 });
+
+describe("useGameWs undo view (OPT-1179)", () => {
+  beforeEach(() => {
+    mocks.onMessage = null;
+    mocks.stateSetters.length = 0;
+  });
+
+  it("stores the undo view a game:state carries, and clears it when absent", () => {
+    useGameWs("game-1", "https://worker.test", async () => "token");
+    const undoSetter = mocks.stateSetters[8];
+    const state = { status: "IN_PROGRESS", pendingPrompt: null, players: [], turn: {} } as unknown as GameState;
+    const undo = { mode: "ASK_AFTER_REVEAL", kind: "free", stepLabel: "played Nami", request: null };
+    mocks.onMessage?.({ type: "game:state", state, canUndo: true, undo });
+    expect(undoSetter).toHaveBeenLastCalledWith(undo);
+    mocks.onMessage?.({ type: "game:state", state, canUndo: false });
+    expect(undoSetter).toHaveBeenLastCalledWith(null);
+  });
+});

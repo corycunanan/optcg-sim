@@ -18,6 +18,7 @@ import type {
   PlayerState,
   PromptOptions,
   TurnState,
+  UndoView,
 } from "@shared/game-types";
 import type { RemoteGameStatus } from "@/hooks/use-remote-game-status";
 
@@ -41,6 +42,8 @@ interface GameSessionGameCommon {
   inBattle: boolean;
   matchClosed: boolean;
   canUndo: boolean;
+  /** OPT-1179: this player's undo view; null from older workers. */
+  undo: UndoView | null;
   retryConnection: () => void;
   connectivityFailed: boolean;
 }
@@ -199,6 +202,7 @@ export function useGameSession(
     activePromptId,
     gameOver,
     canUndo,
+    undo,
     sendAction: rawSendAction,
     leaveGame,
     retryConnection,
@@ -463,6 +467,7 @@ export function useGameSession(
     inBattle,
     matchClosed,
     canUndo,
+    undo,
     retryConnection: retryConnectivity,
     connectivityFailed: connectionStatus === "failed" || cardDbError !== null,
   } satisfies GameSessionGameCommon;

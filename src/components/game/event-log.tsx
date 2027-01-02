@@ -278,6 +278,20 @@ export function formatEvent(
       const whose = event.playerIndex === myIndex ? "Your" : "Opponent's";
       return out([`${whose} deck was shuffled`]);
     }
+    case "UNDO_APPLIED":
+    case "UNDO_DECLINED": {
+      // OPT-1179: "You undid: played Nami"; spectators see seat numbers.
+      const seat = (index: number): string =>
+        myIndex === null ? `Player ${index + 1}` : index === myIndex ? "You" : "Opponent";
+      const actor = seat(event.playerIndex);
+      const other = seat(event.playerIndex === 0 ? 1 : 0);
+      if (event.type === "UNDO_DECLINED") {
+        return out([`${other} declined to undo: ${event.payload.stepLabel}`], "text-gb-text-subtle");
+      }
+      const text = `${actor} undid: ${event.payload.stepLabel}`;
+      const suffix = event.payload.via === "ACCEPTED" ? ` (${other} accepted)` : "";
+      return out([`${text}${suffix}`], "text-gb-text-subtle");
+    }
     case "MULLIGAN_DECISION": {
       const action = event.payload.redrew ? "redrew" : "kept their hand";
       return out([`${who} ${action}`]);
