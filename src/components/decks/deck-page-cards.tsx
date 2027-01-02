@@ -3,7 +3,10 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { CardTile } from "@/components/cards/card-tile";
 import { DEFAULT_DON_IMG } from "@/components/game/board-layout/constants";
-import { CardBack } from "@/components/game/card/card-back";
+import {
+  CardBack,
+  DEFAULT_LEADER_BACK_IMG,
+} from "@/components/game/card/card-back";
 import { CardFaces } from "@/components/game/card/card-faces";
 import { CardTooltipFrame } from "@/components/game/use-card-tooltip";
 import { NumberBadge, TooltipProvider } from "@/components/ui";
@@ -36,6 +39,9 @@ export function DeckPageCards({
   faceDown: boolean;
 }) {
   const back = { imageUrl: deck.sleeveUrl };
+  const leaderBack = {
+    imageUrl: deck.sleeveUrl ?? DEFAULT_LEADER_BACK_IMG,
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
@@ -49,7 +55,7 @@ export function DeckPageCards({
               // The Leader could also sit in an illegal main deck.
               key={index === 0 ? "leader" : card.cardId}
               card={card}
-              back={back}
+              back={index === 0 ? leaderBack : back}
               layout={preview.layout}
               faceDown={faceDown}
             />

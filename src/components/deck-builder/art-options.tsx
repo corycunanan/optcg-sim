@@ -2,7 +2,7 @@
 
 import type { Dispatch } from "react";
 import { DEFAULT_DON_IMG } from "@/components/game/board-layout/constants";
-import { DEFAULT_SLEEVE_IMG } from "@/components/game/card/card-back";
+import { DEFAULT_DON_BACK_IMG, DEFAULT_SLEEVE_IMG } from "@/components/game/card/card-back";
 import {
   DON_BACK_OPTIONS,
   DON_OPTIONS,
@@ -60,7 +60,7 @@ export function ArtOptions({
     <OptionGrid
       label="DON!! backs"
       options={DON_BACK_OPTIONS}
-      defaultUrl={null}
+      defaultUrl={DEFAULT_DON_BACK_IMG}
       selectedUrl={state.donBackUrl}
       onSelect={(donBackUrl) => dispatch({ type: "SET_DON_BACK", donBackUrl })}
     />
@@ -76,8 +76,8 @@ function OptionGrid({
 }: {
   label: string;
   options: readonly { imageUrl: string }[];
-  /** The game's own image, or null for the plain DON!! back. */
-  defaultUrl: string | null;
+  /** The game's own image. */
+  defaultUrl: string;
   selectedUrl: string | null;
   onSelect: (imageUrl: string | null) => void;
 }) {
@@ -118,7 +118,7 @@ function Option({
   onSelect,
 }: {
   name: string;
-  imageUrl: string | null;
+  imageUrl: string;
   isSelected: boolean;
   onSelect: () => void;
 }) {
@@ -133,20 +133,14 @@ function Option({
         isSelected && "ring-primary ring-offset-background ring-2 ring-offset-2"
       )}
     >
-      {imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={imageUrl}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="rounded-card size-full object-cover"
-        />
-      ) : (
-        <span className="bg-gb-board-dark border-gb-accent-amber/40 text-gb-accent-amber/80 font-display rounded-card absolute inset-0 flex items-center justify-center border text-base">
-          DON!!
-        </span>
-      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={imageUrl}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className="rounded-card size-full object-cover"
+      />
       <span
         aria-hidden
         className="bg-card-hover-shade rounded-card absolute inset-0 opacity-0 transition-opacity duration-150 ease-out group-hover/option:opacity-100"

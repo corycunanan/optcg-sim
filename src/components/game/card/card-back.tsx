@@ -3,7 +3,10 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
-export const DEFAULT_SLEEVE_IMG = "/images/card-sleeves/ulti.jpg";
+/** Backs a player gets until they choose their own. */
+export const DEFAULT_SLEEVE_IMG = "/images/card-backs/card.jpg";
+export const DEFAULT_LEADER_BACK_IMG = "/images/card-backs/leader.jpg";
+export const DEFAULT_DON_BACK_IMG = "/images/card-backs/don.jpg";
 
 /**
  * Back face of the card — sleeve artwork. Pre-rotated 180° so it sits on the
@@ -18,10 +21,9 @@ export function CardBack({
 }: {
   sleeveUrl?: string | null;
   label?: string;
-  /** The DON!! back (OPT-1057): a plain dark face with an amber DON!! mark,
-   *  so the DON!! deck never reads as a sleeved pile like the deck or Life.
-   *  With `sleeveUrl` set it shows that image instead: the player's chosen
-   *  DON!! back from deck customization. */
+  /** The DON!! back (OPT-1057), so the DON!! deck never reads as a sleeved
+   *  pile like the deck or Life. `sleeveUrl` is the player's chosen DON!!
+   *  back from deck customization. */
   donBack?: boolean;
   className?: string;
 }) {
@@ -35,19 +37,13 @@ export function CardBack({
           className,
         )}
       >
-        {sleeveUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={sleeveUrl}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-            draggable={false}
-          />
-        ) : (
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center font-display text-base text-gb-accent-amber/80 select-none">
-            DON!!
-          </span>
-        )}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={sleeveUrl || DEFAULT_DON_BACK_IMG}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          draggable={false}
+        />
       </div>
     );
   }

@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CardBack } from "./card-back";
+import { CardBack, DEFAULT_DON_BACK_IMG } from "./card-back";
 
 let renderer: ReactTestRenderer | null = null;
 
@@ -15,15 +15,16 @@ afterEach(() => {
 });
 
 describe("CardBack DON!! back", () => {
-  it("draws the DON!! mark when no DON!! back is chosen", () => {
+  it("shows the default DON!! back when none is chosen", () => {
     act(() => {
       renderer = create(<CardBack donBack />);
     });
-    expect(renderer!.root.findAllByType("img")).toHaveLength(0);
-    expect(renderer!.root.findByType("span").children).toEqual(["DON!!"]);
+    expect(renderer!.root.findByType("img").props.src).toBe(
+      DEFAULT_DON_BACK_IMG,
+    );
   });
 
-  it("shows the chosen DON!! back image instead of the mark", () => {
+  it("shows the chosen DON!! back image instead of the default", () => {
     act(() => {
       renderer = create(
         <CardBack donBack sleeveUrl="/images/card-sleeves/Nami.jpg" />,
@@ -32,6 +33,5 @@ describe("CardBack DON!! back", () => {
     expect(renderer!.root.findByType("img").props.src).toBe(
       "/images/card-sleeves/Nami.jpg",
     );
-    expect(renderer!.root.findAllByType("span")).toHaveLength(0);
   });
 });
