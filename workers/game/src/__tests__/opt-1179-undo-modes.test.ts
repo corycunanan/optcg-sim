@@ -186,17 +186,17 @@ describe("OPT-1179 undo modes", () => {
     expect(undoEvents(session.gameState).at(-1)!.payload.via).toBe("ACCEPTED");
     // Player 1's undone draw hides both ends from player 0.
     const opponentView = sockets[0].last("game:state").state;
-    const move = opponentView.eventLog.filter((e) => e.type === "UNDO_APPLIED").at(-1)!.payload as { moves: Array<Record<string, unknown>> };
+    const move = opponentView.eventLog.filter((e) => e.type === "UNDO_APPLIED").at(-1)!.payload as unknown as { moves: Array<Record<string, unknown>> };
     const draw = move.moves.find((m) => m.owner === 1 && m.from === "HAND");
     expect(draw).toMatchObject({ to: "DECK", fromInstanceId: "hidden", toInstanceId: "hidden" });
     expect(draw).not.toHaveProperty("cardId");
     const ownView = sockets[1].last("game:state").state;
-    const ownMove = (ownView.eventLog.filter((e) => e.type === "UNDO_APPLIED").at(-1)!.payload as { moves: Array<Record<string, unknown>> })
+    const ownMove = (ownView.eventLog.filter((e) => e.type === "UNDO_APPLIED").at(-1)!.payload as unknown as { moves: Array<Record<string, unknown>> })
       .moves.find((m) => m.owner === 1 && m.from === "HAND");
     expect(ownMove?.fromInstanceId).not.toBe("hidden");
     // A spectator sees both hands but no deck.
     const spectator = visibleStateForSpectator(session.gameState, session.cardDb);
-    const watched = (spectator.eventLog.filter((e) => e.type === "UNDO_APPLIED").at(-1)!.payload as { moves: Array<Record<string, unknown>> })
+    const watched = (spectator.eventLog.filter((e) => e.type === "UNDO_APPLIED").at(-1)!.payload as unknown as { moves: Array<Record<string, unknown>> })
       .moves.find((m) => m.owner === 1 && m.from === "HAND");
     expect(watched).toMatchObject({ fromInstanceId: ownMove?.fromInstanceId, toInstanceId: "hidden" });
   });

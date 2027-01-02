@@ -13,6 +13,7 @@ import type {
   UndoMode,
   UndoView,
 } from "../types.js";
+import { UNDO_REQUEST_CAPABILITY } from "../../../../shared/game-types.js";
 import { emitEvent } from "../engine/events.js";
 import { diffUndoMoves } from "./undo-moves.js";
 import {
@@ -27,9 +28,6 @@ import {
   type UndoJournalIndex,
 } from "./undo-journal.js";
 import type { UndoStore } from "./undo-store.js";
-
-/** The client capability a player's socket URL names to answer requests. */
-export const UNDO_REQUEST_CAPABILITY = "undo-request";
 
 export function clientSupportsUndoRequests(url: URL): boolean {
   return (url.searchParams.get("caps") ?? "").split(",").includes(UNDO_REQUEST_CAPABILITY);

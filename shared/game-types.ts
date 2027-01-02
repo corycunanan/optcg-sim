@@ -1056,6 +1056,9 @@ export type GameAction =
  */
 export type UndoMode = "LEGACY" | "UNLIMITED" | "ASK_AFTER_REVEAL";
 
+/** The socket URL capability (`caps=`) a client names to answer undo requests. */
+export const UNDO_REQUEST_CAPABILITY = "undo-request";
+
 /** Why undoing a step needs the opponent's OK (UNDO-SPEC §3). */
 export type UndoLineReason =
   | "REVEAL"
