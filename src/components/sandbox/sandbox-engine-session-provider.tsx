@@ -229,6 +229,8 @@ export function dispatchSandboxAction(
     myIndex
   );
   const stepped = withSandboxPromptIdentity(next, previous.promptSequence);
+  // A finished game has nothing left to undo (UNDO-SPEC §4).
+  if (next.status !== "IN_PROGRESS") return { ...stepped, undoStack: [] };
   if (
     next === previous.gameState ||
     !isUndoableStep(previous.gameState, next, action)

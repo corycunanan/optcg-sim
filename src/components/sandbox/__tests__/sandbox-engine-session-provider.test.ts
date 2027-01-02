@@ -546,6 +546,22 @@ describe("sandbox undo (OPT-1179)", () => {
     expect(event.timestamp).toBeGreaterThan(lastSeen);
   });
 
+  it("clears the undo history when the game ends", () => {
+    const cardDb = fixtureCardDb();
+    const start = { gameState: hydrateToGameState(stateWithDecks()), promptSequence: 0 };
+    const played = dispatchSandboxAction(
+      start,
+      { type: "PLAY_CARD", cardInstanceId: "p0-char-1" },
+      cardDb,
+      0,
+    );
+    expect(played.undoStack).toHaveLength(1);
+    const conceded = dispatchSandboxAction(played, { type: "CONCEDE" }, cardDb, 0);
+    expect(conceded.gameState.status).not.toBe("IN_PROGRESS");
+    expect(conceded.undoStack).toEqual([]);
+    expect(dispatchSandboxAction(conceded, { type: "UNDO" }, cardDb, 0)).toBe(conceded);
+  });
+
   it("does nothing when there is no step to undo", () => {
     const start = { gameState: hydrateToGameState(fixtureState()), promptSequence: 0 };
     expect(dispatchSandboxAction(start, { type: "UNDO" }, fixtureCardDb(), 0)).toBe(start);
