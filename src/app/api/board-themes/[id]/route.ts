@@ -12,7 +12,11 @@ import {
   apiError,
 } from "@/lib/api-response";
 import { UpdateThemeSchema } from "@/lib/board-theme/api";
-import { SAVED_THEME_SELECT, toSavedTheme } from "@/lib/board-theme/server";
+import {
+  SAVED_THEME_SELECT,
+  lockUser,
+  toSavedTheme,
+} from "@/lib/board-theme/server";
 import { prisma } from "@/lib/db";
 import { apiLimiter } from "@/lib/rate-limit";
 import { parseBody, isErrorResponse } from "@/lib/validators/helpers";
@@ -63,13 +67,16 @@ export async function DELETE(_request: NextRequest, { params }: Context) {
   const { id } = await params;
 
   try {
-    const [deleted] = await prisma.$transaction([
-      prisma.boardTheme.deleteMany({ where: { id, userId } }),
-      prisma.user.updateMany({
+    const deleted = await prisma.$transaction(async (tx) => {
+      // The same lock as activation, so neither can overtake the other.
+      await lockUser(tx, userId);
+      const result = await tx.boardTheme.deleteMany({ where: { id, userId } });
+      await tx.user.updateMany({
         where: { id: userId, boardThemeId: id },
         data: { boardThemeId: null },
-      }),
-    ]);
+      });
+      return result;
+    });
     if (deleted.count === 0) return apiError("Theme not found", 404);
 
     return apiAction();
