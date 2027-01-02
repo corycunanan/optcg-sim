@@ -61,6 +61,8 @@ Reference mock: [Board layout iteration](https://claude.ai/artifact/CTZcqstPcgwM
 - **No background by default.** A text shadow keeps the lines readable over the felt.
 - Clicking into the chat input, or pressing Enter anywhere, brings in the panel background and border and gives the input a gold outline. Enter sends, Esc leaves, and clicking away fades the background again.
 - The newest line is at the bottom, and older lines clip off the top.
+- The panel is compact: 240px wide, the bottom 38% of the screen, 14px lines. The dark background stays while focus is anywhere in the panel, so clicking the log while typing keeps it.
+- It sits just above the board and under every prompt, scrim, modal and the game-over screen, so a prompt dims the log instead of the log covering the prompt.
 
 ## What this replaces
 

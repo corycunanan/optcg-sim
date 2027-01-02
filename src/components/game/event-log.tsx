@@ -440,6 +440,12 @@ function isTypingTarget(target: EventTarget | null): boolean {
  * OPT-1072: the event log and player chat share the bottom-left corner
  * (Board Layout Spec §9). No background until the player goes to type;
  * the newest line is at the bottom and older lines clip off the top.
+ *
+ * It sits just above the board and below every prompt, scrim, modal and
+ * game-over overlay (the lowest of those is the hidden-pick scrim at z-10),
+ * so a prompt dims it instead of the log covering the prompt. While the
+ * player is chatting, focus anywhere in the panel (the input, the log, a
+ * card name) keeps the dark chat background.
  */
 export function EventLog({
   events,
@@ -504,6 +510,17 @@ export function EventLog({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [hasChat, enterReserved]);
 
+  // Chatting lasts while focus stays in the panel: clicking the log or a
+  // card name while typing keeps the dark background (Cory, 2027-01-02).
+  const onPanelFocus = useCallback(() => {
+    if (hasChat) setChatting(true);
+  }, [hasChat]);
+  const onPanelBlur = useCallback((event: React.FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) return;
+    setChatting(false);
+  }, []);
+
   const submit = useCallback(async () => {
     if (!chat) return;
     const body = draft.trim();
@@ -518,8 +535,10 @@ export function EventLog({
     <TooltipProvider>
     <div
       data-chatting={chatting || undefined}
+      onFocus={onPanelFocus}
+      onBlur={onPanelBlur}
       className={cn(
-        "pointer-events-none fixed top-1/2 bottom-3 left-3 z-[100] flex w-[280px] flex-col gap-3 rounded-lg border border-transparent p-4 transition-colors duration-200",
+        "pointer-events-none fixed top-[62%] bottom-3 left-3 z-[5] flex w-60 flex-col gap-2 rounded-lg border border-transparent p-3 transition-colors duration-200",
         chatting && "pointer-events-auto border-gb-border-strong bg-gb-chat-panel",
       )}
     >
@@ -528,12 +547,14 @@ export function EventLog({
         role="log"
         aria-live="polite"
         aria-label={hasChat ? "Game log and chat" : "Game log"}
+        // Focusable only so a click on the log keeps focus in the panel.
+        tabIndex={chatting ? -1 : undefined}
         className={cn(
-          "flex min-h-0 flex-1 flex-col",
+          "flex min-h-0 flex-1 flex-col outline-none",
           chatting ? "overflow-y-auto scrollbar-thin" : "overflow-hidden",
         )}
       >
-        <ol className="mt-auto flex flex-col gap-2">
+        <ol className="mt-auto flex flex-col gap-1">
           {entries.map((entry) =>
             entry.kind === "chat" ? (
               <motion.li
@@ -547,7 +568,7 @@ export function EventLog({
                 }
                 data-chat-line
                 className={cn(
-                  "text-gb-text-bright text-base leading-6 break-words",
+                  "text-gb-text-bright text-sm leading-5 break-words",
                   !chatting && "text-shadow-felt",
                 )}
               >
@@ -572,7 +593,7 @@ export function EventLog({
                     : logLineIn.transition
                 }
                 className={cn(
-                  "text-base leading-6 break-words",
+                  "text-sm leading-5 break-words",
                   entry.line.accent ?? "text-gb-text",
                   !chatting && "text-shadow-felt",
                 )}
@@ -593,8 +614,6 @@ export function EventLog({
           aria-label="Chat with your opponent"
           placeholder="Click or press Enter to chat"
           onChange={(event) => setDraft(event.target.value)}
-          onFocus={() => setChatting(true)}
-          onBlur={() => setChatting(false)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.preventDefault();
@@ -605,7 +624,7 @@ export function EventLog({
             }
           }}
           className={cn(
-            "pointer-events-auto h-11 w-full shrink-0 rounded-md border border-gb-border-strong bg-transparent px-3 text-base text-gb-text-bright outline-none transition-colors duration-200 placeholder:text-gb-text-muted",
+            "pointer-events-auto h-9 w-full shrink-0 rounded-md border border-gb-border-strong bg-transparent px-3 text-sm text-gb-text-bright outline-none transition-colors duration-200 placeholder:text-gb-text-muted",
             "focus:border-gb-accent-amber focus:bg-gb-surface-inset",
           )}
         />
