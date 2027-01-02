@@ -61,6 +61,7 @@ Each milestone doc covers scope, implementation plan, roadmap, architecture spec
 - [Design Critique](./design/DESIGN-CRITIQUE.md) — UX evaluation with actionable feedback
 - [Game Board Layout Reference](./design/GAME-BOARD-LAYOUT-REFERENCE.md) — wireframe proportions, zone geometry, and responsive scaling rules
 - [Prompt Spec](./design/PROMPT-SPEC.md) — single source of truth for every in-game prompt: the effect modal, commit rule, buttons, Block and Counter Steps, DON!! picks, and what the waiting player sees
+- [Undo Spec](./design/UNDO-SPEC.md) — target design for undo in games: the two lobby undo modes, reveal lines, undo requests, and the engine changes they need
 - [Board Layout Spec](./design/BOARD-LAYOUT-SPEC.md) — target game board layout in the 1920 × 1080 frame: scale and spacing, Life and DON!! deck, cost area, count badges, buff and debuff diamonds, match stats, event log with chat
 - [Cards and Decks Spec](./design/CARDS-AND-DECKS-SPEC.md) — target design for the Cards page, Your Decks, the deck page and the deck builder dialog: layout, sizes, states, copy, timings and token mapping
 
