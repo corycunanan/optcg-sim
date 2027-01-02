@@ -495,3 +495,59 @@ describe("play-character-rested scenario (OPT-1009)", () => {
     expect(warn.mock.calls[0][0]).toMatch(/^\[sandbox\] SELECT_TARGET reply was rejected by the engine/);
   });
 });
+
+describe("sandbox undo (OPT-1179)", () => {
+  // Both players need a deck, or the game ends on the next rules check.
+  function stateWithDecks(): PartialGameState {
+    const partial = fixtureState();
+    for (const index of [0, 1] as const) {
+      partial.players[index].deck = Array.from({ length: 5 }, (_, i) =>
+        makeCard({
+          instanceId: `p${index}-deck-${i}`,
+          cardId: CHAR_DATA.id,
+          zone: "DECK",
+          controller: index,
+        }),
+      );
+    }
+    return partial;
+  }
+
+  it("takes a played card back to the hand and names the move for the fly-back", () => {
+    const cardDb = fixtureCardDb();
+    const start = { gameState: hydrateToGameState(stateWithDecks()), promptSequence: 0 };
+    const played = dispatchSandboxAction(
+      start,
+      { type: "PLAY_CARD", cardInstanceId: "p0-char-1" },
+      cardDb,
+      0,
+    );
+    expect(played.undoStack).toHaveLength(1);
+    expect(played.gameState.players[0].hand).toHaveLength(0);
+    expect(
+      buildEngineSessionGame(played.gameState, {}, 0, vi.fn(), true).canUndo,
+    ).toBe(true);
+
+    const undone = dispatchSandboxAction(played, { type: "UNDO" }, cardDb, 0);
+    expect(undone.undoStack).toHaveLength(0);
+    expect(undone.gameState.players[0].hand.map((c) => c.instanceId)).toEqual(["p0-char-1"]);
+    expect(undone.gameState.players[0].characters.every((c) => c === null)).toBe(true);
+    const event = undone.gameState.eventLog.at(-1)!;
+    expect(event.type).toBe("UNDO_APPLIED");
+    if (event.type !== "UNDO_APPLIED") return;
+    expect(event.payload.stepLabel).toBe(`played ${CHAR_DATA.name}`);
+    expect(event.payload.moves).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ from: "CHARACTER", to: "HAND", toInstanceId: "p0-char-1" }),
+      ]),
+    );
+    // The undo's event sorts after everything the viewer already saw.
+    const lastSeen = played.gameState.eventLog.at(-1)!.timestamp;
+    expect(event.timestamp).toBeGreaterThan(lastSeen);
+  });
+
+  it("does nothing when there is no step to undo", () => {
+    const start = { gameState: hydrateToGameState(fixtureState()), promptSequence: 0 };
+    expect(dispatchSandboxAction(start, { type: "UNDO" }, fixtureCardDb(), 0)).toBe(start);
+  });
+});

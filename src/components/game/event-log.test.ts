@@ -179,3 +179,41 @@ describe("formatEvent draw source", () => {
     expect(formatEvent(drawn(0), db, 0)?.text).toBe("You drew a card");
   });
 });
+
+describe("formatEvent undo lines (OPT-1179)", () => {
+  const applied = (via: "FREE" | "ACCEPTED"): GameEvent => ({
+    type: "UNDO_APPLIED",
+    playerIndex: 0,
+    timestamp: 10,
+    payload: { stepLabel: "played Nami", via, moves: [] },
+  });
+  const declined: GameEvent = {
+    type: "UNDO_DECLINED",
+    playerIndex: 0,
+    timestamp: 11,
+    payload: { stepLabel: "attacked with Zoro" },
+  };
+
+  it("names who undid the step and who accepted", () => {
+    expect(formatEvent(applied("FREE"), cardDb, 0)?.text).toBe("You undid: played Nami");
+    expect(formatEvent(applied("FREE"), cardDb, 1)?.text).toBe("Opponent undid: played Nami");
+    expect(formatEvent(applied("ACCEPTED"), cardDb, 0)?.text).toBe(
+      "You undid: played Nami (Opponent accepted)",
+    );
+    expect(formatEvent(applied("ACCEPTED"), cardDb, 1)?.text).toBe(
+      "Opponent undid: played Nami (You accepted)",
+    );
+  });
+
+  it("credits the decline to the player who was asked", () => {
+    expect(formatEvent(declined, cardDb, 0)?.text).toBe(
+      "Opponent declined to undo: attacked with Zoro",
+    );
+    expect(formatEvent(declined, cardDb, 1)?.text).toBe(
+      "You declined to undo: attacked with Zoro",
+    );
+    expect(formatEvent(declined, cardDb, null)?.text).toBe(
+      "Player 2 declined to undo: attacked with Zoro",
+    );
+  });
+});

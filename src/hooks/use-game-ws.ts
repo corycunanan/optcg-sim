@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type {
-  GameState,
-  GameAction,
-  PromptOptions,
-  ServerMessage,
+import {
+  UNDO_REQUEST_CAPABILITY,
+  type GameState,
+  type GameAction,
+  type PromptOptions,
+  type ServerMessage,
+  type UndoView,
 } from "@shared/game-types";
 import { useAuthedWebSocket } from "@/hooks/use-authed-websocket";
 import { GameServerMessageSchema } from "@/lib/validators/realtime";
@@ -213,6 +215,8 @@ export function useGameWs(
   const [acceptedUpdate, setAcceptedUpdate] =
     useState<AcceptedGameUpdate | null>(null);
   const [activePromptId, setActivePromptId] = useState<string | null>(null);
+  // OPT-1179: what the Undo button may do, when the worker sends it.
+  const [undo, setUndo] = useState<UndoView | null>(null);
   const spectatorToastsRef = useRef<SpectatorLifecycleToasts | null>(null);
   if (spectatorToastsRef.current === null) {
     spectatorToastsRef.current = new SpectatorLifecycleToasts();
@@ -223,7 +227,8 @@ export function useGameWs(
   }, []);
 
   const url = useMemo(
-    () => (gameId && workerUrl ? `${workerUrl}/game/${gameId}/ws` : null),
+    // OPT-1179: this client can answer undo requests (`caps`).
+    () => (gameId && workerUrl ? `${workerUrl}/game/${gameId}/ws?caps=${UNDO_REQUEST_CAPABILITY}` : null),
     [gameId, workerUrl]
   );
 
@@ -239,6 +244,7 @@ export function useGameWs(
         setActionRejection(null);
         setGameState(msg.state);
         setCanUndo(msg.canUndo ?? false);
+        setUndo(msg.undo ?? null);
         if (msg.state.pendingPrompt) {
           setActivePrompt(msg.state.pendingPrompt.options);
           const promptId = msg.state.pendingPrompt.promptId ?? null;
@@ -269,6 +275,7 @@ export function useGameWs(
           preserveUnchangedPlayerReferences(previousState, msg.state)
         );
         setCanUndo(msg.canUndo ?? false);
+        setUndo(msg.undo ?? null);
         if (msg.state.pendingPrompt) {
           setActivePrompt(msg.state.pendingPrompt.options);
           const promptId = msg.state.pendingPrompt.promptId ?? null;
@@ -373,6 +380,7 @@ export function useGameWs(
     activePromptId,
     gameOver,
     canUndo,
+    undo,
     sendAction,
     leaveGame,
     retryConnection,

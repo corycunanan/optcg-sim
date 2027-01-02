@@ -38,6 +38,14 @@ import { runPipeline } from "@engine/engine/pipeline";
 import { surfaceDamageFramePrompt } from "@engine/engine/damage-frames";
 import { resumePromptLifecycle } from "@engine/session/prompt-lifecycle";
 import { reconcileExecutionContextIdCounter } from "@engine/engine/execution-context";
+import { emitEvent } from "@engine/engine/events";
+import {
+  isUndoableStep,
+  restoreUndoSnapshot,
+  undoStepLabel,
+  UNDO_JOURNAL_ENTRY_LIMIT,
+} from "@engine/session/undo-journal";
+import { diffUndoMoves } from "@engine/session/undo-moves";
 import { createSandboxExecutionContext } from "@/lib/sandbox/execution-context";
 import { withPromptId } from "@/lib/game/prompt-response";
 import type {
@@ -66,6 +74,16 @@ export interface SandboxEngineSession {
 export interface SandboxEngineState {
   gameState: GameState;
   promptSequence: number;
+  /** OPT-1179: the sandbox is always Unlimited undo. One entry per step the
+   *  viewer took, newest last; the opponent's autoplay replies are not
+   *  steps of their own. */
+  undoStack?: readonly SandboxUndoEntry[];
+}
+
+export interface SandboxUndoEntry {
+  state: GameState;
+  promptSequence: number;
+  stepLabel: string;
 }
 
 // ─── Pure builders ─────────────────────────────────────────────────────
@@ -202,13 +220,53 @@ export function dispatchSandboxAction(
   cardDb: Map<string, CardData>,
   myIndex: 0 | 1
 ): SandboxEngineState {
+  const undoStack = previous.undoStack ?? [];
+  if (action.type === "UNDO") return undoSandboxStep(previous, myIndex);
   const next = applySandboxAction(
     previous.gameState,
     withPromptId(action, previous.gameState.pendingPrompt?.promptId),
     cardDb,
     myIndex
   );
-  return withSandboxPromptIdentity(next, previous.promptSequence);
+  const stepped = withSandboxPromptIdentity(next, previous.promptSequence);
+  if (
+    next === previous.gameState ||
+    !isUndoableStep(previous.gameState, next, action)
+  ) {
+    return { ...stepped, undoStack };
+  }
+  const entry: SandboxUndoEntry = {
+    state: previous.gameState,
+    promptSequence: previous.promptSequence,
+    stepLabel: undoStepLabel(previous.gameState, next, action, cardDb),
+  };
+  return {
+    ...stepped,
+    undoStack: [...undoStack, entry].slice(-UNDO_JOURNAL_ENTRY_LIMIT),
+  };
+}
+
+/** OPT-1179: take the viewer's latest step back, with the same UNDO_APPLIED
+ *  event the live game sends, so the board flies the cards back. */
+export function undoSandboxStep(
+  previous: SandboxEngineState,
+  myIndex: 0 | 1
+): SandboxEngineState {
+  const undoStack = previous.undoStack ?? [];
+  const entry = undoStack.at(-1);
+  if (!entry) return previous;
+  const current = previous.gameState;
+  const restored = restoreUndoSnapshot(current, entry.state);
+  return {
+    gameState: emitEvent(restored, "UNDO_APPLIED", myIndex, {
+      stepLabel: entry.stepLabel,
+      via: "FREE",
+      moves: diffUndoMoves(current, restored),
+    }),
+    // Prompt ids only move forward, so a restored prompt is not a stale one.
+    promptSequence: Math.max(entry.promptSequence, previous.promptSequence),
+    undoStack: undoStack.slice(0, -1),
+  };
 }
 
 /**
@@ -248,7 +306,8 @@ export function buildEngineSessionGame(
   state: GameState,
   cardDb: CardDb,
   myIndex: 0 | 1,
-  sendAction: (action: GameAction) => void
+  sendAction: (action: GameAction) => void,
+  canUndo = false
 ): SandboxGameSessionGame {
   const oppIndex: 0 | 1 = myIndex === 0 ? 1 : 0;
   const me = state.players[myIndex];
@@ -281,7 +340,7 @@ export function buildEngineSessionGame(
     battlePhase: turn.battleSubPhase,
     inBattle: !!turn.battleSubPhase,
     matchClosed: false,
-    canUndo: false,
+    canUndo,
     retryConnection: noop,
     connectivityFailed: false,
     eventLog: state.eventLog,
@@ -330,12 +389,13 @@ export function useSandboxEngineSession(
     const reply = JSON.parse(replyKey.slice(0, replyKey.lastIndexOf("@"))) as GameAction;
     const oppIndex: 0 | 1 = myIndex === 0 ? 1 : 0;
     const timer = setTimeout(() => {
-      setEngineState((previous) =>
-        withSandboxPromptIdentity(
+      setEngineState((previous) => ({
+        ...withSandboxPromptIdentity(
           applySandboxAction(previous.gameState, reply, cardDb, oppIndex),
           previous.promptSequence
-        )
-      );
+        ),
+        undoStack: previous.undoStack,
+      }));
     }, replyDelayMs);
     return () => clearTimeout(timer);
   }, [replyKey, replyDelayMs, blockWith, cardDb, myIndex]);
@@ -354,9 +414,10 @@ export function useSandboxEngineSession(
     return record;
   }, [cardDb]);
 
+  const canUndo = (engineState.undoStack?.length ?? 0) > 0;
   const game = useMemo(
-    () => buildEngineSessionGame(state, cardDbRecord, myIndex, dispatch),
-    [state, cardDbRecord, myIndex, dispatch]
+    () => buildEngineSessionGame(state, cardDbRecord, myIndex, dispatch, canUndo),
+    [state, cardDbRecord, myIndex, dispatch, canUndo]
   );
 
   const navigation = useMemo<SandboxGameSessionNavigation>(

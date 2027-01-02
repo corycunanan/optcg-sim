@@ -151,7 +151,8 @@ export function getPromptAnnouncement(
  * turn it is (green for the viewer, yellow for the opponent), the turn
  * number, the phase name, then the End phase button, which is there only in
  * the viewer's Main Phase. The button's slot keeps its height when empty, so
- * the stack never moves. Undo, Skip and Show prompt sit to the button's left.
+ * the stack never moves. Skip and Show prompt sit to the button's left; Undo
+ * is in the top bar (OPT-1179).
  */
 export const TurnControls = React.memo(function TurnControls({
   sides,
@@ -163,7 +164,6 @@ export const TurnControls = React.memo(function TurnControls({
   rejectionReason,
   isPromptHidden,
   onShowPrompt,
-  canUndo,
   onAction,
 }: {
   sides: TurnSides;
@@ -175,7 +175,6 @@ export const TurnControls = React.memo(function TurnControls({
   rejectionReason: string | null;
   isPromptHidden?: boolean;
   onShowPrompt?: () => void;
-  canUndo?: boolean;
   onAction: (action: GameAction) => void;
 }) {
   const promptAnnouncement = getPromptAnnouncement(
@@ -250,7 +249,7 @@ export const TurnControls = React.memo(function TurnControls({
         </div>
 
         {/* The action row keeps its height when empty, so the stack never
-            moves. Undo, Skip and Show prompt sit to End phase's left. */}
+            moves. Skip and Show prompt sit to End phase's left. */}
         <div className="flex h-10 items-center justify-end gap-2 whitespace-nowrap">
           {activePrompt && isPromptHidden && (
             <GameButton
@@ -278,17 +277,6 @@ export const TurnControls = React.memo(function TurnControls({
                 Skip
               </GameButton>
             )}
-
-          {canUndo && (
-            <GameButton
-              variant="secondary"
-              size="sm"
-              className={cn(IN_BOARD_BTN, "pointer-events-auto")}
-              onClick={() => onAction({ type: "UNDO" })}
-            >
-              Undo
-            </GameButton>
-          )}
 
           {canEndPhase && (
             <GameButton

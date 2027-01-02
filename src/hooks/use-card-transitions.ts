@@ -33,6 +33,7 @@ import {
   isNamedDeckTrash,
 } from "@/lib/game/event-timeline";
 import { motionTime } from "@/lib/animation-speed";
+import { undoTransitions } from "@/lib/game/undo-transitions";
 
 export interface CardTransition {
   id: string;
@@ -206,6 +207,10 @@ export function eventToTransitions(
     deckLooks,
   );
   if (look) return look;
+
+  if (event.type === "UNDO_APPLIED") {
+    return undoTransitions(event, bottomPlayerIndex, zoneRegistry, nextId);
+  }
 
   const single = eventToTransition(
     event,

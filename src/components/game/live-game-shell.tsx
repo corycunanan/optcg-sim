@@ -404,6 +404,7 @@ function GameSessionView({
     matchClosed: game.matchClosed,
     leavingGame: navigation.leavingGame,
     canUndo: game.canUndo,
+    undo: game.undo,
     actionRejection: game.actionRejection,
     acceptedUpdate: game.acceptedUpdate,
     promptRespondingPlayer:

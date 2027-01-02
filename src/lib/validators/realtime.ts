@@ -193,6 +193,20 @@ const GameActionSchema = z.custom<GameAction>(
   (value) => isRecord(value) && typeof value.type === "string"
 );
 const PromptOptionsSchema = z.custom<PromptOptions>(isRecord);
+const UndoViewSchema = z.object({
+  mode: z.enum(["LEGACY", "UNLIMITED", "ASK_AFTER_REVEAL"]),
+  kind: z.enum(["free", "ask", "none"]),
+  reason: z
+    .enum(["REVEAL", "OPPONENT_ASKED", "OPPONENT_ACTED", "TURN_CHANGED"])
+    .optional(),
+  stepLabel: z.string().optional(),
+  request: z
+    .object({
+      requester: z.union([z.literal(0), z.literal(1)]),
+      stepLabel: z.string(),
+    })
+    .nullable(),
+});
 const SpectatorDisplayIdentitySchema = z.object({
   id: z.string(),
   displayName: z.string(),
@@ -204,12 +218,14 @@ export const GameServerMessageSchema: z.ZodType<ServerMessage> =
       type: z.literal("game:state"),
       state: GameStateSchema,
       canUndo: z.boolean().optional(),
+      undo: UndoViewSchema.optional(),
     }),
     z.object({
       type: z.literal("game:update"),
       state: GameStateSchema,
       action: GameActionSchema.optional(),
       canUndo: z.boolean().optional(),
+      undo: UndoViewSchema.optional(),
     }),
     z.object({
       type: z.literal("game:undo"),
