@@ -161,6 +161,7 @@ export async function POST(_request: NextRequest, { params }: RouteContext) {
       format: lobby.format,
       mode: lobby.mode,
       pregameMode,
+      undoMode: lobby.undoMode,
       player1: {
         userId: seatConfig.player1Id,
         leader: player1PlayableDeck.leader,

@@ -198,7 +198,7 @@ afterEach(() => {
 describe("POST /api/lobbies/[id]/start", () => {
   it("starts a ready PVP lobby and initializes the worker", async () => {
     lobbyFindUniqueMock.mockResolvedValueOnce(
-      baseLobby({ pregameMode: "GUEST_FIRST" }),
+      baseLobby({ pregameMode: "GUEST_FIRST", undoMode: "UNLIMITED" }),
     );
     const res = await POST(buildRequest(), params);
     const body = await res.json();
@@ -239,6 +239,7 @@ describe("POST /api/lobbies/[id]/start", () => {
         format: "Standard",
         mode: "PVP",
         pregameMode: "GUEST_FIRST",
+        undoMode: "UNLIMITED",
         player1: expect.objectContaining({ userId: "host-user" }),
         player2: expect.objectContaining({ userId: "guest-user" }),
       }),

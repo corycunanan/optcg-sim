@@ -4,6 +4,9 @@ import {
   PREGAME_MODE_OPTIONS,
   PregameSettings,
   SOLITAIRE_PREGAME_MODE_OPTIONS,
+  UNDO_MODE_OPTIONS,
+  UndoSettings,
+  undoModeLabel,
 } from "./pregame-settings";
 
 function renderSettings(editable: boolean) {
@@ -65,5 +68,30 @@ describe("PregameSettings", () => {
     for (const option of PREGAME_MODE_OPTIONS) {
       expect(markup).not.toContain(`value="${option.value}"`);
     }
+  });
+});
+
+describe("UndoSettings (OPT-1179)", () => {
+  it("offers both undo modes and shows the guest the host's pick read-only", () => {
+    const hostMarkup = renderToStaticMarkup(
+      <UndoSettings value="ASK_AFTER_REVEAL" editable onChange={vi.fn()} />,
+    );
+    expect(hostMarkup.match(/type="radio"/g)).toHaveLength(2);
+    for (const option of UNDO_MODE_OPTIONS) {
+      expect(hostMarkup).toContain(option.summary);
+    }
+    expect(hostMarkup).toMatch(/checked="" value="ASK_AFTER_REVEAL"/);
+    expect(hostMarkup).not.toContain('disabled=""');
+
+    const guestMarkup = renderToStaticMarkup(
+      <UndoSettings value="UNLIMITED" editable={false} onChange={vi.fn()} />,
+    );
+    expect(guestMarkup).toContain('disabled=""');
+    expect(guestMarkup).toMatch(/checked="" value="UNLIMITED"/);
+  });
+
+  it("labels a lobby without a stored mode as the default", () => {
+    expect(undoModeLabel(undefined)).toBe("Undo until a reveal");
+    expect(undoModeLabel("UNLIMITED")).toBe("Unlimited undo");
   });
 });

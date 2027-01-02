@@ -144,6 +144,7 @@ function baseLobby(overrides: Record<string, unknown> = {}) {
     format: "Standard",
     mode: "PVP",
     pregameMode: "PRIORITY_ROLL",
+    undoMode: "ASK_AFTER_REVEAL",
     status: "READY",
     revision: 7,
     hostReady: true,
@@ -659,6 +660,33 @@ describe("PATCH /api/lobbies/[id]", () => {
         revision: { increment: 1 },
       },
     });
+  });
+
+  it("lets the host change the undo mode and asks the guest to ready up again (OPT-1179)", async () => {
+    const res = await PATCH(buildRequest({ undoMode: "UNLIMITED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(lobbyUpdateManyMock).toHaveBeenCalledWith({
+      where: { id: "lobby-1", status: "READY", mode: "PVP" },
+      data: {
+        undoMode: "UNLIMITED",
+        hostReady: false,
+        revision: { increment: 1 },
+      },
+    });
+    expect(lobbyGuestUpdateMock).toHaveBeenCalledWith({
+      where: { lobbyId: "lobby-1" },
+      data: { guestReady: false },
+    });
+  });
+
+  it("rejects a guest undo mode change (OPT-1179)", async () => {
+    authMock.mockResolvedValueOnce({ user: { id: "guest-user" } });
+
+    const res = await PATCH(buildRequest({ undoMode: "UNLIMITED" }), params);
+
+    expect(res.status).toBe(403);
+    expect(transactionMock).not.toHaveBeenCalled();
   });
 
   it("rejects a guest pre-game flow change", async () => {

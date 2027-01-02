@@ -5,6 +5,7 @@ import type {
   LobbyRoomMode,
   LobbyRoomPregameMode,
 } from "@/lib/lobbies/state";
+import type { LobbyUndoMode } from "@shared/game-init";
 import { Label, RadioGroup, RadioGroupItem } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -114,6 +115,86 @@ export function PregameSettings({
           }
         >
           {options.map((option) => {
+            const selected = option.value === value;
+            return (
+              <Label
+                key={option.value}
+                className={cn(
+                  "flex min-h-16 cursor-pointer items-start gap-3 px-4 py-3 transition-colors",
+                  selected && "bg-surface-2",
+                  (!editable || disabled) && "cursor-default",
+                )}
+              >
+                <RadioGroupItem value={option.value} className="mt-1" />
+                <span className="min-w-0 flex-1">
+                  <span className="text-text-primary block text-sm font-semibold">
+                    {option.label}
+                  </span>
+                  <span className="text-text-secondary mt-1 block text-sm">
+                    {option.summary}
+                  </span>
+                </span>
+              </Label>
+            );
+          })}
+        </RadioGroup>
+      </fieldset>
+    </section>
+  );
+}
+
+/** OPT-1179 (UNDO-SPEC §5): how undo works in a PvP game. */
+export const UNDO_MODE_OPTIONS: ReadonlyArray<{
+  value: LobbyUndoMode;
+  label: string;
+  summary: string;
+}> = [
+  {
+    value: "ASK_AFTER_REVEAL",
+    label: "Undo until a reveal",
+    summary:
+      "Undo freely until a card is revealed or your opponent responds, then ask them first.",
+  },
+  {
+    value: "UNLIMITED",
+    label: "Unlimited undo",
+    summary: "Undo any step of your own without asking.",
+  },
+];
+
+export function undoModeLabel(value: LobbyUndoMode | undefined): string {
+  const mode = value ?? "ASK_AFTER_REVEAL";
+  return UNDO_MODE_OPTIONS.find((option) => option.value === mode)?.label ?? "";
+}
+
+export function UndoSettings({
+  value,
+  editable,
+  disabled = false,
+  onChange,
+}: {
+  value: LobbyUndoMode;
+  editable: boolean;
+  disabled?: boolean;
+  onChange: (value: LobbyUndoMode) => void;
+}) {
+  return (
+    <section aria-labelledby="undo-settings-title" className="mt-8">
+      <h2 id="undo-settings-title" className="text-text-primary text-lg font-semibold">
+        Undo
+      </h2>
+      <p className="text-text-secondary mt-1 text-sm">
+        Choose how players take back a step. Changing it asks the guest to ready up again.
+      </p>
+      <fieldset className="mt-5">
+        <legend className="sr-only">Undo mode</legend>
+        <RadioGroup
+          name="undo-mode"
+          value={value}
+          disabled={!editable || disabled}
+          onValueChange={(nextValue) => onChange(nextValue as LobbyUndoMode)}
+        >
+          {UNDO_MODE_OPTIONS.map((option) => {
             const selected = option.value === value;
             return (
               <Label

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, Loader2, Play, Settings } from "lucide-react";
 import { toast } from "sonner";
-import { resolvePregameMode } from "@shared/game-init";
+import { resolvePregameMode, type LobbyUndoMode } from "@shared/game-init";
 import { ApiError, apiDelete, apiGet } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { claimLobbyRecovery } from "@/lib/lobbies/recovery-once";
@@ -71,6 +71,8 @@ import { LobbySeatCard } from "./lobby-seat-card";
 import {
   PREGAME_SETTINGS_DESCRIPTION_ID,
   PregameSettings,
+  UndoSettings,
+  undoModeLabel,
 } from "./pregame-settings";
 import { SpectatorsModal } from "./spectators-modal";
 
@@ -488,6 +490,11 @@ export function LobbyRoomShell({
     void runPatch({ pregameMode });
   };
 
+  const handleUndoModeChange = (undoMode: LobbyUndoMode) => {
+    if (!isHost || settingsDisabled) return;
+    void runPatch({ undoMode });
+  };
+
   return (
     <TooltipProvider>
       <div
@@ -803,7 +810,7 @@ export function LobbyRoomShell({
             </div>
 
             <div
-              className="flex justify-start lg:justify-center"
+              className="flex flex-col items-start gap-2 lg:items-center"
               data-lobby-match-actions
             >
               {activeGameId ? (
@@ -836,6 +843,12 @@ export function LobbyRoomShell({
                   Start Match
                 </Button>
               )}
+              {/* OPT-1179: both seats see the undo mode before readying up. */}
+              {lobby.mode === "PVP" && !activeGameId && (
+                <p className="text-text-tertiary text-sm" data-lobby-undo-mode>
+                  {undoModeLabel(lobby.undoMode)}
+                </p>
+              )}
             </div>
 
             <div className="flex justify-start lg:justify-end">
@@ -864,6 +877,14 @@ export function LobbyRoomShell({
                     disabled={settingsDisabled}
                     onChange={handlePregameModeChange}
                   />
+                  {lobby.mode === "PVP" && (
+                    <UndoSettings
+                      value={lobby.undoMode ?? "ASK_AFTER_REVEAL"}
+                      editable={Boolean(isHost)}
+                      disabled={settingsDisabled}
+                      onChange={handleUndoModeChange}
+                    />
+                  )}
                 </DialogContent>
               </Dialog>
             </div>
