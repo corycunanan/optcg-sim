@@ -25,6 +25,7 @@ export type {
   PromptType,
   PromptOptions,
   EffectStackPhase,
+  UndoCardMove, UndoZone, UndoMode, UndoLineReason, UndoView,
   EffectStackFrame as SharedEffectStackFrame,
   QueuedTrigger as SharedQueuedTrigger,
 } from "../../../shared/game-types.js";

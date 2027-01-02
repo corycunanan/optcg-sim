@@ -2,7 +2,7 @@ import {
   computeEffectAvailability,
   effectAvailabilityForRecipient,
 } from "../engine/availability.js";
-import type { CardData, GameState } from "../types.js";
+import type { CardData, GameState, UndoView } from "../types.js";
 import {
   type FilteredStateMessage,
   type FilteredStateMessageBuilder,
@@ -15,7 +15,9 @@ export class SessionFilteredState {
   constructor(
     private readonly transport: SessionTransport,
     private readonly readState: () => GameState,
-    private readonly readCardDb: () => Map<string, CardData>
+    private readonly readCardDb: () => Map<string, CardData>,
+    /** OPT-1179: each player's undo view, added to every state message. */
+    private readonly readUndoView: (player: 0 | 1) => UndoView | undefined = () => undefined
   ) {}
 
   buildStateSnapshot(
@@ -62,8 +64,8 @@ export class SessionFilteredState {
         state,
         cardDb,
         recipient,
-        (filteredState, recipientPlayerIndex) =>
-          buildEnvelope(
+        (filteredState, recipientPlayerIndex) => {
+          const envelope = buildEnvelope(
             {
               ...filteredState,
               effectAvailability: effectAvailabilityForRecipient(
@@ -73,7 +75,11 @@ export class SessionFilteredState {
               ),
             },
             recipientPlayerIndex
-          )
+          );
+          const undo =
+            recipientPlayerIndex === null ? undefined : this.readUndoView(recipientPlayerIndex);
+          return undo ? { ...envelope, undo } : envelope;
+        }
       );
   }
 }

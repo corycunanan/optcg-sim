@@ -5,13 +5,16 @@ import type {
   PendingPromptState,
   PromptOptions,
   PromptType,
+  UndoCardMove,
+  UndoZone,
 } from "../types.js";
 
 type EventVisibilityPolicy =
   | { audience: "PUBLIC" }
   | { audience: "OWNER_ONLY"; redactor: "CARD_IDENTITY" | "CARD_IDENTITIES" }
   | { audience: "PUBLIC_AFTER_ACTIVATION"; redactor: "CARD_IDENTITY" }
-  | { audience: "DECLARED_BY_EVENT"; redactor: "CARD_IDENTITIES" };
+  | { audience: "DECLARED_BY_EVENT"; redactor: "CARD_IDENTITIES" }
+  | { audience: "PER_MOVE"; redactor: "UNDO_MOVES" };
 
 const PUBLIC = { audience: "PUBLIC" } as const;
 
@@ -88,6 +91,9 @@ export const GAME_EVENT_VISIBILITY = {
   DECK_TOP_LOOKED: { audience: "OWNER_ONLY", redactor: "CARD_IDENTITIES" },
   CARDS_PLACED_IN_DECK: PUBLIC,
   DECK_SHUFFLED: PUBLIC,
+  // OPT-1179: each move hides the ends the recipient cannot see.
+  UNDO_APPLIED: { audience: "PER_MOVE", redactor: "UNDO_MOVES" },
+  UNDO_DECLINED: PUBLIC,
 } satisfies Record<GameEventType, EventVisibilityPolicy>;
 
 type PromptVisibilityPolicy = {
@@ -188,6 +194,44 @@ function redactEventIdentities(event: GameEvent): GameEvent {
   return { ...event, payload: redactedPayload } as GameEvent;
 }
 
+/**
+ * OPT-1179: an undo move's end in a zone the recipient cannot see keeps its
+ * zone but not its instance id. Decks and face-down Life are hidden from
+ * everyone except a player's own deck; a hand is hidden from the opponent.
+ */
+function undoZoneHiddenFrom(
+  zone: UndoZone,
+  owner: 0 | 1,
+  recipient: VisibilityRecipient,
+): boolean {
+  if (zone === "LIFE") return true;
+  if (zone === "DECK") {
+    return recipient.kind !== "PLAYER" || recipient.playerIndex !== owner;
+  }
+  if (zone === "HAND") {
+    return recipient.kind === "PLAYER" && recipient.playerIndex !== owner;
+  }
+  return false;
+}
+
+function redactUndoMoves(
+  event: Extract<GameEvent, { type: "UNDO_APPLIED" }>,
+  recipient: VisibilityRecipient,
+): GameEvent {
+  const moves = event.payload.moves.map((move): UndoCardMove => {
+    const fromHidden = undoZoneHiddenFrom(move.from, move.owner, recipient);
+    const toHidden = undoZoneHiddenFrom(move.to, move.owner, recipient);
+    const { cardId, ...rest } = move;
+    return {
+      ...rest,
+      ...(fromHidden ? { fromInstanceId: HIDDEN_IDENTITY } : {}),
+      ...(toHidden ? { toInstanceId: HIDDEN_IDENTITY } : {}),
+      ...(cardId !== undefined && !(fromHidden && toHidden) ? { cardId } : {}),
+    };
+  });
+  return { ...event, payload: { ...event.payload, moves } };
+}
+
 export function filterEventForRecipient(
   event: GameEvent,
   recipient: VisibilityRecipient
@@ -195,6 +239,11 @@ export function filterEventForRecipient(
   const policy = GAME_EVENT_VISIBILITY[event.type];
   if (!policy) return redactEventIdentities(event);
   if (policy.audience === "PUBLIC") return event;
+  if (policy.audience === "PER_MOVE") {
+    return event.type === "UNDO_APPLIED"
+      ? redactUndoMoves(event, recipient)
+      : redactEventIdentities(event);
+  }
 
   if (policy.audience === "PUBLIC_AFTER_ACTIVATION") {
     if (event.type !== "TRIGGER_ACTIVATED") return redactEventIdentities(event);

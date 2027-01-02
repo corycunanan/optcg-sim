@@ -69,6 +69,7 @@ const SPECTATOR_REDACTED_EVENT_RULES = {
   LIFE_REORDERED: "Preserve Life-reorder history with identities hidden.",
   CARD_REMOVED_FROM_LIFE: "Preserve the Life-removal event with identities hidden.",
   DECK_TOP_LOOKED: "Preserve the deck-look event with identities hidden.",
+  UNDO_APPLIED: "Preserve the undo with hidden-zone ends of each move redacted.",
 } satisfies Record<RedactedGameEventType, string>;
 
 /**
@@ -150,6 +151,15 @@ function mergeSpectatorEventLog(
       return filterEventForRecipient(playerZeroEvent, { kind: "OBSERVER" });
     }
 
+    // OPT-1179: each player sees their own hand ends of an undo's moves, so
+    // the two views hide different ids; merge them move by move.
+    if (playerZeroEvent.type === "UNDO_APPLIED" && playerOneEvent.type === "UNDO_APPLIED") {
+      return filterEventForRecipient(
+        mergeUndoMoveViews(playerZeroEvent, playerOneEvent),
+        { kind: "OBSERVER" },
+      );
+    }
+
     if (!(playerZeroEvent.type in SPECTATOR_REDACTED_EVENT_RULES)) {
       throw new Error(
         `Spectator visibility invariant violated: public eventLog[${index}] differs between player views`,
@@ -168,6 +178,33 @@ function mergeSpectatorEventLog(
       : playerOneEvent;
     return filterEventForRecipient(unionedEvent, { kind: "OBSERVER" });
   });
+}
+
+type UndoAppliedEvent = Extract<GameEvent, { type: "UNDO_APPLIED" }>;
+
+function mergeUndoMoveViews(
+  playerZeroEvent: UndoAppliedEvent,
+  playerOneEvent: UndoAppliedEvent,
+): UndoAppliedEvent {
+  const otherMoves = playerOneEvent.payload.moves;
+  if (otherMoves.length !== playerZeroEvent.payload.moves.length) {
+    throw new Error(
+      "Spectator visibility invariant violated: undo moves differ between player views",
+    );
+  }
+  const pick = (left: string, right: string) =>
+    left === HIDDEN_IDENTITY ? right : left;
+  const moves = playerZeroEvent.payload.moves.map((move, index) => {
+    const other = otherMoves[index];
+    const cardId = move.cardId ?? other.cardId;
+    return {
+      ...move,
+      fromInstanceId: pick(move.fromInstanceId, other.fromInstanceId),
+      toInstanceId: pick(move.toInstanceId, other.toInstanceId),
+      ...(cardId !== undefined ? { cardId } : {}),
+    };
+  });
+  return { ...playerZeroEvent, payload: { ...playerZeroEvent.payload, moves } };
 }
 
 function mergeSpectatorPrompt(
