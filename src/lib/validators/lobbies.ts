@@ -10,6 +10,8 @@ export const PregameModeSchema = z.enum([
   "SIDE_B_FIRST",
   "SOLITAIRE_RANDOM",
 ]);
+/** OPT-1179: the lobby's undo mode (UNDO-SPEC §5). */
+export const LobbyUndoModeSchema = z.enum(["UNLIMITED", "ASK_AFTER_REVEAL"]);
 export const LobbyStatusSchema = z.enum([
   "WAITING",
   "READY",
@@ -55,6 +57,7 @@ export const LobbyRoomStateSchema = z.object({
   format: z.string(),
   mode: LobbyModeSchema,
   pregameMode: PregameModeSchema.default("PRIORITY_ROLL"),
+  undoMode: LobbyUndoModeSchema.default("ASK_AFTER_REVEAL"),
   hostReady: z.boolean(),
   hostUserId: z.string(),
   host: LobbyUserSchema.omit({ id: true }).nullable(),
@@ -119,6 +122,7 @@ export const PatchLobbySchema = z
   .object({
     mode: LobbyModeSchema.optional(),
     pregameMode: PregameModeSchema.optional(),
+    undoMode: LobbyUndoModeSchema.optional(),
     format: z.string().min(1, "format is required").optional(),
     hostDeckId: z
       .string()

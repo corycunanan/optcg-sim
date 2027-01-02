@@ -657,7 +657,7 @@ describe("LobbyRoomShell redesign scenarios", () => {
     expect(
       renderer!.root.findByProps({ "data-lobby-match-actions": true }).props
         .className
-    ).toContain("lg:justify-center");
+    ).toContain("lg:items-center");
 
     await act(async () => {
       settingsButton?.props.onClick();
@@ -671,11 +671,12 @@ describe("LobbyRoomShell redesign scenarios", () => {
 
     const radioGroup = renderer!.root.findByProps({
       "data-slot": "radio-group",
+      name: "pregame-mode",
     });
     const pregameRadios = renderer!.root.findAll(
       (node) => node.type === "button" && node.props.role === "radio"
     );
-    expect(pregameRadios).toHaveLength(4);
+    expect(pregameRadios).toHaveLength(6); // 4 pre-game + 2 undo (OPT-1179)
     expect(radioGroup.props.value).toBe("PRIORITY_ROLL");
     expect(radioGroup.props.disabled).toBe(false);
 
@@ -687,6 +688,22 @@ describe("LobbyRoomShell redesign scenarios", () => {
     expect(mocks.apiPatch).toHaveBeenCalledWith(
       "/api/lobbies/lobby-1",
       { pregameMode: "GUEST_FIRST" },
+      expect.anything()
+    );
+
+    // OPT-1179: the host picks the undo mode in the same dialog.
+    const undoGroup = renderer!.root.findByProps({
+      "data-slot": "radio-group",
+      name: "undo-mode",
+    });
+    expect(undoGroup.props.value).toBe("ASK_AFTER_REVEAL");
+    await act(async () => {
+      undoGroup.props.onValueChange("UNLIMITED");
+      await Promise.resolve();
+    });
+    expect(mocks.apiPatch).toHaveBeenCalledWith(
+      "/api/lobbies/lobby-1",
+      { undoMode: "UNLIMITED" },
       expect.anything()
     );
   });
@@ -745,11 +762,12 @@ describe("LobbyRoomShell redesign scenarios", () => {
     expect(renderedText()).toContain("Host controlled");
     const radioGroup = renderer!.root.findByProps({
       "data-slot": "radio-group",
+      name: "pregame-mode",
     });
     const pregameRadios = renderer!.root.findAll(
       (node) => node.type === "button" && node.props.role === "radio"
     );
-    expect(pregameRadios).toHaveLength(4);
+    expect(pregameRadios).toHaveLength(6); // 4 pre-game + 2 undo (OPT-1179)
     expect(radioGroup.props.disabled).toBe(true);
 
     await act(async () => {
@@ -780,6 +798,7 @@ describe("LobbyRoomShell redesign scenarios", () => {
 
     const radioGroup = renderer!.root.findByProps({
       "data-slot": "radio-group",
+      name: "pregame-mode",
     });
 
     await act(async () => {
@@ -789,7 +808,7 @@ describe("LobbyRoomShell redesign scenarios", () => {
 
     expect(mocks.toastError).toHaveBeenCalledWith("Lobby update failed");
     expect(
-      renderer!.root.findByProps({ "data-slot": "radio-group" }).props.value
+      renderer!.root.findByProps({ "data-slot": "radio-group", name: "pregame-mode" }).props.value
     ).toBe("PRIORITY_ROLL");
   });
 
@@ -1355,6 +1374,7 @@ describe("LobbyRoomShell redesign scenarios", () => {
     });
     const radioGroup = renderer!.root.findByProps({
       "data-slot": "radio-group",
+      name: "pregame-mode",
     });
     const pregameRadios = renderer!.root.findAll(
       (node) => node.type === "button" && node.props.role === "radio"

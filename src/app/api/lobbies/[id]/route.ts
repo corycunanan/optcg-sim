@@ -28,7 +28,11 @@ import {
   notifyLobby,
   notifySpectatorsRemoved,
 } from "@/lib/realtime/fanout-lobby";
-import { resolvePregameMode, type PregameMode } from "@shared/game-init";
+import {
+  resolvePregameMode,
+  type LobbyUndoMode,
+  type PregameMode,
+} from "@shared/game-init";
 import {
   releaseActiveLobby,
   releaseActiveLobbyMembers,
@@ -40,6 +44,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 type PatchLobbyData = {
   mode?: "PVP" | "SOLITAIRE" | "PVCOMPUTER";
   pregameMode?: PregameMode;
+  undoMode?: LobbyUndoMode;
   format?: string;
   hostDeckId?: string | null;
   allowSpectators?: boolean;
@@ -119,6 +124,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   const hasReadinessAffectingHostChange =
     parsed.mode !== undefined ||
     parsed.pregameMode !== undefined ||
+    parsed.undoMode !== undefined ||
     parsed.format !== undefined ||
     parsed.hostDeckId !== undefined;
   const hasHostControlledChange =
@@ -251,6 +257,9 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   ) {
     lobbyData.pregameMode = targetPregameMode;
   }
+  const undoModeChanged =
+    parsed.undoMode !== undefined && parsed.undoMode !== lobby.undoMode;
+  if (undoModeChanged) lobbyData.undoMode = parsed.undoMode;
   if (parsed.format !== undefined) lobbyData.format = parsed.format;
   if (parsed.hostDeckId !== undefined) lobbyData.hostDeckId = parsed.hostDeckId;
   if (spectatorSettingChanged) {
@@ -372,6 +381,14 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       await tx.lobbyGuest.update({
         where: { lobbyId: id },
         data: { guestReady: parsed.ready },
+      });
+    }
+    // OPT-1179: the guest agrees to the undo mode by readying up, so a new
+    // mode asks them to ready up again.
+    if (undoModeChanged && realGuest) {
+      await tx.lobbyGuest.update({
+        where: { lobbyId: id },
+        data: { guestReady: false },
       });
     }
 

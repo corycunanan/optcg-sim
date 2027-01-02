@@ -291,6 +291,11 @@ enum LobbyMode {
   PVCOMPUTER
 }
 
+enum UndoMode {
+  UNLIMITED
+  ASK_AFTER_REVEAL
+}
+
 enum PregameMode {
   PRIORITY_ROLL
   HOST_FIRST
@@ -382,6 +387,9 @@ model Lobby {
   format     String      @default("Standard")
   mode       LobbyMode   @default(PVP)
   pregameMode PregameMode @default(PRIORITY_ROLL) @map("pregame_mode")
+  /// OPT-1179: how undo works in this lobby's PvP games (UNDO-SPEC §5).
+  /// Solitaire and computer games always undo without limits.
+  undoMode   UndoMode    @default(ASK_AFTER_REVEAL) @map("undo_mode")
   status     LobbyStatus @default(WAITING)
   hostReady  Boolean     @default(false) @map("host_ready")
   allowSpectators Boolean     @default(false) @map("allow_spectators")

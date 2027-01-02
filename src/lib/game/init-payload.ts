@@ -2,6 +2,7 @@ import type { Card } from "@prisma/client";
 import type {
   GameInitPayload,
   LobbyMode,
+  LobbyUndoMode,
   PregameMode,
 } from "@shared/game-init";
 import { toCardData } from "@/lib/game/card-data";
@@ -26,6 +27,8 @@ type BuildGameInitPayloadInput = {
   format: string;
   mode: LobbyMode;
   pregameMode: PregameMode;
+  /** OPT-1179: the lobby's undo mode; the worker uses it for PvP only. */
+  undoMode?: LobbyUndoMode;
   player1: {
     userId: string;
     leader: Card;
@@ -95,6 +98,7 @@ export function buildGameInitPayload(
     format: input.format,
     mode: input.mode,
     pregameMode: input.pregameMode,
+    ...(input.undoMode ? { undoMode: input.undoMode } : {}),
     player1: buildPlayerInit(
       input.player1.userId,
       input.player1.leader,

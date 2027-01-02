@@ -14,6 +14,7 @@ import {
   LobbyModeSchema,
   LobbyStatusSchema,
   PregameModeSchema,
+  LobbyUndoModeSchema,
 } from "@/lib/validators/lobbies";
 
 type LobbyRoomPendingInvite = NonNullable<LobbyRoomState["pendingInvite"]>;
@@ -48,6 +49,7 @@ export async function readLobbyRoomState(
       format: true,
       mode: true,
       pregameMode: true,
+      undoMode: true,
       hostReady: true,
       hostUserId: true,
       allowSpectators: true,
@@ -192,6 +194,7 @@ export async function readLobbyRoomState(
       format: lobby.format,
       mode: LobbyModeSchema.parse(lobby.mode),
       pregameMode: PregameModeSchema.parse(lobby.pregameMode),
+      undoMode: LobbyUndoModeSchema.parse(lobby.undoMode),
       hostReady: lobby.hostReady,
       hostUserId: lobby.hostUserId,
       host: lobby.host,
@@ -245,6 +248,7 @@ export function projectLobbyRoomState(
     format: read.common.format,
     mode: read.common.mode,
     pregameMode: read.common.pregameMode,
+    undoMode: read.common.undoMode,
     hostReady: read.common.hostReady,
     hostUserId: read.common.hostUserId,
     host: read.common.host,

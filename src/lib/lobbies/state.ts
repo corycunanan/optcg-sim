@@ -6,6 +6,8 @@
  * the client hook can `import type` without dragging the server bundle in.
  */
 
+import type { LobbyUndoMode } from "@shared/game-init";
+
 export type LobbyRoomMode = "PVP" | "SOLITAIRE" | "PVCOMPUTER";
 export type LobbyRoomPregameMode =
   | "PRIORITY_ROLL"
@@ -54,6 +56,8 @@ export interface LobbyRoomState {
   format: string;
   mode: LobbyRoomMode;
   pregameMode: LobbyRoomPregameMode;
+  /** OPT-1179: how undo works in this lobby's PvP games. */
+  undoMode?: LobbyUndoMode;
   hostReady: boolean;
   hostUserId: string;
   host: {
