@@ -538,7 +538,7 @@ export function EventLog({
       onFocus={onPanelFocus}
       onBlur={onPanelBlur}
       className={cn(
-        "pointer-events-none fixed top-[62%] bottom-3 left-3 z-[5] flex w-60 flex-col gap-2 rounded-lg border border-transparent p-3 transition-colors duration-200",
+        "pointer-events-none fixed top-3/5 bottom-3 left-3 z-[5] flex w-60 flex-col gap-2 rounded-lg border border-transparent p-3 transition-colors duration-200",
         chatting && "pointer-events-auto border-gb-border-strong bg-gb-chat-panel",
       )}
     >
